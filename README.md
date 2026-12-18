@@ -50,6 +50,26 @@ Proposta original: `workspace/proactivity/painel-vendas-taconferidopro-2026-12-1
 - **Modo local (reserva)**: código de recuperação guardado; email/telefone
   cadastrados aparecem mascarados, sem envio.
 
+## Correção 18/12/2026 — "permission denied for table painel_liberacoes"
+
+Erro real ao salvar senha nova pelo link de recuperação. Causa dupla:
+
+1. **Faltavam GRANTs** para `authenticated` nas tabelas `painel_*` no
+   `supabase-painel.sql` (RLS + policy não substituem GRANT; sem GRANT a API
+   responde `permission denied`). Corrigido no SQL principal e em
+   `supabase-correcao-permissoes.sql` (curto, idempotente, não apaga dados) —
+   colar no SQL Editor do Supabase e Run.
+2. **A senha já tinha salvado**: o código salvava a senha e depois sincronizava
+   no mesmo bloco; o erro de sincronização aparecia como "Não salvou". Agora
+   salvar senha e sincronizar são etapas separadas: senha salva primeiro, entra
+   no painel mesmo se a sincronização falhar, com aviso de pendência. Se a
+   leitura inicial da nuvem falhar, nada é empurrado até reler (para não apagar
+   dado da nuvem); ao sincronizar de novo, junta nuvem + aparelho.
+
+Ao publicar esta atualização, **manter o `config.js` já preenchido** no clone
+(o do pacote é o modelo em branco; sobrescrever desliga a nuvem até preencher
+de novo).
+
 ## Limites honestos
 
 - A nuvem só liga depois que Francisco rodar o SQL, criar o usuário e preencher o

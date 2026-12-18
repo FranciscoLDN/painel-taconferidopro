@@ -64,6 +64,13 @@ Não cole a chave `service_role` em lugar nenhum do painel.
 
 Se algo travar, me mande o print da tela — sem mostrar senha nem chave.
 
+> **Erro "permission denied for table painel_liberacoes"?** Faltavam permissões
+> (GRANT) nas tabelas. Cole o arquivo **`supabase-correcao-permissoes.sql`** no
+> SQL Editor e clique em Run (não apaga nada). Depois volte ao painel e toque em
+> **Ajustes → Sincronizar agora**. A senha nova que você tentou salvar já pode ter
+> salvado — entre com ela; se não entrar, peça um link novo em Esqueci a senha.
+> Ao atualizar o pacote, **não sobrescreva o `config.js` já preenchido**.
+
 ## O que fica para depois (não ativar agora)
 
 - **Telefone/SMS**: recuperação por SMS exige provedor pago (ex.: Twilio), com custo

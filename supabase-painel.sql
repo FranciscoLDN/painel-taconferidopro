@@ -57,6 +57,16 @@ alter table public.painel_vendas enable row level security;
 alter table public.painel_liberacoes enable row level security;
 alter table public.painel_config enable row level security;
 
+-- Permissões da API (GRANT) — sem isto dá "permission denied for table ...",
+-- mesmo com RLS e policies certas: policy não substitui GRANT.
+-- Quem protege os dados continua sendo o RLS (só o dono, abaixo).
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.painel_vendas to authenticated;
+grant select, insert, update, delete on public.painel_liberacoes to authenticated;
+grant select, insert, update, delete on public.painel_config to authenticated;
+grant all on public.painel_vendas, public.painel_liberacoes, public.painel_config to service_role;
+revoke all on public.painel_vendas, public.painel_liberacoes, public.painel_config from anon;
+
 -- Vendas: só o dono
 drop policy if exists painel_vendas_select on public.painel_vendas;
 create policy painel_vendas_select on public.painel_vendas
@@ -98,3 +108,6 @@ create policy painel_config_update on public.painel_config
 drop policy if exists painel_config_delete on public.painel_config;
 create policy painel_config_delete on public.painel_config
   for delete to authenticated using (auth.uid() = owner_id);
+
+-- Faz a API enxergar as permissões novas sem esperar o cache renovar.
+notify pgrst, 'reload schema';

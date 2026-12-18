@@ -247,6 +247,8 @@ let cloudMode = false;
 let cloudUser = null;
 let cloudSyncTimer = null;
 let cloudSyncing = false;
+let cloudSyncBlocked = false; // true quando a leitura inicial da nuvem falhou: não empurra nada até reler (evita apagar dado da nuvem)
+let cloudSyncError = "";
 
 const PRODUTOS = {
   contemplapro: { nome:"ContemplaPro", detalhe:"pagamento único", valorPadrao:297, formaPadrao:"pix", recorrente:false },
@@ -539,45 +541,91 @@ function scheduleCloudSync(){
   clearTimeout(cloudSyncTimer);
   cloudSyncTimer = setTimeout(()=>{ syncCloudNow(false); }, 800);
 }
+function mergeById(remoteItems, localItems){
+  const byId = new Map();
+  (remoteItems || []).forEach(item => { if(item && item.id != null) byId.set(String(item.id), item); });
+  // Local vence no mesmo id (edição feita enquanto a sincronização estava pendente).
+  (localItems || []).filter(item => item && !item.exemplo)
+    .forEach(item => byId.set(String(item.id), item));
+  return [...byId.values()];
+}
 async function syncCloudNow(manual){
-  if(!cloudMode || cloudSyncing) return;
+  if(!cloudMode || cloudSyncing) return false;
   cloudSyncing = true;
   updateCloudStatus("Salvando na nuvem…");
   try{
     await refreshCloudSessionIfNeeded();
+    if(cloudSyncBlocked){
+      // A leitura inicial falhou (ex.: permission denied sem GRANT). Reler antes de
+      // empurrar: pushTable apaga da nuvem o que não está local, então empurrar sem
+      // ter lido poderia apagar dados. Aqui junta nuvem + aparelho e só depois sobe.
+      const remote = await fetchCloudData();
+      db.data = {
+        sales: mergeById(remote.sales, db.data.sales),
+        releases: mergeById(remote.releases, db.data.releases),
+        // Config da nuvem vence (o local pode ser só o padrão vazio); sem config
+        // na nuvem, mantém a deste aparelho.
+        settings: Object.assign({ umamiId:"", umamiUrl:"", toleranciaDias:5 },
+          remote.settings || db.data.settings || {})
+      };
+      localStorage.setItem(STORE_KEY, JSON.stringify(db));
+      cloudSyncBlocked = false;
+      cloudSyncError = "";
+      if(typeof renderAll === "function") renderAll();
+    }
     await pushCloudData();
+    cloudSyncBlocked = false;
+    cloudSyncError = "";
     updateCloudStatus("Dados sincronizados ✓");
     if(manual) toast("Nuvem sincronizada ✓");
+    return true;
   }catch(e){
-    updateCloudStatus("Sem sincronizar agora: " + e.message + " Os dados continuam salvos neste aparelho.");
+    cloudSyncError = e.message;
+    updateCloudStatus("Sem sincronizar agora: " + e.message +
+      " Os dados continuam salvos neste aparelho. Se for \"permission denied\", rode o SQL de correção (supabase-correcao-permissoes.sql) e toque em Sincronizar agora em Ajustes.");
     if(manual) toast("Não sincronizou: " + e.message);
+    return false;
   }finally{ cloudSyncing = false; }
 }
+// Entra no painel mesmo se a sincronização falhar: acesso/senha não dependem das
+// tabelas. Retorna true se sincronizou, false se ficou pendente (aviso na tela).
 async function enterCloud(session){
   saveCloudSession(session);
   cloudUser = session.user || null;
   snapshotLocalReserve();
-  const remote = await fetchCloudData();
   cloudMode = true;
-  if(remote.empty){
-    // Primeira vez na nuvem: sobe o que já existe neste aparelho, sem os exemplos.
-    db.data = {
-      sales: (db.data.sales || []).filter(s => !s.exemplo),
-      releases: (db.data.releases || []).filter(r => !r.exemplo),
-      settings: db.data.settings || { umamiId:"", umamiUrl:"", toleranciaDias:5 }
-    };
-    localStorage.setItem(STORE_KEY, JSON.stringify(db));
-    await pushCloudData();
-  } else {
-    db.data = {
-      sales: remote.sales,
-      releases: remote.releases,
-      settings: Object.assign({ umamiId:"", umamiUrl:"", toleranciaDias:5 }, remote.settings || {})
-    };
-    localStorage.setItem(STORE_KEY, JSON.stringify(db));
+  try{
+    const remote = await fetchCloudData();
+    if(remote.empty){
+      // Primeira vez na nuvem: sobe o que já existe neste aparelho, sem os exemplos.
+      db.data = {
+        sales: (db.data.sales || []).filter(s => !s.exemplo),
+        releases: (db.data.releases || []).filter(r => !r.exemplo),
+        settings: db.data.settings || { umamiId:"", umamiUrl:"", toleranciaDias:5 }
+      };
+      localStorage.setItem(STORE_KEY, JSON.stringify(db));
+      await pushCloudData();
+    } else {
+      db.data = {
+        sales: remote.sales,
+        releases: remote.releases,
+        settings: Object.assign({ umamiId:"", umamiUrl:"", toleranciaDias:5 }, remote.settings || {})
+      };
+      localStorage.setItem(STORE_KEY, JSON.stringify(db));
+    }
+    cloudSyncBlocked = false;
+    cloudSyncError = "";
+    enterApp();
+    updateCloudStatus("Dados sincronizados ✓");
+    return true;
+  }catch(e){
+    cloudSyncBlocked = true;
+    cloudSyncError = e.message;
+    enterApp();
+    updateCloudStatus("Você entrou, mas a sincronização ficou pendente: " + e.message +
+      " Os dados deste aparelho estão salvos aqui. Se for \"permission denied\", rode o SQL de correção (supabase-correcao-permissoes.sql) no Supabase e toque em Sincronizar agora em Ajustes.");
+    return false;
   }
-  enterApp();
-  updateCloudStatus("Dados sincronizados ✓");
 }
 async function doCloudLogin(){
   const email = normalizeRecoveryEmail(document.getElementById("cloud-email").value);
@@ -585,12 +633,15 @@ async function doCloudLogin(){
   if(!validRecoveryEmail(email)) return loginError("Confira o email.");
   if(!password) return loginError("Digite a senha.");
   loginError("Entrando…");
+  let session;
   try{
-    const session = await cloudAuthFetch("/token?grant_type=password", {
+    session = await cloudAuthFetch("/token?grant_type=password", {
       method:"POST", body: JSON.stringify({ email, password })
     });
-    await enterCloud(session);
-  }catch(e){ loginError("Não entrou: " + e.message); }
+  }catch(e){ return loginError("Não entrou: " + e.message); }
+  // Login já deu certo: erro de sincronização não tranca a entrada, só avisa.
+  const synced = await enterCloud(session);
+  if(!synced) toast("Você entrou ✓ Sincronização pendente: " + cloudSyncError);
 }
 async function doCloudRecover(){
   const email = normalizeRecoveryEmail(document.getElementById("cloud-recover-email").value);
@@ -609,18 +660,25 @@ async function doCloudNewPassword(){
   const password2 = document.getElementById("cloud-new-pass2").value;
   if(password.length < 6) return loginError("A senha nova precisa de pelo menos 6 caracteres.");
   if(password !== password2) return loginError("As senhas não conferem.");
-  loginError("Salvando…");
+  const session = loadCloudSession();
+  if(!session || !session.access_token)
+    return loginError("O link de recuperação expirou. Peça um link novo em Esqueci a senha.");
+  loginError("Salvando a senha nova…");
   try{
-    const session = loadCloudSession();
+    // 1) Salva a senha primeiro. Só erro aqui é "não salvou a senha".
     await cloudAuthFetch("/user", {
       method:"PUT",
       headers:{ "Authorization":"Bearer " + session.access_token },
       body: JSON.stringify({ password })
     });
-    history.replaceState(null, "", location.pathname + location.search);
-    await enterCloud(session);
-    toast("Senha nova salva ✓");
-  }catch(e){ loginError("Não salvou: " + e.message); }
+  }catch(e){ return loginError("Não salvou a senha: " + e.message); }
+  // 2) Senha já salva. Sincronização é outra etapa: se falhar (ex.: permission
+  // denied nas tabelas), entra no painel mesmo assim e avisa — nunca diz que a
+  // senha não salvou.
+  history.replaceState(null, "", location.pathname + location.search);
+  toast("Senha nova salva ✓");
+  const synced = await enterCloud(session);
+  if(!synced) toast("Senha nova salva ✓ Sincronização pendente: " + cloudSyncError);
 }
 function parseCloudAuthHash(){
   const raw = (location.hash || "").replace(/^#/, "");
@@ -639,6 +697,8 @@ function parseCloudAuthHash(){
 function exitCloudToLocal(){
   cloudMode = false;
   cloudUser = null;
+  cloudSyncBlocked = false;
+  cloudSyncError = "";
   saveCloudSession(null);
   try{
     const reserve = JSON.parse(localStorage.getItem(LOCAL_RESERVE_KEY) || "null");
@@ -869,7 +929,7 @@ function enterApp(){
   updateCloudStatus();
 }
 function lockApp(){
-  if(cloudMode){ cloudMode = false; cloudUser = null; saveCloudSession(null); }
+  if(cloudMode){ cloudMode = false; cloudUser = null; cloudSyncBlocked = false; cloudSyncError = ""; saveCloudSession(null); }
   sessionStorage.removeItem(SESSION_KEY);
   document.getElementById("app").classList.add("hidden");
   document.getElementById("login-screen").classList.remove("hidden");

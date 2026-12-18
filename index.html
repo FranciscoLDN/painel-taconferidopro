@@ -198,10 +198,7 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
       <div><b>Painel Tá ConferidoPro</b><small>Vendas, financeiro e tráfego</small></div>
     </div>
     <div id="login-body"></div>
-    <div class="login-foot">
-      <b>Fase 1:</b> este painel guarda os dados <b>só neste aparelho</b>, sem nuvem.
-      Faça backup em Ajustes. A nuvem e o pagamento automático vêm na fase 2.
-    </div>
+    <div class="login-foot" id="login-foot"></div>
   </div>
 </div>
 
@@ -214,8 +211,7 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
     </div>
     <nav class="nav" id="side-nav"></nav>
     <div class="side-foot">
-      <b>Fase 1 — dados neste aparelho.</b><br>
-      Backup em Ajustes. Nuvem e checkout automático na fase 2.<br><br>
+      <span id="cloud-status"></span><br><br>
       <button class="btn ghost small" onclick="lockApp()" style="width:100%;justify-content:center">🔒 Bloquear painel</button>
     </div>
   </aside>
@@ -235,11 +231,22 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
 <div class="modal-bg" id="modal-bg"><div class="modal" id="modal-box"></div></div>
 <div class="toast" id="toast"></div>
 
+<script src="config.js"></script>
 <script>
 "use strict";
 /* ================= dados ================= */
 const STORE_KEY = "painel-taconferidopro-v1";
 const SESSION_KEY = "painel-taconferidopro-auth";
+const CLOUD_SESSION_KEY = "painel-taconferidopro-cloud-session";
+const LOCAL_RESERVE_KEY = "painel-taconferidopro-local-reserva";
+const CLOUD_CFG = (window.PAINEL_SUPABASE_CONFIG || {});
+const CLOUD_URL = String(CLOUD_CFG.url || "").replace(/\/$/,"");
+const CLOUD_ANON = String(CLOUD_CFG.anonKey || "");
+const CLOUD_READY = (/^https:\/\//.test(CLOUD_URL) || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(CLOUD_URL)) && CLOUD_ANON.length > 20;
+let cloudMode = false;
+let cloudUser = null;
+let cloudSyncTimer = null;
+let cloudSyncing = false;
 
 const PRODUTOS = {
   contemplapro: { nome:"ContemplaPro", detalhe:"pagamento único", valorPadrao:297, formaPadrao:"pix", recorrente:false },
@@ -320,7 +327,10 @@ function loadDb(){
   }catch(e){}
   return { auth:null, data:seedExamples() };
 }
-function saveDb(){ localStorage.setItem(STORE_KEY, JSON.stringify(db)); }
+function saveDb(){
+  localStorage.setItem(STORE_KEY, JSON.stringify(db));
+  if(cloudMode) scheduleCloudSync();
+}
 saveDb();
 
 /* ================= senha local ================= */
@@ -403,8 +413,296 @@ async function checkRecovery(code){
   return (await sha256(db.auth.recSalt+"|"+clean)) === db.auth.recHash;
 }
 
+/* ================= nuvem (Supabase Auth + dados) =================
+   Ligada só quando config.js tem URL + anon key. Sem isso, modo local.
+   A anon key é pública por design; quem protege é login + RLS.
+   Nunca usar service_role no navegador. */
+function cloudConfigured(){ return CLOUD_READY; }
+function updateLoginFoot(){
+  const el = document.getElementById("login-foot");
+  if(!el) return;
+  el.innerHTML = cloudConfigured()
+    ? "<b>Nuvem ligada:</b> entre com email e senha. Vendas e liberações ficam na nuvem, " +
+      "acessíveis do celular e do computador. O modo local continua como reserva."
+    : "<b>Modo local (reserva):</b> dados <b>só neste aparelho</b>, com backup em Ajustes. " +
+      "A nuvem está preparada no código e liga ao preencher o <b>config.js</b> " +
+      "(passo a passo no arquivo PASSO-A-PASSO-NUVEM.md).";
+}
+function updateCloudStatus(msg){
+  const el = document.getElementById("cloud-status");
+  if(!el) return;
+  el.innerHTML = cloudMode
+    ? "<b>☁️ Nuvem ligada</b>" + (cloudUser && cloudUser.email ? "<br>"+esc(cloudUser.email) : "") +
+      "<br>" + esc(msg || "Dados sincronizados.")
+    : (cloudConfigured()
+        ? "<b>Modo local (reserva).</b><br>Saia e entre com email para usar a nuvem."
+        : "<b>Modo local (reserva).</b><br>Nuvem preparada; falta preencher o config.js.");
+}
+function loadCloudSession(){
+  try{ return JSON.parse(localStorage.getItem(CLOUD_SESSION_KEY) || "null"); }catch(e){ return null; }
+}
+function saveCloudSession(session){
+  if(session) localStorage.setItem(CLOUD_SESSION_KEY, JSON.stringify(session));
+  else localStorage.removeItem(CLOUD_SESSION_KEY);
+}
+async function cloudAuthFetch(path, options){
+  const res = await fetch(CLOUD_URL + "/auth/v1" + path, Object.assign({}, options, {
+    headers: Object.assign({
+      "apikey": CLOUD_ANON,
+      "Content-Type": "application/json"
+    }, (options && options.headers) || {})
+  }));
+  const text = await res.text();
+  let data = null;
+  try{ data = text ? JSON.parse(text) : null; }catch(e){}
+  if(!res.ok){
+    const msg = (data && (data.msg || data.message || data.error_description || data.error)) || ("Erro "+res.status);
+    throw new Error(msg);
+  }
+  return data;
+}
+async function cloudRest(table, query, options){
+  const session = loadCloudSession();
+  if(!session || !session.access_token) throw new Error("Sessão da nuvem expirada. Entre de novo.");
+  const res = await fetch(CLOUD_URL + "/rest/v1/" + table + (query || ""), Object.assign({}, options, {
+    headers: Object.assign({
+      "apikey": CLOUD_ANON,
+      "Authorization": "Bearer " + session.access_token,
+      "Content-Type": "application/json"
+    }, (options && options.headers) || {})
+  }));
+  const text = await res.text();
+  let data = null;
+  try{ data = text ? JSON.parse(text) : null; }catch(e){}
+  if(!res.ok){
+    const msg = (data && (data.message || data.hint || data.details)) || ("Erro "+res.status);
+    throw new Error(msg);
+  }
+  return data;
+}
+async function refreshCloudSessionIfNeeded(){
+  const session = loadCloudSession();
+  if(!session) return null;
+  const expiresAt = session.expires_at ? session.expires_at * 1000 : 0;
+  if(expiresAt && expiresAt - Date.now() > 60000) return session;
+  if(!session.refresh_token) return session;
+  const data = await cloudAuthFetch("/token?grant_type=refresh_token", {
+    method:"POST", body: JSON.stringify({ refresh_token: session.refresh_token })
+  });
+  saveCloudSession(data);
+  return data;
+}
+function snapshotLocalReserve(){
+  if(localStorage.getItem(LOCAL_RESERVE_KEY)) return;
+  try{ localStorage.setItem(LOCAL_RESERVE_KEY, JSON.stringify(db.data)); }catch(e){}
+}
+async function fetchCloudData(){
+  const [sales, releases, configs] = await Promise.all([
+    cloudRest("painel_vendas", "?select=id,dados&order=criado_em.asc"),
+    cloudRest("painel_liberacoes", "?select=id,dados&order=criado_em.asc"),
+    cloudRest("painel_config", "?select=id,dados&id=eq.principal")
+  ]);
+  return {
+    sales: (sales || []).map(r => r.dados),
+    releases: (releases || []).map(r => r.dados),
+    settings: (configs && configs[0] && configs[0].dados) || null,
+    empty: !(sales && sales.length) && !(releases && releases.length)
+  };
+}
+async function pushTable(table, items){
+  const rows = items.map(item => ({ id: String(item.id), dados: item }));
+  if(rows.length){
+    await cloudRest(table, "?on_conflict=id", {
+      method:"POST",
+      headers:{ "Prefer":"resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify(rows)
+    });
+  }
+  const existing = await cloudRest(table, "?select=id") || [];
+  const keep = new Set(rows.map(r => r.id));
+  const remove = existing.map(r => r.id).filter(id => !keep.has(String(id)));
+  for(const id of remove){
+    await cloudRest(table, "?id=eq." + encodeURIComponent(id), { method:"DELETE" });
+  }
+}
+async function pushCloudData(){
+  await pushTable("painel_vendas", db.data.sales || []);
+  await pushTable("painel_liberacoes", db.data.releases || []);
+  await cloudRest("painel_config", "?on_conflict=owner_id,id", {
+    method:"POST",
+    headers:{ "Prefer":"resolution=merge-duplicates,return=minimal" },
+    body: JSON.stringify([{ id:"principal", dados: db.data.settings || {} }])
+  });
+}
+function scheduleCloudSync(){
+  updateCloudStatus("Salvando na nuvem…");
+  clearTimeout(cloudSyncTimer);
+  cloudSyncTimer = setTimeout(()=>{ syncCloudNow(false); }, 800);
+}
+async function syncCloudNow(manual){
+  if(!cloudMode || cloudSyncing) return;
+  cloudSyncing = true;
+  updateCloudStatus("Salvando na nuvem…");
+  try{
+    await refreshCloudSessionIfNeeded();
+    await pushCloudData();
+    updateCloudStatus("Dados sincronizados ✓");
+    if(manual) toast("Nuvem sincronizada ✓");
+  }catch(e){
+    updateCloudStatus("Sem sincronizar agora: " + e.message + " Os dados continuam salvos neste aparelho.");
+    if(manual) toast("Não sincronizou: " + e.message);
+  }finally{ cloudSyncing = false; }
+}
+async function enterCloud(session){
+  saveCloudSession(session);
+  cloudUser = session.user || null;
+  snapshotLocalReserve();
+  const remote = await fetchCloudData();
+  cloudMode = true;
+  if(remote.empty){
+    // Primeira vez na nuvem: sobe o que já existe neste aparelho, sem os exemplos.
+    db.data = {
+      sales: (db.data.sales || []).filter(s => !s.exemplo),
+      releases: (db.data.releases || []).filter(r => !r.exemplo),
+      settings: db.data.settings || { umamiId:"", umamiUrl:"", toleranciaDias:5 }
+    };
+    localStorage.setItem(STORE_KEY, JSON.stringify(db));
+    await pushCloudData();
+  } else {
+    db.data = {
+      sales: remote.sales,
+      releases: remote.releases,
+      settings: Object.assign({ umamiId:"", umamiUrl:"", toleranciaDias:5 }, remote.settings || {})
+    };
+    localStorage.setItem(STORE_KEY, JSON.stringify(db));
+  }
+  enterApp();
+  updateCloudStatus("Dados sincronizados ✓");
+}
+async function doCloudLogin(){
+  const email = normalizeRecoveryEmail(document.getElementById("cloud-email").value);
+  const password = document.getElementById("cloud-pass").value;
+  if(!validRecoveryEmail(email)) return loginError("Confira o email.");
+  if(!password) return loginError("Digite a senha.");
+  loginError("Entrando…");
+  try{
+    const session = await cloudAuthFetch("/token?grant_type=password", {
+      method:"POST", body: JSON.stringify({ email, password })
+    });
+    await enterCloud(session);
+  }catch(e){ loginError("Não entrou: " + e.message); }
+}
+async function doCloudRecover(){
+  const email = normalizeRecoveryEmail(document.getElementById("cloud-recover-email").value);
+  if(!validRecoveryEmail(email)) return loginError("Confira o email.");
+  const redirect = (CLOUD_CFG.painelUrl || location.origin + location.pathname);
+  loginError("Enviando…");
+  try{
+    await cloudAuthFetch("/recover?redirect_to=" + encodeURIComponent(redirect), {
+      method:"POST", body: JSON.stringify({ email })
+    });
+    loginError("Se este email tiver acesso, o link de recuperação foi enviado. Abra o email e toque no link para criar a senha nova.");
+  }catch(e){ loginError("Não enviou: " + e.message); }
+}
+async function doCloudNewPassword(){
+  const password = document.getElementById("cloud-new-pass").value;
+  const password2 = document.getElementById("cloud-new-pass2").value;
+  if(password.length < 6) return loginError("A senha nova precisa de pelo menos 6 caracteres.");
+  if(password !== password2) return loginError("As senhas não conferem.");
+  loginError("Salvando…");
+  try{
+    const session = loadCloudSession();
+    await cloudAuthFetch("/user", {
+      method:"PUT",
+      headers:{ "Authorization":"Bearer " + session.access_token },
+      body: JSON.stringify({ password })
+    });
+    history.replaceState(null, "", location.pathname + location.search);
+    await enterCloud(session);
+    toast("Senha nova salva ✓");
+  }catch(e){ loginError("Não salvou: " + e.message); }
+}
+function parseCloudAuthHash(){
+  const raw = (location.hash || "").replace(/^#/, "");
+  if(!raw.includes("access_token=")) return null;
+  const params = new URLSearchParams(raw);
+  const session = {
+    access_token: params.get("access_token"),
+    refresh_token: params.get("refresh_token"),
+    expires_in: Number(params.get("expires_in") || 3600),
+    expires_at: Math.floor(Date.now()/1000) + Number(params.get("expires_in") || 3600),
+    token_type: params.get("token_type") || "bearer",
+    type: params.get("type") || ""
+  };
+  return session.access_token ? session : null;
+}
+function exitCloudToLocal(){
+  cloudMode = false;
+  cloudUser = null;
+  saveCloudSession(null);
+  try{
+    const reserve = JSON.parse(localStorage.getItem(LOCAL_RESERVE_KEY) || "null");
+    if(reserve && Array.isArray(reserve.sales)) db.data = reserve;
+  }catch(e){}
+  localStorage.setItem(STORE_KEY, JSON.stringify(db));
+  lockApp();
+  toast("Modo local (reserva). Os dados da nuvem continuam guardados lá.");
+}
+
 function renderLogin(mode){
   const body = document.getElementById("login-body");
+  updateLoginFoot();
+  if(cloudConfigured() && (mode === "login" || mode === "setup")) mode = "cloud-login";
+  if(mode === "local-login") mode = db.auth ? "login" : "setup";
+  if(mode === "cloud-login"){
+    body.innerHTML = `
+      <h2>Entrar com email</h2>
+      <p>Acesso só seu, Francisco — dados na nuvem, do celular e do computador.</p>
+      <div class="form-grid" style="grid-template-columns:1fr;margin-top:16px">
+        <div class="field"><label>Email</label>
+          <input type="email" id="cloud-email" autocomplete="email" inputmode="email" placeholder="seuemail@exemplo.com"></div>
+        <div class="field"><label>Senha</label>
+          <input type="password" id="cloud-pass" autocomplete="current-password"
+            onkeydown="if(event.key==='Enter')doCloudLogin()"></div>
+      </div>
+      <div class="form-actions"><button class="btn green" style="flex:1;justify-content:center" onclick="doCloudLogin()">Entrar</button></div>
+      <p id="login-error" style="color:var(--red);font-weight:650;margin-top:10px"></p>
+      <button class="btn ghost" style="width:100%;justify-content:center;margin-top:12px" onclick="renderLogin('cloud-recover')">Esqueci a senha — receber link por email</button>
+      <button class="btn ghost" style="width:100%;justify-content:center;margin-top:8px" onclick="renderLogin('local-login')">Usar modo local (reserva, só neste aparelho)</button>`;
+    setTimeout(()=>{ const el=document.getElementById("cloud-email"); if(el) el.focus(); }, 60);
+    return;
+  }
+  if(mode === "cloud-recover"){
+    body.innerHTML = `
+      <h2>Recuperar senha por email</h2>
+      <p>Digite seu email. Você recebe um link para criar a senha nova — sem código digitado aqui.</p>
+      <div class="form-grid" style="grid-template-columns:1fr;margin-top:16px">
+        <div class="field"><label>Email</label>
+          <input type="email" id="cloud-recover-email" autocomplete="email" inputmode="email" placeholder="seuemail@exemplo.com"
+            onkeydown="if(event.key==='Enter')doCloudRecover()"></div>
+      </div>
+      <div class="form-actions">
+        <button class="btn green" style="flex:1;justify-content:center" onclick="doCloudRecover()">Enviar link de recuperação</button>
+        <button class="btn ghost" onclick="renderLogin('cloud-login')">Voltar</button>
+      </div>
+      <p id="login-error" style="color:var(--red);font-weight:650;margin-top:10px"></p>`;
+    return;
+  }
+  if(mode === "cloud-new-password"){
+    body.innerHTML = `
+      <h2>Crie a senha nova</h2>
+      <p>Você chegou pelo link do email. Defina a senha nova do painel.</p>
+      <div class="form-grid" style="grid-template-columns:1fr;margin-top:16px">
+        <div class="field"><label>Nova senha (mínimo 6 caracteres)</label>
+          <input type="password" id="cloud-new-pass" autocomplete="new-password"></div>
+        <div class="field"><label>Repita a senha</label>
+          <input type="password" id="cloud-new-pass2" autocomplete="new-password"
+            onkeydown="if(event.key==='Enter')doCloudNewPassword()"></div>
+      </div>
+      <div class="form-actions"><button class="btn green" style="flex:1;justify-content:center" onclick="doCloudNewPassword()">Salvar senha nova e entrar</button></div>
+      <p id="login-error" style="color:var(--red);font-weight:650;margin-top:10px"></p>`;
+    return;
+  }
   if(mode === "setup"){
     body.innerHTML = `
       <h2>Primeiro acesso — crie sua senha</h2>
@@ -424,9 +722,9 @@ function renderLogin(mode){
           <input type="tel" id="setup-recovery-phone" autocomplete="tel" inputmode="tel"
             placeholder="(11) 99999-9999"></div>
       </div>
-      <div class="login-notice amber"><b>Envio ainda não ligado:</b> nesta fase 1, sem nuvem,
+      <div class="login-notice amber"><b>Envio ainda não ligado:</b> neste modo local, sem nuvem,
       o painel guarda o contato neste aparelho, mas não envia código por email ou SMS.
-      O envio real entra na fase 2. Guarde também o código de recuperação.</div>
+      O envio real é pela nuvem (entrar com email). Guarde também o código de recuperação.</div>
       <div class="form-actions"><button class="btn green" style="flex:1;justify-content:center" onclick="doSetup()">Criar senha e entrar</button></div>
       <p id="login-error" style="color:var(--red);font-weight:650;margin-top:10px"></p>`;
   } else if(mode === "recovery-code"){
@@ -458,9 +756,9 @@ function renderLogin(mode){
         <div class="login-notice amber"><b>Nenhum email ou telefone de recuperação cadastrado
         neste aparelho.</b> Depois de entrar, cadastre em <b>Ajustes → Recuperação de senha</b>.
         Hoje, use o código de recuperação guardado abaixo.</div>`}
-      <div class="login-notice blue"><b>Fase 1 local:</b> o envio por email/telefone ainda
+      <div class="login-notice blue"><b>Modo local:</b> o envio por email/telefone ainda
       não está ligado, porque isso exige nuvem/servidor. Nenhum código é enviado agora.
-      O fluxo está preparado para a fase 2; o código guardado continua funcionando hoje.</div>
+      Na nuvem, a recuperação é por link no email; aqui, o código guardado continua funcionando.</div>
       <div class="recovery-divider">funciona hoje</div>
       <div class="form-actions">
         <button class="btn green" style="flex:1;justify-content:center" onclick="renderLogin('recover-saved')">
@@ -474,10 +772,9 @@ function renderLogin(mode){
     const destination = isEmail ? maskRecoveryEmail(contacts.email) : maskRecoveryPhone(contacts.phone);
     body.innerHTML = `
       <h2>Código por ${isEmail ? "email" : "telefone"}</h2>
-      <p>Na fase 2, o código seria enviado para <b>${esc(destination)}</b>.</p>
+      <p>Na nuvem, o link de recuperação iria para <b>${esc(destination)}</b>.</p>
       <div class="login-notice amber"><b>Nenhum código foi enviado agora.</b>
-      Nesta fase 1 local não há servidor para enviar email ou SMS. Esta tela já está pronta
-      para digitar o código quando a nuvem for ligada; hoje, volte e use o
+      Neste modo local não há servidor para enviar email ou SMS. Volte, entre com email na nuvem ou use o
       <b>código de recuperação guardado</b>.</div>
       <div class="form-grid" style="grid-template-columns:1fr;margin-top:16px">
         <div class="field"><label>Código recebido</label>
@@ -569,8 +866,10 @@ function enterApp(){
   document.getElementById("login-screen").classList.add("hidden");
   document.getElementById("app").classList.remove("hidden");
   renderAll();
+  updateCloudStatus();
 }
 function lockApp(){
+  if(cloudMode){ cloudMode = false; cloudUser = null; saveCloudSession(null); }
   sessionStorage.removeItem(SESSION_KEY);
   document.getElementById("app").classList.add("hidden");
   document.getElementById("login-screen").classList.remove("hidden");
@@ -821,7 +1120,7 @@ function viewVendas(){
           <select id="sale-forma" onchange="onFormaChange()">
             ${Object.entries(FORMAS).map(([k,v])=>`<option value="${k}" ${f.forma===k?"selected":""}>${esc(v)}</option>`).join("")}
           </select>
-          <span class="hint">Pix, cartão, parcelado e recorrência ficam registrados; a cobrança automática é da fase 2.</span></div>
+          <span class="hint">Pix, cartão, parcelado e recorrência ficam registrados; a cobrança automática (Mercado Pago) é o próximo passo.</span></div>
         <div class="field" id="field-parcelas"><label>Número de parcelas</label>
           <input id="sale-parcelas" type="number" min="2" max="24" value="${Math.max(2,f.parcelas||2)}"></div>
         <div class="field"><label>Data da venda</label>
@@ -999,7 +1298,7 @@ function releaseAccess(saleId){
     <p>Empresa: <b>${esc(s.cliente)}</b>${validade?` · validade até <b>${fmtDate(validade)}</b> (próximo vencimento)`:" · sem mensalidade"}</p>
     ${aviso}
     <p style="margin-top:12px">Nesta fase o painel <b>registra a liberação e gera a credencial provisória</b>
-    para você enviar ao cliente e criar o acesso no sistema. A criação automática da conta vem na fase 2 (nuvem).</p>
+    para você enviar ao cliente e criar o acesso no sistema. A criação automática da conta em cada sistema é um próximo passo.</p>
     <div class="form-actions">
       <button class="btn green" id="release-confirm">🔑 Gerar liberação</button>
       <button class="btn ghost" onclick="closeModal()">Voltar</button>
@@ -1074,7 +1373,7 @@ function viewLiberacoes(){
     ${exemploBanner()}
     <div class="notice blue"><b>Como funciona nesta fase:</b> ao confirmar o pagamento em Vendas, você gera a
       liberação aqui e envia a credencial provisória ao cliente. O registro fica neste painel;
-      a criação automática da conta dentro de cada sistema vem na fase 2 (nuvem).
+      a criação automática da conta dentro de cada sistema é um próximo passo.
       Bloqueio suave = registrado e avisado, sem corte de surpresa.</div>
     ${editing ? `
     <div class="card" style="margin-bottom:16px">
@@ -1355,10 +1654,34 @@ function viewAjustes(){
   const temExemplo = db.data.sales.some(s=>s.exemplo) || db.data.releases.some(r=>r.exemplo);
   return `
     ${topbar("Ajustes", "Backup, senha e regras do painel")}
-    <div class="notice amber"><b>Fase 1 — dados só neste aparelho.</b>
-      Vendas, liberações e ajustes ficam guardados neste navegador, sem nuvem.
-      Se trocar de celular/computador ou limpar os dados do navegador sem backup, perde tudo.
-      Faça o backup abaixo de tempos em tempos. A nuvem (dados em todos os aparelhos) é a fase 2.</div>
+    ${cloudMode
+      ? `<div class="notice blue"><b>☁️ Nuvem ligada</b>${cloudUser && cloudUser.email ? " — "+esc(cloudUser.email) : ""}.
+         Vendas, liberações e ajustes sincronizam com a nuvem e abrem no celular e no computador.
+         O backup abaixo continua valendo como cópia de segurança.</div>`
+      : `<div class="notice amber"><b>Modo local (reserva) — dados só neste aparelho.</b>
+         ${cloudConfigured()
+            ? "A nuvem está configurada: saia do painel e entre com email para sincronizar."
+            : "A nuvem está preparada no código; falta preencher o config.js (PASSO-A-PASSO-NUVEM.md)."}
+         Faça o backup abaixo de tempos em tempos.</div>`}
+
+    <div class="card">
+      <div class="section-title" style="margin-top:0">Nuvem (fase 2)</div>
+      <p style="color:var(--muted);font-size:14px;line-height:1.6">
+        ${cloudMode
+          ? "Você está usando a nuvem. Cada alteração salva aqui e sincroniza sozinha."
+          : cloudConfigured()
+            ? "Nuvem configurada neste painel. Entre com email na tela inicial para usar."
+            : "Ainda não configurada neste aparelho: preencha URL e anon key no arquivo <b>config.js</b> seguindo o <b>PASSO-A-PASSO-NUVEM.md</b>. Nunca coloque a chave service_role nem senha em arquivo."}
+      </p>
+      <div class="form-actions">
+        ${cloudMode ? `<button class="btn green" onclick="syncCloudNow(true)">Sincronizar agora</button>
+        <button class="btn ghost" onclick="exitCloudToLocal()">Voltar ao modo local (reserva)</button>` : ""}
+      </div>
+      <p style="color:var(--muted);font-size:13.5px;line-height:1.55;margin-top:10px">
+        Recuperação por email funciona na nuvem (link no seu email). Telefone/SMS é opção
+        paga (provedor de SMS) e fica para depois, só se o email não bastar.
+        Checkout automático (Mercado Pago) e tráfego (Umami) são os próximos passos.</p>
+    </div>
 
     <div class="card">
       <div class="section-title" style="margin-top:0">Backup dos dados</div>
@@ -1390,8 +1713,8 @@ function viewAjustes(){
         <b>Esqueci a senha</b>, eles aparecem mascarados
         ${contacts.email || contacts.phone ? `(${[contacts.email ? esc(maskRecoveryEmail(contacts.email)) : "", contacts.phone ? esc(maskRecoveryPhone(contacts.phone)) : ""].filter(Boolean).join(" · ")})` : "(nenhum cadastrado ainda)"}.
       </p>
-      <div class="notice blue" style="margin-top:12px"><b>Envio real só na fase 2:</b>
-        nesta fase 1 local, o painel guarda o contato neste aparelho, mas não envia
+      <div class="notice blue" style="margin-top:12px"><b>Envio real só na nuvem:</b>
+        neste modo local, o painel guarda o contato neste aparelho, mas não envia
         código por email ou SMS. O envio exige nuvem/servidor. Até lá, guarde também
         o <b>código de recuperação</b> — ele é o caminho que funciona hoje.</div>
       <div class="form-grid">
@@ -1516,10 +1839,31 @@ function wipeAll(){
 }
 
 /* ================= início ================= */
-(function init(){
+(async function init(){
   const hash = (location.hash||"").replace("#","");
   if(VIEWS.some(v=>v.id===hash)) currentView = hash;
-  if(db.auth && sessionStorage.getItem(SESSION_KEY) === "1"){
+  if(cloudConfigured()){
+    const fromEmail = parseCloudAuthHash();
+    if(fromEmail){
+      saveCloudSession(fromEmail);
+      if(fromEmail.type === "recovery"){ renderLogin("cloud-new-password"); }
+      else {
+        try{ await enterCloud(fromEmail); history.replaceState(null,"",location.pathname+location.search); }
+        catch(e){ renderLogin("cloud-login"); loginError("Link recebido, mas não entrou: " + e.message); }
+      }
+    } else if(loadCloudSession()){
+      try{
+        const session = await refreshCloudSessionIfNeeded();
+        await enterCloud(session);
+      }catch(e){
+        saveCloudSession(null);
+        renderLogin("cloud-login");
+        loginError("Sessão da nuvem expirou. Entre de novo com email e senha.");
+      }
+    } else {
+      renderLogin("cloud-login");
+    }
+  } else if(db.auth && sessionStorage.getItem(SESSION_KEY) === "1"){
     document.getElementById("login-screen").classList.add("hidden");
     document.getElementById("app").classList.remove("hidden");
     renderAll();

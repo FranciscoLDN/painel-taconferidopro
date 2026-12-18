@@ -1,15 +1,21 @@
-# Painel Tá ConferidoPro — fase 1
+# Painel Tá ConferidoPro — fase 2 (nuvem preparada)
 
 Painel separado de vendas da Tá ConferidoPro (aprovado em 18/12/2026).
 Proposta original: `workspace/proactivity/painel-vendas-taconferidopro-2026-12-18/proposta.md`.
 
 ## O que tem
 
-- **Acesso só do Francisco**: senha criada no primeiro acesso, cadastro de email e/ou
-  telefone de recuperação (também editável em Ajustes), código de recuperação mostrado
-  uma vez, dados **só neste aparelho** (localStorage), backup JSON em Ajustes. A tela
-  **Esqueci a senha** mostra os destinos mascarados e já tem o fluxo de pedir/digitar
-  código preparado. Sem nuvem nesta fase — deixar claro na tela, como está.
+- **Nuvem (fase 2, aprovada em 18/12/2026)**: código pronto para Supabase Auth —
+  login por email/senha, recuperação por link no email, vendas/liberações/config nas
+  tabelas `painel_vendas`, `painel_liberacoes`, `painel_config` com RLS só do usuário
+  dele, sincronização automática a cada alteração. Liga ao preencher `config.js`
+  (URL + anon key, públicas por design; nunca service_role). SQL pronto em
+  `supabase-painel.sql` (idempotente) e passo a passo em `PASSO-A-PASSO-NUVEM.md`,
+  usando o projeto Supabase que já existe (ContemplaPro). Primeira entrada na nuvem
+  sobe os dados locais sem os exemplos; reserva local fica guardada no aparelho.
+- **Modo local (reserva)**: senha criada no primeiro acesso, cadastro de email e/ou
+  telefone de recuperação, código de recuperação mostrado uma vez, dados só neste
+  aparelho, backup JSON em Ajustes. Continua funcionando sem config.js preenchido.
 - **Resumo**: recebido no mês, a receber, receita recorrente, clientes ativos,
   cobranças vencidas e vencendo em 7 dias, últimas vendas.
 - **Vendas / financeiro**: cadastrar venda (ContemplaPro R$ 297 único, Gestão Essencial
@@ -35,44 +41,31 @@ Proposta original: `workspace/proactivity/painel-vendas-taconferidopro-2026-12-1
 - PWA instalável, menu lateral no computador e inferior no celular, padrão limpo
   navy/verde check dos sistemas.
 
-## Recuperação por email/telefone — fase 1 x fase 2
+## Recuperação de senha
 
-Na fase 1, email e telefone são apenas **cadastrados localmente** no primeiro acesso
-ou em Ajustes e aparecem mascarados na tela **Esqueci a senha**. O painel **não envia**
-código por email nem SMS: sem servidor/nuvem, não existe quem envie, valide o código
-com segurança e autorize a troca. Fingir o envio seria enganar. O caminho que funciona
-hoje continua sendo o **código de recuperação guardado**.
+- **Na nuvem**: link enviado para o email (Supabase Auth), volta para o painel
+  pedindo a senha nova. É o caminho principal.
+- **Telefone/SMS**: opção paga (provedor de SMS contratado, custo por mensagem).
+  Documentado, não ativado — só se o email não bastar.
+- **Modo local (reserva)**: código de recuperação guardado; email/telefone
+  cadastrados aparecem mascarados, sem envio.
 
-Caminho da fase 2:
+## Limites honestos
 
-1. **Email com Supabase Auth** (grátis no plano atual): criar/ativar o projeto e o
-   usuário do Francisco, ligar login por email/senha, configurar URL de retorno e
-   template de recuperação em português, testar com email real e só então trocar a
-   tela local pelo fluxo do Supabase. Confirmar limites do envio embutido e, se o volume
-   ou a entregabilidade pedir, ligar SMTP próprio. Nunca pedir senha, chave ou código
-   pelo chat.
-2. **Telefone/SMS como opção paga**: Supabase Auth por telefone exige provedor de SMS
-   contratado (por exemplo Twilio ou equivalente), com custo por mensagem e possíveis
-   exigências de cadastro do remetente. Só ligar se o email não bastar.
-3. **Verificação dos contatos**: ao migrar, confirmar email/telefone com código ou link
-   antes de confiar neles para recuperação; manter limite de tentativas, expiração curta
-   do código e mensagens que não revelem se um contato existe.
-4. **Migração dos dados**: vendas/liberações saem do localStorage para tabelas com
-   acesso restrito ao usuário do Francisco; backup JSON continua como cópia de segurança.
-
-## Limites honestos da fase 1
-
-- Dados só neste aparelho/navegador; sem backup, trocar de aparelho perde os dados.
-- Recuperação por email/telefone ainda não envia código; só o código guardado recupera hoje.
-- Pagamento é confirmado manualmente (Pix/cartão por fora). Checkout automático
-  (Mercado Pago: Pix, cartão, parcelado, assinatura + webhook liberando) é a fase 2.
+- A nuvem só liga depois que Francisco rodar o SQL, criar o usuário e preencher o
+  `config.js` (passo a passo no pacote). Até lá, o painel abre no modo local.
+- Sem internet, a sincronização espera: os dados ficam salvos no aparelho e sobem
+  na próxima alteração/sincronização manual em Ajustes.
+- Pagamento continua confirmado manualmente. Checkout automático (Mercado Pago:
+  Pix, cartão, parcelado, assinatura + webhook liberando) é o próximo passo,
+  fora desta entrega.
 - Liberação registra e gera credencial; não cria conta automaticamente nos sistemas.
-- Tráfego só conta depois de instalar o código do Umami no site; sem histórico anterior.
+- Tráfego (Umami) fora desta entrega: aba pronta, falta criar a conta grátis e
+  instalar o código no site; sem histórico anterior.
 
 ## Publicação (quando Francisco aprovar)
 
-Mesmo fluxo dos outros sistemas: repositório novo no GitHub (sugerido
-`painel-taconferidopro` — conferir disponibilidade antes), conteúdo do zip por cima
-do clone, commit, Push origin, importar na Vercel. Como é painel interno com dados
-locais, o link público não expõe dados de ninguém: cada aparelho tem os seus, atrás
-da senha criada no primeiro acesso.
+Repositório `painel-taconferidopro` já existe e o painel está no ar em
+https://painel-taconferidopro.vercel.app. Atualizar: conteúdo do zip por cima do
+clone, commit, Push origin. O link público não expõe dados: na nuvem, login + RLS;
+no modo local, cada aparelho tem os seus atrás da senha.

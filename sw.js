@@ -1,4 +1,4 @@
-const CACHE = "painel-taconferidopro-v1";
+const CACHE = "painel-taconferidopro-v2-recuperacao-email-telefone";
 const FILES = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

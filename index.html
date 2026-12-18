@@ -33,6 +33,17 @@ a{color:inherit}
 .login-card p{color:var(--muted);font-size:14px;line-height:1.5}
 .login-foot{margin-top:18px;font-size:12.5px;color:var(--muted);line-height:1.55;border-top:1px solid var(--line);padding-top:12px}
 .recovery-code{font-family:ui-monospace,Consolas,monospace;font-size:22px;font-weight:800;letter-spacing:.06em;background:var(--amber-bg);border:1.5px dashed var(--amber);border-radius:12px;padding:14px;text-align:center;margin:14px 0;color:#92400e;word-break:break-all}
+.login-notice{border-radius:12px;padding:12px 14px;font-size:13.5px;line-height:1.55;margin-top:14px}
+.login-notice.amber{background:var(--amber-bg);border:1px solid #fde68a;color:#92400e}
+.login-notice.blue{background:var(--blue-bg);border:1px solid #bfdbfe;color:#1e3a8a}
+.login-notice b{font-weight:800}
+.recovery-options{display:grid;gap:10px;margin-top:14px}
+.recovery-option{width:100%;text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:13px;padding:13px 15px;color:var(--ink)}
+.recovery-option:hover{border-color:var(--green);background:var(--green-bg)}
+.recovery-option b{display:block;font-size:15px;color:var(--navy)}
+.recovery-option span{display:block;color:var(--muted);font-size:13.5px;margin-top:2px;word-break:break-all}
+.recovery-divider{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12.5px;font-weight:700;margin:18px 0 2px}
+.recovery-divider::before,.recovery-divider::after{content:"";height:1px;background:var(--line);flex:1}
 
 /* ---------- layout ---------- */
 .app{display:flex;min-height:100dvh}
@@ -249,6 +260,7 @@ let editingSaleId = null;
 let editingReleaseId = null;
 let reportPeriod = "mes";
 let openDetails = new Set();
+let recoveryChannel = "";
 
 function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
 function todayISO(){ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
@@ -324,12 +336,59 @@ function randomToken(len){
 function makeRecoveryCode(){
   return randomToken(4)+"-"+randomToken(4)+"-"+randomToken(4);
 }
-async function setPassword(password){
+function normalizeRecoveryEmail(value){
+  return String(value||"").trim().toLowerCase();
+}
+function normalizeRecoveryPhone(value){
+  let digits = String(value||"").replace(/\D/g,"");
+  if((digits.length === 12 || digits.length === 13) && digits.startsWith("55")) digits = digits.slice(2);
+  return digits;
+}
+function validRecoveryEmail(value){
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value);
+}
+function validRecoveryPhone(value){
+  return /^\d{10,11}$/.test(value) && !/^0+$/.test(value);
+}
+function formatRecoveryPhone(value){
+  const digits = normalizeRecoveryPhone(value);
+  if(digits.length === 11) return "("+digits.slice(0,2)+") "+digits.slice(2,7)+"-"+digits.slice(7);
+  if(digits.length === 10) return "("+digits.slice(0,2)+") "+digits.slice(2,6)+"-"+digits.slice(6);
+  return String(value||"");
+}
+function maskRecoveryEmail(value){
+  const email = normalizeRecoveryEmail(value);
+  const at = email.indexOf("@");
+  if(at < 1) return "email cadastrado";
+  return email.slice(0,1)+"***"+email.slice(at);
+}
+function maskRecoveryPhone(value){
+  const digits = normalizeRecoveryPhone(value);
+  if(digits.length < 10) return "telefone cadastrado";
+  return "("+digits.slice(0,2)+") *****-"+digits.slice(-4);
+}
+function recoveryContacts(){
+  return {
+    email: normalizeRecoveryEmail(db.auth && db.auth.recoveryEmail),
+    phone: normalizeRecoveryPhone(db.auth && db.auth.recoveryPhone)
+  };
+}
+function validateRecoveryContacts(email, phone){
+  if(!email && !phone) return "Cadastre pelo menos um email ou telefone de recuperação.";
+  if(email && !validRecoveryEmail(email)) return "Confira o email de recuperação.";
+  if(phone && !validRecoveryPhone(phone)) return "Confira o telefone de recuperação com DDD.";
+  return "";
+}
+async function setPassword(password, contacts){
+  const previous = recoveryContacts();
+  const recoveryEmail = contacts ? normalizeRecoveryEmail(contacts.email) : previous.email;
+  const recoveryPhone = contacts ? normalizeRecoveryPhone(contacts.phone) : previous.phone;
   const salt = randomToken(16), recSalt = randomToken(16);
   const recovery = makeRecoveryCode();
   db.auth = {
     salt, hash: await sha256(salt+"|"+password),
-    recSalt, recHash: await sha256(recSalt+"|"+recovery.replace(/-/g,"").toUpperCase())
+    recSalt, recHash: await sha256(recSalt+"|"+recovery.replace(/-/g,"").toUpperCase()),
+    recoveryEmail, recoveryPhone
   };
   saveDb();
   return recovery;
@@ -349,15 +408,25 @@ function renderLogin(mode){
   if(mode === "setup"){
     body.innerHTML = `
       <h2>Primeiro acesso — crie sua senha</h2>
-      <p>Esta senha protege o painel <b>neste aparelho</b>. Ao criar, você recebe um
-      <b>código de recuperação</b>: guarde-o em lugar seguro, ele é a única forma de
-      recuperar o acesso se esquecer a senha.</p>
+      <p>Esta senha protege o painel <b>neste aparelho</b>. Cadastre um email e/ou
+      telefone para a recuperação futura e guarde o <b>código de recuperação</b> gerado:
+      nesta fase local, ele é o caminho que funciona hoje se você esquecer a senha.</p>
       <div class="form-grid" style="grid-template-columns:1fr;margin-top:16px">
         <div class="field"><label>Nova senha (mínimo 6 caracteres)</label>
           <input type="password" id="setup-pass" autocomplete="new-password"></div>
         <div class="field"><label>Repita a senha</label>
           <input type="password" id="setup-pass2" autocomplete="new-password"></div>
+        <div class="field"><label>Email de recuperação</label>
+          <input type="email" id="setup-recovery-email" autocomplete="email" inputmode="email"
+            placeholder="seuemail@exemplo.com">
+          <span class="hint">Preencha email, telefone ou os dois.</span></div>
+        <div class="field"><label>Telefone de recuperação (com DDD)</label>
+          <input type="tel" id="setup-recovery-phone" autocomplete="tel" inputmode="tel"
+            placeholder="(11) 99999-9999"></div>
       </div>
+      <div class="login-notice amber"><b>Envio ainda não ligado:</b> nesta fase 1, sem nuvem,
+      o painel guarda o contato neste aparelho, mas não envia código por email ou SMS.
+      O envio real entra na fase 2. Guarde também o código de recuperação.</div>
       <div class="form-actions"><button class="btn green" style="flex:1;justify-content:center" onclick="doSetup()">Criar senha e entrar</button></div>
       <p id="login-error" style="color:var(--red);font-weight:650;margin-top:10px"></p>`;
   } else if(mode === "recovery-code"){
@@ -370,9 +439,63 @@ function renderLogin(mode){
         Guardei o código em lugar seguro.</label>
       <div class="form-actions"><button class="btn green" style="flex:1;justify-content:center" onclick="enterApp()">Entrar no painel</button></div>`;
   } else if(mode === "recover"){
+    const contacts = recoveryContacts();
+    const hasContacts = !!(contacts.email || contacts.phone);
     body.innerHTML = `
-      <h2>Recuperar acesso</h2>
-      <p>Digite o código de recuperação e crie uma senha nova. Um código novo será gerado.</p>
+      <h2>Esqueci a senha</h2>
+      <p>Escolha como recuperar o acesso.</p>
+      ${hasContacts ? `
+        <div class="recovery-options">
+          ${contacts.email ? `<button class="recovery-option" onclick="requestRecoveryCode('email')">
+            <b>Receber código por email</b>
+            <span>O código seria enviado para ${esc(maskRecoveryEmail(contacts.email))}</span>
+          </button>` : ""}
+          ${contacts.phone ? `<button class="recovery-option" onclick="requestRecoveryCode('phone')">
+            <b>Receber código por telefone</b>
+            <span>O código seria enviado para ${esc(maskRecoveryPhone(contacts.phone))}</span>
+          </button>` : ""}
+        </div>` : `
+        <div class="login-notice amber"><b>Nenhum email ou telefone de recuperação cadastrado
+        neste aparelho.</b> Depois de entrar, cadastre em <b>Ajustes → Recuperação de senha</b>.
+        Hoje, use o código de recuperação guardado abaixo.</div>`}
+      <div class="login-notice blue"><b>Fase 1 local:</b> o envio por email/telefone ainda
+      não está ligado, porque isso exige nuvem/servidor. Nenhum código é enviado agora.
+      O fluxo está preparado para a fase 2; o código guardado continua funcionando hoje.</div>
+      <div class="recovery-divider">funciona hoje</div>
+      <div class="form-actions">
+        <button class="btn green" style="flex:1;justify-content:center" onclick="renderLogin('recover-saved')">
+          Usar código de recuperação guardado</button>
+        <button class="btn ghost" onclick="renderLogin('login')">Voltar</button>
+      </div>
+      <p id="login-error" style="color:var(--red);font-weight:650;margin-top:10px"></p>`;
+  } else if(mode === "recover-channel"){
+    const contacts = recoveryContacts();
+    const isEmail = recoveryChannel === "email";
+    const destination = isEmail ? maskRecoveryEmail(contacts.email) : maskRecoveryPhone(contacts.phone);
+    body.innerHTML = `
+      <h2>Código por ${isEmail ? "email" : "telefone"}</h2>
+      <p>Na fase 2, o código seria enviado para <b>${esc(destination)}</b>.</p>
+      <div class="login-notice amber"><b>Nenhum código foi enviado agora.</b>
+      Nesta fase 1 local não há servidor para enviar email ou SMS. Esta tela já está pronta
+      para digitar o código quando a nuvem for ligada; hoje, volte e use o
+      <b>código de recuperação guardado</b>.</div>
+      <div class="form-grid" style="grid-template-columns:1fr;margin-top:16px">
+        <div class="field"><label>Código recebido</label>
+          <input id="channel-recover-code" autocomplete="one-time-code" inputmode="numeric"
+            placeholder="000000" maxlength="12"></div>
+        <div class="field"><label>Nova senha (mínimo 6 caracteres)</label>
+          <input type="password" id="channel-recover-pass" autocomplete="new-password"></div>
+      </div>
+      <div class="form-actions">
+        <button class="btn green" style="flex:1;justify-content:center" onclick="doChannelRecover()">
+          Trocar senha com o código</button>
+        <button class="btn ghost" onclick="renderLogin('recover')">Voltar</button>
+      </div>
+      <p id="login-error" style="color:var(--red);font-weight:650;margin-top:10px"></p>`;
+  } else if(mode === "recover-saved"){
+    body.innerHTML = `
+      <h2>Código de recuperação guardado</h2>
+      <p>Digite o código que você guardou e crie uma senha nova. Um código novo será gerado.</p>
       <div class="form-grid" style="grid-template-columns:1fr;margin-top:16px">
         <div class="field"><label>Código de recuperação</label>
           <input id="recover-code" autocomplete="off" placeholder="XXXX-XXXX-XXXX" style="text-transform:uppercase"></div>
@@ -381,7 +504,7 @@ function renderLogin(mode){
       </div>
       <div class="form-actions">
         <button class="btn green" style="flex:1;justify-content:center" onclick="doRecover()">Criar senha nova</button>
-        <button class="btn ghost" onclick="renderLogin('login')">Voltar</button>
+        <button class="btn ghost" onclick="renderLogin('recover')">Voltar</button>
       </div>
       <p id="login-error" style="color:var(--red);font-weight:650;margin-top:10px"></p>`;
   } else {
@@ -395,7 +518,7 @@ function renderLogin(mode){
       </div>
       <div class="form-actions"><button class="btn green" style="flex:1;justify-content:center" onclick="doLogin()">Entrar</button></div>
       <p id="login-error" style="color:var(--red);font-weight:650;margin-top:10px"></p>
-      <button style="color:var(--blue);font-weight:650;font-size:14px;margin-top:6px" onclick="renderLogin('recover')">Esqueci a senha — usar código de recuperação</button>`;
+      <button class="btn ghost" style="width:100%;justify-content:center;margin-top:12px" onclick="renderLogin('recover')">Esqueci a senha</button>`;
     setTimeout(()=>{ const el=document.getElementById("login-pass"); if(el) el.focus(); }, 60);
   }
 }
@@ -404,9 +527,13 @@ function loginError(msg){ const el=document.getElementById("login-error"); if(el
 async function doSetup(){
   const p1 = document.getElementById("setup-pass").value;
   const p2 = document.getElementById("setup-pass2").value;
+  const email = normalizeRecoveryEmail(document.getElementById("setup-recovery-email").value);
+  const phone = normalizeRecoveryPhone(document.getElementById("setup-recovery-phone").value);
   if(p1.length < 6) return loginError("A senha precisa de pelo menos 6 caracteres.");
   if(p1 !== p2) return loginError("As senhas não conferem. Confira e tente de novo.");
-  const recovery = await setPassword(p1);
+  const contactError = validateRecoveryContacts(email, phone);
+  if(contactError) return loginError(contactError);
+  const recovery = await setPassword(p1, {email, phone});
   sessionStorage.setItem(SESSION_KEY, "1");
   renderLogin("recovery-code");
   document.getElementById("recovery-shown").textContent = recovery;
@@ -415,6 +542,16 @@ async function doLogin(){
   const p = document.getElementById("login-pass").value;
   if(await checkPassword(p)){ sessionStorage.setItem(SESSION_KEY,"1"); enterApp(); }
   else loginError("Senha incorreta.");
+}
+function requestRecoveryCode(channel){
+  const contacts = recoveryContacts();
+  if(channel === "email" && !contacts.email) return loginError("Nenhum email de recuperação cadastrado neste aparelho.");
+  if(channel === "phone" && !contacts.phone) return loginError("Nenhum telefone de recuperação cadastrado neste aparelho.");
+  recoveryChannel = channel;
+  renderLogin("recover-channel");
+}
+function doChannelRecover(){
+  loginError("O envio por email/telefone ainda não está ligado nesta fase local, então nenhum código válido foi gerado. Volte e use o código de recuperação guardado.");
 }
 async function doRecover(){
   const code = document.getElementById("recover-code").value;
@@ -1214,6 +1351,7 @@ function saveUmami(){
 /* ================= ajustes ================= */
 function viewAjustes(){
   const st = db.data.settings;
+  const contacts = recoveryContacts();
   const temExemplo = db.data.sales.some(s=>s.exemplo) || db.data.releases.some(r=>r.exemplo);
   return `
     ${topbar("Ajustes", "Backup, senha e regras do painel")}
@@ -1225,8 +1363,9 @@ function viewAjustes(){
     <div class="card">
       <div class="section-title" style="margin-top:0">Backup dos dados</div>
       <p style="color:var(--muted);font-size:14px;line-height:1.6">
-        O backup guarda vendas, liberações e ajustes em um arquivo JSON — <b>sem a sua senha</b>.
-        Para restaurar em outro aparelho: abra o painel lá, crie a senha e importe o arquivo aqui.</p>
+        O backup guarda vendas, liberações e ajustes em um arquivo JSON — <b>sem a sua senha
+        e sem os contatos de recuperação</b>.
+        Para restaurar em outro aparelho: abra o painel lá, crie a senha e os contatos, e importe o arquivo aqui.</p>
       <div class="form-actions">
         <button class="btn green" onclick="exportBackup()">⬇️ Baixar backup (JSON)</button>
         <label class="btn ghost" style="cursor:pointer">⬆️ Importar backup
@@ -1242,6 +1381,29 @@ function viewAjustes(){
           <span class="hint">Combinado do bloqueio suave: avisar no vencimento, bloquear após este prazo.</span></div>
       </div>
       <div class="form-actions"><button class="btn green" onclick="saveSettings()">Salvar regras</button></div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <div class="section-title" style="margin-top:0">Recuperação de senha</div>
+      <p style="color:var(--muted);font-size:14px;line-height:1.6">
+        Cadastre um email e/ou telefone para recuperar o acesso. Na tela
+        <b>Esqueci a senha</b>, eles aparecem mascarados
+        ${contacts.email || contacts.phone ? `(${[contacts.email ? esc(maskRecoveryEmail(contacts.email)) : "", contacts.phone ? esc(maskRecoveryPhone(contacts.phone)) : ""].filter(Boolean).join(" · ")})` : "(nenhum cadastrado ainda)"}.
+      </p>
+      <div class="notice blue" style="margin-top:12px"><b>Envio real só na fase 2:</b>
+        nesta fase 1 local, o painel guarda o contato neste aparelho, mas não envia
+        código por email ou SMS. O envio exige nuvem/servidor. Até lá, guarde também
+        o <b>código de recuperação</b> — ele é o caminho que funciona hoje.</div>
+      <div class="form-grid">
+        <div class="field"><label>Email de recuperação</label>
+          <input type="email" id="set-recovery-email" autocomplete="email" inputmode="email"
+            value="${esc(contacts.email)}" placeholder="seuemail@exemplo.com">
+          <span class="hint">Preencha email, telefone ou os dois.</span></div>
+        <div class="field"><label>Telefone de recuperação (com DDD)</label>
+          <input type="tel" id="set-recovery-phone" autocomplete="tel" inputmode="tel"
+            value="${esc(formatRecoveryPhone(contacts.phone))}" placeholder="(11) 99999-9999"></div>
+      </div>
+      <div class="form-actions"><button class="btn green" onclick="saveRecoveryContacts()">Salvar contatos de recuperação</button></div>
     </div>
 
     <div class="card" style="margin-top:16px">
@@ -1273,6 +1435,17 @@ function saveSettings(){
   const dias = Math.min(30, Math.max(0, parseInt(document.getElementById("set-tolerancia").value)||0));
   db.data.settings.toleranciaDias = dias;
   saveDb(); renderAll(); toast("Regras salvas.");
+}
+function saveRecoveryContacts(){
+  if(!db.auth){ toast("Crie a senha do painel antes de salvar os contatos."); return; }
+  const email = normalizeRecoveryEmail(document.getElementById("set-recovery-email").value);
+  const phone = normalizeRecoveryPhone(document.getElementById("set-recovery-phone").value);
+  const contactError = validateRecoveryContacts(email, phone);
+  if(contactError){ toast(contactError); return; }
+  db.auth.recoveryEmail = email;
+  db.auth.recoveryPhone = phone;
+  saveDb(); renderAll();
+  toast("Contatos de recuperação salvos neste aparelho.");
 }
 async function changePassword(){
   const atual = document.getElementById("pass-atual").value;

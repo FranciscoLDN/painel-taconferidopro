@@ -1,0 +1,1362 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Painel Tá ConferidoPro — Vendas e financeiro</title>
+<meta name="theme-color" content="#0b1f3a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{
+  --navy:#0b1f3a; --navy2:#122c52; --green:#22c55e; --green-d:#15803d;
+  --bg:#eef2f7; --card:#fff; --ink:#16233a; --muted:#64748b; --line:#e2e8f0;
+  --red:#dc2626; --red-bg:#fef2f2; --amber:#d97706; --amber-bg:#fffbeb;
+  --green-bg:#f0fdf4; --blue:#1d4ed8; --blue-bg:#eff6ff;
+  --radius:16px; --shadow:0 2px 10px rgba(11,31,58,.07);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+button{font:inherit;cursor:pointer;border:none;background:none;color:inherit}
+input,select,textarea{font:inherit}
+a{color:inherit}
+.hidden{display:none!important}
+
+/* ---------- login ---------- */
+.login-wrap{min-height:100dvh;display:grid;place-items:center;padding:20px;background:linear-gradient(160deg,var(--navy),var(--navy2) 60%,#14532d)}
+.login-card{background:#fff;border-radius:20px;padding:30px 26px;width:100%;max-width:400px;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+.login-brand{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.check{width:44px;height:44px;flex:0 0 44px;background:var(--green);border-radius:12px;display:grid;place-items:center;color:#fff;font-size:26px;font-weight:800}
+.login-brand b{font-size:19px;display:block;line-height:1.15}
+.login-brand small{color:var(--muted);font-size:13px}
+.login-card h2{font-size:17px;margin:18px 0 4px}
+.login-card p{color:var(--muted);font-size:14px;line-height:1.5}
+.login-foot{margin-top:18px;font-size:12.5px;color:var(--muted);line-height:1.55;border-top:1px solid var(--line);padding-top:12px}
+.recovery-code{font-family:ui-monospace,Consolas,monospace;font-size:22px;font-weight:800;letter-spacing:.06em;background:var(--amber-bg);border:1.5px dashed var(--amber);border-radius:12px;padding:14px;text-align:center;margin:14px 0;color:#92400e;word-break:break-all}
+
+/* ---------- layout ---------- */
+.app{display:flex;min-height:100dvh}
+.sidebar{width:242px;flex:0 0 242px;background:linear-gradient(180deg,var(--navy),var(--navy2));color:#dbe7f7;display:flex;flex-direction:column;padding:22px 16px;position:sticky;top:0;height:100dvh}
+.brand{display:flex;align-items:center;gap:11px;padding:2px 6px 20px;border-bottom:1px solid rgba(255,255,255,.12)}
+.brand .check{width:40px;height:40px;flex:0 0 40px;border-radius:11px;font-size:23px}
+.brand b{color:#fff;font-size:16px;display:block;line-height:1.15}
+.brand small{font-size:11.5px;color:#9db4d4}
+.nav{display:flex;flex-direction:column;gap:4px;margin-top:18px}
+.nav button{display:flex;align-items:center;gap:11px;padding:12px 13px;border-radius:11px;color:#c6d6ee;font-size:15px;text-align:left;width:100%}
+.nav button .ic{width:22px;text-align:center;font-size:17px}
+.nav button:hover{background:rgba(255,255,255,.07)}
+.nav button.active{background:rgba(34,197,94,.18);color:#fff;font-weight:650}
+.nav button .badge{margin-left:auto;background:var(--red);color:#fff;font-size:11px;font-weight:700;min-width:20px;height:20px;border-radius:10px;display:grid;place-items:center;padding:0 6px}
+.side-foot{margin-top:auto;font-size:12px;color:#8fa8c9;padding:12px 6px 0;border-top:1px solid rgba(255,255,255,.12);line-height:1.55}
+.side-foot b{color:#dbe7f7}
+.main{flex:1;min-width:0;padding:26px 30px 70px;max-width:1060px;margin:0 auto;width:100%}
+.topbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+.topbar h1{font-size:25px;letter-spacing:-.02em}
+.topbar .sub{color:var(--muted);font-size:14px;width:100%;margin-top:-8px}
+.view{display:none}.view.active{display:block;animation:fade .18s ease}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1}}
+.bottom-nav{display:none}
+
+/* ---------- cards & bits ---------- */
+.grid{display:grid;gap:14px}
+.grid.kpis{grid-template-columns:repeat(4,1fr)}
+.grid.two{grid-template-columns:1fr 1fr}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow)}
+.kpi{border-top:4px solid var(--blue)}
+.kpi.g{border-top-color:var(--green)} .kpi.a{border-top-color:var(--amber)} .kpi.r{border-top-color:var(--red)}
+.kpi small{color:var(--muted);font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.kpi .val{font-size:27px;font-weight:800;letter-spacing:-.02em;margin-top:5px;color:var(--navy)}
+.kpi .hint{font-size:13px;color:var(--muted);margin-top:3px}
+.val.in{color:var(--green-d)} .val.out{color:var(--red)} .val.warn{color:var(--amber)}
+.section-title{font-size:18px;font-weight:800;color:var(--navy);margin:26px 0 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.section-title::before{content:"";width:5px;height:22px;background:var(--green);border-radius:3px;flex:0 0 5px}
+.section-title .spacer{flex:1}
+.btn{display:inline-flex;align-items:center;gap:7px;background:var(--navy);color:#fff;font-weight:650;font-size:14.5px;padding:11px 18px;border-radius:11px;text-decoration:none}
+.btn:hover{background:var(--navy2)}
+.btn.green{background:var(--green-d)} .btn.green:hover{background:#166534}
+.btn.blue{background:var(--blue)}
+.btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.btn.danger-ghost{background:var(--card);color:var(--red);border:1px solid #fecaca}
+.btn.small{padding:8px 13px;font-size:13.5px;border-radius:9px}
+.btn.wa{background:#128c4b;color:#fff}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.chip{padding:8px 15px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:14px;font-weight:600;color:var(--muted)}
+.chip.active{background:var(--navy);color:#fff;border-color:var(--navy)}
+.notice{border-radius:14px;padding:14px 16px;font-size:14px;line-height:1.55;margin-bottom:14px}
+.notice.amber{background:var(--amber-bg);border:1px solid #fde68a;color:#92400e}
+.notice.blue{background:var(--blue-bg);border:1px solid #bfdbfe;color:#1e3a8a}
+.notice.green{background:var(--green-bg);border:1px solid #bbf7d0;color:#14532d}
+.notice b{font-weight:800}
+.empty{background:var(--card);border:1.5px dashed var(--line);border-radius:var(--radius);padding:28px 20px;text-align:center;color:var(--muted);line-height:1.6}
+.empty b{color:var(--ink);display:block;font-size:16px;margin-bottom:4px}
+
+/* ---------- rows ---------- */
+.rows{display:flex;flex-direction:column;gap:10px}
+.row{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:var(--shadow)}
+.row.late{border-left:5px solid var(--red)}
+.row.soon{border-left:5px solid var(--amber)}
+.row.done{opacity:.68}
+.row-main{display:flex;align-items:center;gap:13px;flex-wrap:wrap}
+.row .who{min-width:0;flex:1}
+.row .who b{font-size:15.5px;display:block}
+.row .who small{color:var(--muted);font-size:13px;line-height:1.45;display:block}
+.row .amount{text-align:right;flex:0 0 auto}
+.row .amount b{font-size:16.5px;display:block;color:var(--navy)}
+.row .amount small{font-size:12.5px;color:var(--muted)}
+.row-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.tag{display:inline-block;font-size:11.5px;font-weight:750;padding:3px 9px;border-radius:999px;vertical-align:1px}
+.tag.late{background:var(--red-bg);color:var(--red)}
+.tag.soon{background:var(--amber-bg);color:var(--amber)}
+.tag.ok{background:var(--green-bg);color:var(--green-d)}
+.tag.info{background:var(--blue-bg);color:var(--blue)}
+.tag.mut{background:#f1f5f9;color:var(--muted)}
+.tag.ex{background:#fef9c3;color:#854d0e}
+.detail{margin-top:12px;border-top:1px solid var(--line);padding-top:12px;font-size:13.5px;color:var(--muted);line-height:1.65}
+.detail b{color:var(--ink)}
+.cred{font-family:ui-monospace,Consolas,monospace;background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px;color:var(--ink);word-break:break-all}
+
+/* ---------- forms ---------- */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field.full{grid-column:1/-1}
+.field label{font-size:13px;font-weight:700;color:var(--navy)}
+.field input,.field select,.field textarea{border:1.5px solid var(--line);border-radius:11px;padding:11px 12px;font-size:15px;background:#fff;color:var(--ink);width:100%}
+.field input:focus,.field select:focus,.field textarea:focus{outline:2px solid rgba(34,197,94,.45);border-color:var(--green)}
+.field .hint{font-size:12.5px;color:var(--muted);line-height:1.45}
+.form-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+table{width:100%;border-collapse:collapse;font-size:14.5px}
+th{text-align:left;color:var(--muted);font-size:12.5px;text-transform:uppercase;letter-spacing:.04em;padding:8px 10px;border-bottom:2px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+tr.total td{font-weight:800;color:var(--navy);border-top:2px solid var(--line)}
+.table-wrap{overflow-x:auto}
+.steps{counter-reset:passo;display:flex;flex-direction:column;gap:12px}
+.step{display:flex;gap:13px;align-items:flex-start}
+.step .n{counter-increment:passo;width:30px;height:30px;flex:0 0 30px;background:var(--navy);color:#fff;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:14px}
+.step p{font-size:14.5px;line-height:1.6;color:var(--ink)}
+.step p small{color:var(--muted)}
+code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12px;padding:14px;font-size:12.5px;overflow-x:auto;white-space:pre;margin:10px 0;line-height:1.6}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(20px);background:var(--navy);color:#fff;padding:13px 20px;border-radius:12px;font-weight:650;font-size:14.5px;box-shadow:0 12px 34px rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:.25s;z-index:60;max-width:92vw;text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%)}
+.modal-bg{position:fixed;inset:0;background:rgba(11,31,58,.55);display:none;place-items:center;padding:18px;z-index:50}
+.modal-bg.open{display:grid}
+.modal{background:#fff;border-radius:18px;padding:24px;width:100%;max-width:440px;max-height:92dvh;overflow-y:auto}
+.modal h3{font-size:18px;color:var(--navy);margin-bottom:6px}
+.modal p{color:var(--muted);font-size:14px;line-height:1.55}
+.print-only{display:none}
+
+@media (max-width:860px){
+  .sidebar{display:none}
+  .main{padding:18px 15px 110px}
+  .grid.kpis{grid-template-columns:1fr 1fr}
+  .grid.two{grid-template-columns:1fr}
+  .form-grid{grid-template-columns:1fr}
+  .kpi .val{font-size:22px}
+  .bottom-nav{display:flex;position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);z-index:40;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+  .bottom-nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px;border-radius:10px;font-size:11px;font-weight:600;color:var(--muted);position:relative}
+  .bottom-nav button .ic{font-size:19px}
+  .bottom-nav button.active{color:var(--green-d);background:var(--green-bg)}
+  .bottom-nav .badge{position:absolute;top:2px;right:calc(50% - 20px);background:var(--red);color:#fff;font-size:10px;font-weight:700;min-width:17px;height:17px;border-radius:9px;display:grid;place-items:center;padding:0 4px}
+  .mobile-head{display:flex!important}
+}
+.mobile-head{display:none;align-items:center;gap:10px;background:linear-gradient(90deg,var(--navy),var(--navy2));color:#fff;margin:-18px -15px 18px;padding:14px 16px}
+.mobile-head .check{width:34px;height:34px;flex-basis:34px;font-size:19px;border-radius:9px}
+.mobile-head b{font-size:15px;display:block;line-height:1.15}
+.mobile-head small{font-size:11px;color:#9db4d4}
+.mobile-head button{margin-left:auto;color:#fff;font-weight:650;font-size:13.5px;border:1px solid rgba(255,255,255,.35);padding:8px 13px;border-radius:9px}
+
+@media print{
+  body{background:#fff}
+  .sidebar,.bottom-nav,.mobile-head,.no-print,.toast,.modal-bg{display:none!important}
+  .main{padding:0;max-width:none}
+  .view{display:none!important}
+  #view-relatorio{display:block!important}
+  .card{box-shadow:none}
+  .print-only{display:block}
+}
+</style>
+</head>
+<body>
+
+<!-- ============ LOGIN ============ -->
+<div id="login-screen" class="login-wrap">
+  <div class="login-card">
+    <div class="login-brand">
+      <div class="check">✓</div>
+      <div><b>Painel Tá ConferidoPro</b><small>Vendas, financeiro e tráfego</small></div>
+    </div>
+    <div id="login-body"></div>
+    <div class="login-foot">
+      <b>Fase 1:</b> este painel guarda os dados <b>só neste aparelho</b>, sem nuvem.
+      Faça backup em Ajustes. A nuvem e o pagamento automático vêm na fase 2.
+    </div>
+  </div>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="app" class="app hidden">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="check">✓</div>
+      <div><b>Painel Tá ConferidoPro</b><small>Vendas e financeiro</small></div>
+    </div>
+    <nav class="nav" id="side-nav"></nav>
+    <div class="side-foot">
+      <b>Fase 1 — dados neste aparelho.</b><br>
+      Backup em Ajustes. Nuvem e checkout automático na fase 2.<br><br>
+      <button class="btn ghost small" onclick="lockApp()" style="width:100%;justify-content:center">🔒 Bloquear painel</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="mobile-head">
+      <div class="check">✓</div>
+      <div><b>Painel Tá ConferidoPro</b><small>Vendas e financeiro</small></div>
+      <button onclick="lockApp()">🔒 Sair</button>
+    </div>
+    <div id="views"></div>
+  </main>
+
+  <nav class="bottom-nav" id="bottom-nav"></nav>
+</div>
+
+<div class="modal-bg" id="modal-bg"><div class="modal" id="modal-box"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* ================= dados ================= */
+const STORE_KEY = "painel-taconferidopro-v1";
+const SESSION_KEY = "painel-taconferidopro-auth";
+
+const PRODUTOS = {
+  contemplapro: { nome:"ContemplaPro", detalhe:"pagamento único", valorPadrao:297, formaPadrao:"pix", recorrente:false },
+  essencial:    { nome:"Gestão Essencial", detalhe:"R$ 79/mês", valorPadrao:79, formaPadrao:"recorrencia", recorrente:true },
+  pro:          { nome:"Gestão Pro", detalhe:"R$ 197–297/mês", valorPadrao:197, formaPadrao:"recorrencia", recorrente:true },
+  imobpro:      { nome:"ImobPro Imobiliária", detalhe:"R$ 149/mês até 3 usuários · R$ 249/mês até 10", valorPadrao:149, formaPadrao:"recorrencia", recorrente:true },
+  servico:      { nome:"Serviço personalizado", detalhe:"valor combinado", valorPadrao:0, formaPadrao:"pix", recorrente:false }
+};
+const FORMAS = {
+  pix:"Pix", cartao:"Cartão à vista", parcelado:"Cartão parcelado",
+  recorrencia:"Recorrência mensal", outro:"Outro / manual"
+};
+
+let db = loadDb();
+let currentView = "resumo";
+let saleFilter = "todas";
+let editingSaleId = null;
+let editingReleaseId = null;
+let reportPeriod = "mes";
+let openDetails = new Set();
+
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+function todayISO(){ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function addMonthsISO(iso, months, dia){
+  const [y,m] = iso.split("-").map(Number);
+  const base = new Date(y, m-1+months, 1);
+  const last = new Date(base.getFullYear(), base.getMonth()+1, 0).getDate();
+  const day = Math.min(dia || Number(iso.split("-")[2]), last);
+  return base.getFullYear()+"-"+String(base.getMonth()+1).padStart(2,"0")+"-"+String(day).padStart(2,"0");
+}
+function fmtDate(iso){
+  if(!iso) return "—";
+  const [y,m,d] = iso.split("-");
+  return d+"/"+m+"/"+y;
+}
+function fmtMoney(v){
+  return (Number(v)||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+}
+function esc(s){
+  return String(s??"").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function daysUntil(iso){
+  const a = new Date(todayISO()+"T12:00:00"), b = new Date(iso+"T12:00:00");
+  return Math.round((b-a)/86400000);
+}
+
+function seedExamples(){
+  const t = todayISO();
+  const vencRec = addMonthsISO(t, 0, Math.min(28, Number(t.split("-")[2])+3));
+  const vencLate = addMonthsISO(t, -0, Math.max(1, Number(t.split("-")[2])-4));
+  const s1 = { id:uid(), exemplo:true, produto:"contemplapro", cliente:"Consórcios Exemplo (exemplo)", contato:"11999990001",
+    valor:297, forma:"pix", parcelas:1, parcelasPagas:1, diaVencimento:10, dataVenda:addMonthsISO(t,-1,10),
+    proximoVencimento:"", status:"pago", obs:"Venda de exemplo — apague em Ajustes.",
+    historico:[{data:addMonthsISO(t,-1,10), valor:297, forma:"pix", obs:"Recebimento de exemplo"}] };
+  const s2 = { id:uid(), exemplo:true, produto:"essencial", cliente:"Salão Exemplo (exemplo)", contato:"11999990002",
+    valor:79, forma:"recorrencia", parcelas:1, parcelasPagas:0, diaVencimento:Number(vencRec.split("-")[2]),
+    dataVenda:addMonthsISO(t,-2,Number(vencRec.split("-")[2])), proximoVencimento:vencRec, status:"pendente",
+    obs:"Assinatura de exemplo — apague em Ajustes.",
+    historico:[{data:addMonthsISO(t,-1,Number(vencRec.split("-")[2])), valor:79, forma:"recorrencia", obs:"Mensalidade de exemplo"}] };
+  const s3 = { id:uid(), exemplo:true, produto:"imobpro", cliente:"Imobiliária Exemplo (exemplo)", contato:"11999990003",
+    valor:249, forma:"recorrencia", parcelas:1, parcelasPagas:0, diaVencimento:Number(vencLate.split("-")[2]),
+    dataVenda:addMonthsISO(t,-3,Number(vencLate.split("-")[2])), proximoVencimento:vencLate, status:"pendente",
+    obs:"Exemplo de mensalidade vencida — apague em Ajustes.", historico:[] };
+  return {
+    sales:[s1,s2,s3],
+    releases:[{ id:uid(), exemplo:true, vendaId:s1.id, produto:"contemplapro", empresa:s1.cliente, contato:s1.contato,
+      usuario:"consorcios-exemplo", senhaProvisoria:"exemplo123", validade:"", status:"liberado",
+      criadoEm:s1.dataVenda, bloqueios:[], obs:"Liberação de exemplo." }],
+    settings:{ umamiId:"", umamiUrl:"", toleranciaDias:5 }
+  };
+}
+
+function loadDb(){
+  try{
+    const raw = localStorage.getItem(STORE_KEY);
+    if(raw){ const parsed = JSON.parse(raw); if(parsed && parsed.data) return parsed; }
+  }catch(e){}
+  return { auth:null, data:seedExamples() };
+}
+function saveDb(){ localStorage.setItem(STORE_KEY, JSON.stringify(db)); }
+saveDb();
+
+/* ================= senha local ================= */
+async function sha256(text){
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+function randomToken(len){
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const arr = new Uint8Array(len); crypto.getRandomValues(arr);
+  return [...arr].map(n=>chars[n%chars.length]).join("");
+}
+function makeRecoveryCode(){
+  return randomToken(4)+"-"+randomToken(4)+"-"+randomToken(4);
+}
+async function setPassword(password){
+  const salt = randomToken(16), recSalt = randomToken(16);
+  const recovery = makeRecoveryCode();
+  db.auth = {
+    salt, hash: await sha256(salt+"|"+password),
+    recSalt, recHash: await sha256(recSalt+"|"+recovery.replace(/-/g,"").toUpperCase())
+  };
+  saveDb();
+  return recovery;
+}
+async function checkPassword(password){
+  if(!db.auth) return false;
+  return (await sha256(db.auth.salt+"|"+password)) === db.auth.hash;
+}
+async function checkRecovery(code){
+  if(!db.auth) return false;
+  const clean = code.replace(/[^A-Za-z0-9]/g,"").toUpperCase();
+  return (await sha256(db.auth.recSalt+"|"+clean)) === db.auth.recHash;
+}
+
+function renderLogin(mode){
+  const body = document.getElementById("login-body");
+  if(mode === "setup"){
+    body.innerHTML = `
+      <h2>Primeiro acesso — crie sua senha</h2>
+      <p>Esta senha protege o painel <b>neste aparelho</b>. Ao criar, você recebe um
+      <b>código de recuperação</b>: guarde-o em lugar seguro, ele é a única forma de
+      recuperar o acesso se esquecer a senha.</p>
+      <div class="form-grid" style="grid-template-columns:1fr;margin-top:16px">
+        <div class="field"><label>Nova senha (mínimo 6 caracteres)</label>
+          <input type="password" id="setup-pass" autocomplete="new-password"></div>
+        <div class="field"><label>Repita a senha</label>
+          <input type="password" id="setup-pass2" autocomplete="new-password"></div>
+      </div>
+      <div class="form-actions"><button class="btn green" style="flex:1;justify-content:center" onclick="doSetup()">Criar senha e entrar</button></div>
+      <p id="login-error" style="color:var(--red);font-weight:650;margin-top:10px"></p>`;
+  } else if(mode === "recovery-code"){
+    body.innerHTML = `
+      <h2>Guarde seu código de recuperação</h2>
+      <p>Anote ou tire foto. Sem a senha e sem este código, os dados deste aparelho não abrem.</p>
+      <div class="recovery-code" id="recovery-shown"></div>
+      <label style="display:flex;gap:9px;align-items:flex-start;font-size:14px;line-height:1.5;cursor:pointer">
+        <input type="checkbox" id="recovery-saved" style="margin-top:3px;width:18px;height:18px">
+        Guardei o código em lugar seguro.</label>
+      <div class="form-actions"><button class="btn green" style="flex:1;justify-content:center" onclick="enterApp()">Entrar no painel</button></div>`;
+  } else if(mode === "recover"){
+    body.innerHTML = `
+      <h2>Recuperar acesso</h2>
+      <p>Digite o código de recuperação e crie uma senha nova. Um código novo será gerado.</p>
+      <div class="form-grid" style="grid-template-columns:1fr;margin-top:16px">
+        <div class="field"><label>Código de recuperação</label>
+          <input id="recover-code" autocomplete="off" placeholder="XXXX-XXXX-XXXX" style="text-transform:uppercase"></div>
+        <div class="field"><label>Nova senha (mínimo 6 caracteres)</label>
+          <input type="password" id="recover-pass" autocomplete="new-password"></div>
+      </div>
+      <div class="form-actions">
+        <button class="btn green" style="flex:1;justify-content:center" onclick="doRecover()">Criar senha nova</button>
+        <button class="btn ghost" onclick="renderLogin('login')">Voltar</button>
+      </div>
+      <p id="login-error" style="color:var(--red);font-weight:650;margin-top:10px"></p>`;
+  } else {
+    body.innerHTML = `
+      <h2>Entrar</h2>
+      <p>Acesso só seu, Francisco.</p>
+      <div class="form-grid" style="grid-template-columns:1fr;margin-top:16px">
+        <div class="field"><label>Senha</label>
+          <input type="password" id="login-pass" autocomplete="current-password"
+            onkeydown="if(event.key==='Enter')doLogin()"></div>
+      </div>
+      <div class="form-actions"><button class="btn green" style="flex:1;justify-content:center" onclick="doLogin()">Entrar</button></div>
+      <p id="login-error" style="color:var(--red);font-weight:650;margin-top:10px"></p>
+      <button style="color:var(--blue);font-weight:650;font-size:14px;margin-top:6px" onclick="renderLogin('recover')">Esqueci a senha — usar código de recuperação</button>`;
+    setTimeout(()=>{ const el=document.getElementById("login-pass"); if(el) el.focus(); }, 60);
+  }
+}
+function loginError(msg){ const el=document.getElementById("login-error"); if(el) el.textContent=msg; }
+
+async function doSetup(){
+  const p1 = document.getElementById("setup-pass").value;
+  const p2 = document.getElementById("setup-pass2").value;
+  if(p1.length < 6) return loginError("A senha precisa de pelo menos 6 caracteres.");
+  if(p1 !== p2) return loginError("As senhas não conferem. Confira e tente de novo.");
+  const recovery = await setPassword(p1);
+  sessionStorage.setItem(SESSION_KEY, "1");
+  renderLogin("recovery-code");
+  document.getElementById("recovery-shown").textContent = recovery;
+}
+async function doLogin(){
+  const p = document.getElementById("login-pass").value;
+  if(await checkPassword(p)){ sessionStorage.setItem(SESSION_KEY,"1"); enterApp(); }
+  else loginError("Senha incorreta.");
+}
+async function doRecover(){
+  const code = document.getElementById("recover-code").value;
+  const p = document.getElementById("recover-pass").value;
+  if(p.length < 6) return loginError("A senha nova precisa de pelo menos 6 caracteres.");
+  if(!(await checkRecovery(code))) return loginError("Código de recuperação incorreto.");
+  const recovery = await setPassword(p);
+  sessionStorage.setItem(SESSION_KEY, "1");
+  renderLogin("recovery-code");
+  document.getElementById("recovery-shown").textContent = recovery;
+}
+function enterApp(){
+  const chk = document.getElementById("recovery-saved");
+  if(chk && !chk.checked){ toast("Marque que guardou o código para continuar."); return; }
+  document.getElementById("login-screen").classList.add("hidden");
+  document.getElementById("app").classList.remove("hidden");
+  renderAll();
+}
+function lockApp(){
+  sessionStorage.removeItem(SESSION_KEY);
+  document.getElementById("app").classList.add("hidden");
+  document.getElementById("login-screen").classList.remove("hidden");
+  renderLogin(db.auth ? "login" : "setup");
+}
+
+/* ================= regras de venda ================= */
+function saleStatus(s){
+  if(s.status === "cancelado") return { key:"cancelado", label:"Cancelada", cls:"mut" };
+  if(s.status === "pago") return { key:"pago", label:"Pago", cls:"ok" };
+  if(s.proximoVencimento && daysUntil(s.proximoVencimento) < 0)
+    return { key:"vencido", label:"Vencido há "+Math.abs(daysUntil(s.proximoVencimento))+" dia(s)", cls:"late" };
+  if(s.proximoVencimento && daysUntil(s.proximoVencimento) <= 7)
+    return { key:"avencer", label: daysUntil(s.proximoVencimento)===0 ? "Vence hoje" : "Vence em "+daysUntil(s.proximoVencimento)+" dia(s)", cls:"soon" };
+  return { key:"pendente", label:"Pendente", cls:"info" };
+}
+function valorParcela(s){
+  if(s.forma === "parcelado" && s.parcelas > 1) return s.valor / s.parcelas;
+  return s.valor;
+}
+function aReceberDaVenda(s){
+  if(s.status !== "pendente") return 0;
+  if(s.forma === "parcelado") return Math.max(0, s.valor - (s.historico||[]).reduce((a,h)=>a+h.valor,0));
+  return s.valor;
+}
+function recebidoNoPeriodo(inicio, fim){
+  let total = 0;
+  for(const s of db.data.sales)
+    for(const h of (s.historico||[]))
+      if(h.data >= inicio && h.data <= fim) total += h.valor;
+  return total;
+}
+function receitaRecorrente(){
+  return db.data.sales
+    .filter(s => s.forma === "recorrencia" && s.status !== "cancelado")
+    .reduce((a,s)=>a+s.valor,0);
+}
+function clientesAtivos(){
+  const empresas = new Set(db.data.releases.filter(r=>r.status==="liberado").map(r=>r.empresa.toLowerCase()));
+  return empresas.size;
+}
+function alertas(){
+  return db.data.sales
+    .filter(s => s.status === "pendente" && s.proximoVencimento && daysUntil(s.proximoVencimento) <= 7)
+    .sort((a,b)=>a.proximoVencimento.localeCompare(b.proximoVencimento));
+}
+function waLink(contato, texto){
+  const digits = String(contato||"").replace(/\D/g,"");
+  if(digits.length < 10) return "";
+  const full = digits.startsWith("55") ? digits : "55"+digits;
+  return "https://wa.me/"+full+"?text="+encodeURIComponent(texto);
+}
+function toast(msg){
+  const el = document.getElementById("toast");
+  el.textContent = msg; el.classList.add("show");
+  clearTimeout(el._t); el._t = setTimeout(()=>el.classList.remove("show"), 3400);
+}
+function openModal(html){
+  document.getElementById("modal-box").innerHTML = html;
+  document.getElementById("modal-bg").classList.add("open");
+}
+function closeModal(){ document.getElementById("modal-bg").classList.remove("open"); }
+document.getElementById("modal-bg").addEventListener("click", e=>{
+  if(e.target.id === "modal-bg") closeModal();
+});
+function confirmModal(titulo, texto, botao, onConfirm){
+  openModal(`<h3>${esc(titulo)}</h3><p>${texto}</p>
+    <div class="form-actions">
+      <button class="btn green" id="modal-confirm">${esc(botao)}</button>
+      <button class="btn ghost" onclick="closeModal()">Voltar</button>
+    </div>`);
+  document.getElementById("modal-confirm").onclick = ()=>{ closeModal(); onConfirm(); };
+}
+async function copyText(texto, msg){
+  try{ await navigator.clipboard.writeText(texto); toast(msg || "Copiado."); }
+  catch(e){ toast("Não consegui copiar — selecione e copie manualmente."); }
+}
+
+/* ================= navegação ================= */
+const VIEWS = [
+  { id:"resumo",     label:"Resumo",     icon:"🏠" },
+  { id:"vendas",     label:"Vendas",     icon:"💰" },
+  { id:"liberacoes", label:"Liberações", icon:"🔑" },
+  { id:"relatorio",  label:"Relatório",  icon:"📊" },
+  { id:"trafego",    label:"Tráfego",    icon:"📈" },
+  { id:"ajustes",    label:"Ajustes",    icon:"⚙️" }
+];
+function go(view){
+  currentView = view;
+  location.hash = view;
+  renderAll();
+  window.scrollTo({top:0});
+}
+function renderNav(){
+  const nAlert = alertas().filter(s=>daysUntil(s.proximoVencimento)<0).length;
+  const html = VIEWS.map(v=>`
+    <button class="${currentView===v.id?"active":""}" onclick="go('${v.id}')">
+      <span class="ic">${v.icon}</span>${v.label}
+      ${v.id==="vendas" && nAlert ? `<span class="badge">${nAlert}</span>` : ""}
+    </button>`).join("");
+  document.getElementById("side-nav").innerHTML = html;
+  document.getElementById("bottom-nav").innerHTML = VIEWS.map(v=>`
+    <button class="${currentView===v.id?"active":""}" onclick="go('${v.id}')">
+      <span class="ic">${v.icon}</span>${v.label}
+      ${v.id==="vendas" && nAlert ? `<span class="badge">${nAlert}</span>` : ""}
+    </button>`).join("");
+}
+function renderAll(){
+  renderNav();
+  const views = document.getElementById("views");
+  views.innerHTML = `
+    <section class="view ${currentView==="resumo"?"active":""}" id="view-resumo">${viewResumo()}</section>
+    <section class="view ${currentView==="vendas"?"active":""}" id="view-vendas">${viewVendas()}</section>
+    <section class="view ${currentView==="liberacoes"?"active":""}" id="view-liberacoes">${viewLiberacoes()}</section>
+    <section class="view ${currentView==="relatorio"?"active":""}" id="view-relatorio">${viewRelatorio()}</section>
+    <section class="view ${currentView==="trafego"?"active":""}" id="view-trafego">${viewTrafego()}</section>
+    <section class="view ${currentView==="ajustes"?"active":""}" id="view-ajustes">${viewAjustes()}</section>`;
+  if(currentView === "vendas"){ onFormaChange(); onProdutoChange(true); }
+}
+function topbar(titulo, sub){
+  return `<div class="topbar"><h1>${esc(titulo)}</h1><div class="sub">${esc(sub)}</div></div>`;
+}
+function exemploBanner(){
+  const tem = db.data.sales.some(s=>s.exemplo) || db.data.releases.some(r=>r.exemplo);
+  if(!tem) return "";
+  return `<div class="notice amber"><b>Dados de exemplo</b> estão no painel para você ver como funciona
+    (marcados com a etiqueta “exemplo”). Quando quiser, apague todos em
+    <button style="font-weight:800;text-decoration:underline;color:inherit" onclick="go('ajustes')">Ajustes → Apagar dados de exemplo</button>.</div>`;
+}
+
+/* ================= resumo ================= */
+function viewResumo(){
+  const t = todayISO();
+  const inicioMes = t.slice(0,8)+"01";
+  const recebidoMes = recebidoNoPeriodo(inicioMes, t);
+  const aReceber = db.data.sales.reduce((a,s)=>a+aReceberDaVenda(s),0);
+  const vencidas = alertas().filter(s=>daysUntil(s.proximoVencimento)<0);
+  const aVencer = alertas().filter(s=>daysUntil(s.proximoVencimento)>=0);
+  const ultimas = [...db.data.sales].sort((a,b)=>b.dataVenda.localeCompare(a.dataVenda)).slice(0,5);
+  return `
+    ${topbar("Resumo", "Suas vendas Tá ConferidoPro de relance — "+fmtDate(t))}
+    ${exemploBanner()}
+    <div class="grid kpis">
+      <div class="card kpi g"><small>Recebido no mês</small><div class="val in">${fmtMoney(recebidoMes)}</div><div class="hint">confirmado por você</div></div>
+      <div class="card kpi a"><small>A receber</small><div class="val warn">${fmtMoney(aReceber)}</div><div class="hint">${vencidas.length} vencido(s)</div></div>
+      <div class="card kpi"><small>Receita recorrente</small><div class="val">${fmtMoney(receitaRecorrente())}<span style="font-size:15px;color:var(--muted)">/mês</span></div><div class="hint">assinaturas ativas</div></div>
+      <div class="card kpi g"><small>Clientes ativos</small><div class="val">${clientesAtivos()}</div><div class="hint">com acesso liberado</div></div>
+    </div>
+
+    ${vencidas.length ? `
+      <div class="section-title">⚠️ Cobranças vencidas</div>
+      <div class="rows">${vencidas.map(s=>saleRow(s,{compact:true})).join("")}</div>` : ""}
+    ${aVencer.length ? `
+      <div class="section-title">🗓️ Vence nos próximos 7 dias</div>
+      <div class="rows">${aVencer.map(s=>saleRow(s,{compact:true})).join("")}</div>` : ""}
+    ${!vencidas.length && !aVencer.length ? `
+      <div class="notice green" style="margin-top:20px"><b>Nada vencido nem vencendo nesta semana.</b>
+      Cadastre uma venda em Vendas quando fechar com um cliente.</div>` : ""}
+
+    <div class="section-title">Últimas vendas <span class="spacer"></span>
+      <button class="btn green small" onclick="go('vendas');setTimeout(()=>document.getElementById('sale-cliente')?.focus(),80)">+ Nova venda</button></div>
+    ${ultimas.length ? `<div class="rows">${ultimas.map(s=>saleRow(s,{compact:true})).join("")}</div>`
+      : `<div class="empty"><b>Nenhuma venda ainda</b>A primeira venda cadastrada aparece aqui.</div>`}
+  `;
+}
+
+/* ================= vendas ================= */
+function saleRow(s, opts={}){
+  const st = saleStatus(s);
+  const prod = PRODUTOS[s.produto] || {nome:s.produto};
+  const release = db.data.releases.find(r=>r.vendaId===s.id);
+  const detailOpen = openDetails.has(s.id);
+  const historico = (s.historico||[]).slice().reverse();
+  const msgCobranca = `Olá, ${s.cliente}! Tudo bem? Passando para lembrar do vencimento do ${prod.nome} no valor de ${fmtMoney(valorParcela(s))}${s.proximoVencimento ? ", com vencimento em "+fmtDate(s.proximoVencimento) : ""}. Qualquer dúvida, é só chamar. Obrigado!`;
+  const wa = waLink(s.contato, msgCobranca);
+  return `
+  <div class="row ${st.key==="vencido"?"late":st.key==="avencer"?"soon":""} ${s.status!=="pendente"?"done":""}">
+    <div class="row-main">
+      <div class="who">
+        <b>${esc(s.cliente)} ${s.exemplo?'<span class="tag ex">exemplo</span>':""} <span class="tag ${st.cls}">${st.label}</span></b>
+        <small>${esc(prod.nome)} · ${esc(FORMAS[s.forma]||s.forma)}${s.forma==="parcelado"&&s.parcelas>1?` ${s.parcelasPagas}/${s.parcelas}x`:""}
+          · venda em ${fmtDate(s.dataVenda)}${s.proximoVencimento?` · próximo vencimento ${fmtDate(s.proximoVencimento)}`:""}
+          ${release?` · acesso <b>${release.status==="liberado"?"liberado":"bloqueado"}</b>`:""}</small>
+      </div>
+      <div class="amount"><b>${fmtMoney(s.valor)}</b>
+        <small>${s.forma==="recorrencia"?"/mês":s.forma==="parcelado"&&s.parcelas>1?fmtMoney(valorParcela(s))+" por parcela":""}</small></div>
+    </div>
+    <div class="row-actions">
+      ${s.status==="pendente" ? `<button class="btn green small" onclick="confirmPayment('${s.id}')">✓ Confirmar recebimento</button>` : ""}
+      ${s.status!=="cancelado" && !release ? `<button class="btn blue small" onclick="releaseAccess('${s.id}')">🔑 Liberar acesso</button>` : ""}
+      ${release ? `<button class="btn ghost small" onclick="go('liberacoes')">Ver liberação</button>` : ""}
+      ${s.status==="pendente" && wa ? `<a class="btn wa small" href="${wa}" target="_blank" rel="noopener">Cobrar no WhatsApp</a>` : ""}
+      <button class="btn ghost small" onclick="toggleDetail('${s.id}')">${detailOpen?"Fechar detalhes":"Ver detalhes"}</button>
+      <button class="btn ghost small" onclick="editSale('${s.id}')">Editar</button>
+      <button class="btn danger-ghost small" onclick="deleteSale('${s.id}')">Excluir</button>
+    </div>
+    ${detailOpen ? `<div class="detail">
+      ${s.contato?`<div><b>Contato:</b> ${esc(s.contato)}</div>`:""}
+      ${s.obs?`<div><b>Observação:</b> ${esc(s.obs)}</div>`:""}
+      <div><b>Histórico de recebimentos:</b>
+        ${historico.length ? historico.map(h=>`<div>• ${fmtDate(h.data)} — ${fmtMoney(h.valor)} (${esc(FORMAS[h.forma]||h.forma)})${h.obs?" · "+esc(h.obs):""}</div>`).join("")
+          : " nenhum ainda."}</div>
+      ${s.status!=="cancelado" ? `<div style="margin-top:10px"><button class="btn danger-ghost small" onclick="cancelSale('${s.id}')">Cancelar venda</button></div>` : ""}
+    </div>` : ""}
+  </div>`;
+}
+function toggleDetail(id){
+  openDetails.has(id) ? openDetails.delete(id) : openDetails.add(id);
+  renderAll();
+}
+
+function viewVendas(){
+  const editing = editingSaleId ? db.data.sales.find(s=>s.id===editingSaleId) : null;
+  const f = editing || { produto:"contemplapro", cliente:"", contato:"", valor:297, forma:"pix",
+    parcelas:1, diaVencimento:10, dataVenda:todayISO(), proximoVencimento:todayISO(), obs:"" };
+  const filters = [
+    ["todas","Todas"], ["pendente","Pendentes"], ["vencido","Vencidas"],
+    ["pago","Pagas"], ["recorrencia","Recorrências"], ["cancelado","Canceladas"]
+  ];
+  let list = [...db.data.sales].sort((a,b)=>{
+    const av = a.proximoVencimento||"9999", bv = b.proximoVencimento||"9999";
+    return av.localeCompare(bv) || b.dataVenda.localeCompare(a.dataVenda);
+  });
+  if(saleFilter === "pendente") list = list.filter(s=>s.status==="pendente");
+  else if(saleFilter === "vencido") list = list.filter(s=>saleStatus(s).key==="vencido");
+  else if(saleFilter === "pago") list = list.filter(s=>s.status==="pago");
+  else if(saleFilter === "recorrencia") list = list.filter(s=>s.forma==="recorrencia" && s.status!=="cancelado");
+  else if(saleFilter === "cancelado") list = list.filter(s=>s.status==="cancelado");
+
+  return `
+    ${topbar("Vendas e financeiro", "Cadastre a venda, confirme o recebimento e libere o acesso")}
+    ${exemploBanner()}
+    <div class="card">
+      <div class="section-title" style="margin-top:0">${editing ? "Editar venda" : "Nova venda"}</div>
+      <div class="form-grid">
+        <div class="field"><label>Produto</label>
+          <select id="sale-produto" onchange="onProdutoChange()">
+            ${Object.entries(PRODUTOS).map(([k,p])=>`<option value="${k}" ${f.produto===k?"selected":""}>${esc(p.nome)} — ${esc(p.detalhe)}</option>`).join("")}
+          </select></div>
+        <div class="field"><label>Cliente / empresa</label>
+          <input id="sale-cliente" value="${esc(f.cliente)}" placeholder="Ex.: Salão Bela Vista"></div>
+        <div class="field"><label>WhatsApp do cliente</label>
+          <input id="sale-contato" value="${esc(f.contato)}" inputmode="tel" placeholder="Ex.: 11 99999-9999">
+          <span class="hint">Usado no botão de cobrança e na mensagem de liberação.</span></div>
+        <div class="field"><label>Valor (R$) <span id="sale-valor-hint" style="color:var(--muted);font-weight:600"></span></label>
+          <input id="sale-valor" type="number" min="0" step="0.01" value="${f.valor}"></div>
+        <div class="field"><label>Forma de pagamento</label>
+          <select id="sale-forma" onchange="onFormaChange()">
+            ${Object.entries(FORMAS).map(([k,v])=>`<option value="${k}" ${f.forma===k?"selected":""}>${esc(v)}</option>`).join("")}
+          </select>
+          <span class="hint">Pix, cartão, parcelado e recorrência ficam registrados; a cobrança automática é da fase 2.</span></div>
+        <div class="field" id="field-parcelas"><label>Número de parcelas</label>
+          <input id="sale-parcelas" type="number" min="2" max="24" value="${Math.max(2,f.parcelas||2)}"></div>
+        <div class="field"><label>Data da venda</label>
+          <input id="sale-data" type="date" value="${f.dataVenda}"></div>
+        <div class="field" id="field-vencimento"><label>Próximo vencimento</label>
+          <input id="sale-vencimento" type="date" value="${f.proximoVencimento||todayISO()}"></div>
+        <div class="field" id="field-dia"><label>Dia do vencimento (recorrência)</label>
+          <input id="sale-dia" type="number" min="1" max="28" value="${f.diaVencimento||10}">
+          <span class="hint">Todo mês, neste dia.</span></div>
+        <div class="field full"><label>Observação</label>
+          <textarea id="sale-obs" rows="2" placeholder="Ex.: fechou pelo Instagram, pediu nota, desconto de lançamento…">${esc(f.obs||"")}</textarea></div>
+      </div>
+      <div class="form-actions">
+        <button class="btn green" onclick="saveSale()">${editing ? "Salvar alterações" : "Cadastrar venda"}</button>
+        ${editing ? `<button class="btn ghost" onclick="editingSaleId=null;renderAll()">Cancelar edição</button>` : ""}
+      </div>
+    </div>
+
+    <div class="section-title">Vendas cadastradas</div>
+    <div class="chips">
+      ${filters.map(([k,v])=>`<button class="chip ${saleFilter===k?"active":""}" onclick="saleFilter='${k}';renderAll()">${v}</button>`).join("")}
+    </div>
+    ${list.length ? `<div class="rows">${list.map(s=>saleRow(s)).join("")}</div>`
+      : `<div class="empty"><b>Nenhuma venda aqui</b>${saleFilter==="todas"?"Cadastre a primeira venda no formulário acima.":"Nada neste filtro."}</div>`}
+  `;
+}
+function onProdutoChange(keep){
+  const sel = document.getElementById("sale-produto");
+  if(!sel) return;
+  const p = PRODUTOS[sel.value];
+  const hint = document.getElementById("sale-valor-hint");
+  if(hint) hint.textContent = p.recorrente ? "(por mês)" : "";
+  if(!keep && !editingSaleId){
+    document.getElementById("sale-valor").value = p.valorPadrao || "";
+    document.getElementById("sale-forma").value = p.formaPadrao;
+    onFormaChange();
+  }
+}
+function onFormaChange(){
+  const forma = document.getElementById("sale-forma")?.value;
+  if(!forma) return;
+  document.getElementById("field-parcelas").style.display = forma==="parcelado" ? "" : "none";
+  document.getElementById("field-dia").style.display = forma==="recorrencia" ? "" : "none";
+  document.getElementById("field-vencimento").style.display = forma==="recorrencia" ? "none" : "";
+}
+function saveSale(){
+  const produto = document.getElementById("sale-produto").value;
+  const cliente = document.getElementById("sale-cliente").value.trim();
+  const contato = document.getElementById("sale-contato").value.trim();
+  const valor = parseFloat(document.getElementById("sale-valor").value) || 0;
+  const forma = document.getElementById("sale-forma").value;
+  const parcelas = forma==="parcelado" ? Math.max(2, parseInt(document.getElementById("sale-parcelas").value)||2) : 1;
+  const dia = Math.min(28, Math.max(1, parseInt(document.getElementById("sale-dia").value)||10));
+  const dataVenda = document.getElementById("sale-data").value || todayISO();
+  let vencimento = document.getElementById("sale-vencimento").value || todayISO();
+  if(forma === "recorrencia"){
+    const t = todayISO();
+    vencimento = addMonthsISO(t, 0, dia);
+    if(vencimento < t) vencimento = addMonthsISO(t, 1, dia);
+  }
+  const obs = document.getElementById("sale-obs").value.trim();
+  if(!cliente){ toast("Informe o cliente/empresa."); document.getElementById("sale-cliente").focus(); return; }
+  if(valor <= 0){ toast("Informe o valor da venda."); document.getElementById("sale-valor").focus(); return; }
+
+  if(editingSaleId){
+    const s = db.data.sales.find(x=>x.id===editingSaleId);
+    Object.assign(s, { produto, cliente, contato, valor, forma, parcelas, diaVencimento:dia,
+      dataVenda, obs, exemplo:false,
+      proximoVencimento: s.status==="pago" ? s.proximoVencimento : vencimento });
+    editingSaleId = null;
+    toast("Venda atualizada.");
+  } else {
+    db.data.sales.unshift({ id:uid(), exemplo:false, produto, cliente, contato, valor, forma,
+      parcelas, parcelasPagas:0, diaVencimento:dia, dataVenda, proximoVencimento:vencimento,
+      status:"pendente", obs, historico:[] });
+    toast("Venda cadastrada. Quando o cliente pagar, confirme o recebimento.");
+  }
+  saveDb(); renderAll();
+}
+function editSale(id){
+  editingSaleId = id; currentView = "vendas"; renderAll();
+  window.scrollTo({top:0, behavior:"smooth"});
+}
+function deleteSale(id){
+  const s = db.data.sales.find(x=>x.id===id);
+  confirmModal("Excluir venda?",
+    `A venda de <b>${esc(s.cliente)}</b> (${fmtMoney(s.valor)}) e o histórico dela serão apagados deste aparelho. A liberação vinculada, se houver, continua existindo.`,
+    "Excluir venda", ()=>{
+      db.data.sales = db.data.sales.filter(x=>x.id!==id);
+      if(editingSaleId===id) editingSaleId=null;
+      saveDb(); renderAll(); toast("Venda excluída.");
+    });
+}
+function cancelSale(id){
+  const s = db.data.sales.find(x=>x.id===id);
+  confirmModal("Cancelar venda?",
+    `A venda de <b>${esc(s.cliente)}</b> fica registrada como cancelada, sem apagar o histórico.`,
+    "Cancelar venda", ()=>{
+      s.status = "cancelado"; saveDb(); renderAll(); toast("Venda cancelada e registrada.");
+    });
+}
+function confirmPayment(id){
+  const s = db.data.sales.find(x=>x.id===id);
+  const prod = PRODUTOS[s.produto];
+  const valorPadrao = Math.round(valorParcela(s)*100)/100;
+  openModal(`
+    <h3>Confirmar recebimento</h3>
+    <p><b>${esc(s.cliente)}</b> · ${esc(prod.nome)} · ${esc(FORMAS[s.forma])}
+    ${s.forma==="parcelado"?` · parcela ${s.parcelasPagas+1}/${s.parcelas}`:""}
+    ${s.forma==="recorrencia"?" · mensalidade":""}</p>
+    <div class="form-grid" style="grid-template-columns:1fr;margin-top:14px">
+      <div class="field"><label>Valor recebido (R$)</label>
+        <input id="pay-valor" type="number" min="0" step="0.01" value="${valorPadrao}"></div>
+      <div class="field"><label>Data do recebimento</label>
+        <input id="pay-data" type="date" value="${todayISO()}"></div>
+    </div>
+    <div class="form-actions">
+      <button class="btn green" id="pay-confirm">✓ Recebido</button>
+      <button class="btn ghost" onclick="closeModal()">Voltar</button>
+    </div>`);
+  document.getElementById("pay-confirm").onclick = ()=>{
+    const valor = parseFloat(document.getElementById("pay-valor").value) || 0;
+    const data = document.getElementById("pay-data").value || todayISO();
+    if(valor <= 0){ toast("Informe o valor recebido."); return; }
+    s.historico = s.historico || [];
+    s.historico.push({ data, valor, forma:s.forma, obs:"" });
+    let msg = "Recebimento confirmado.";
+    if(s.forma === "recorrencia"){
+      s.proximoVencimento = addMonthsISO(s.proximoVencimento || data, 1, s.diaVencimento);
+      s.status = "pendente";
+      msg = "Mensalidade confirmada. Próximo vencimento: "+fmtDate(s.proximoVencimento)+".";
+      const rel = db.data.releases.find(r=>r.vendaId===s.id);
+      if(rel){
+        rel.validade = addMonthsISO(s.proximoVencimento, 0, Number(s.proximoVencimento.split("-")[2]));
+        if(rel.status === "bloqueado"){
+          rel.status = "liberado";
+          rel.bloqueios.push({ data:todayISO(), acao:"reativado", motivo:"Pagamento confirmado" });
+          msg += " Acesso reativado.";
+        }
+      }
+    } else if(s.forma === "parcelado"){
+      s.parcelasPagas = (s.parcelasPagas||0) + 1;
+      if(s.parcelasPagas >= s.parcelas){ s.status = "pago"; s.proximoVencimento = ""; msg = "Última parcela recebida — venda quitada."; }
+      else { s.proximoVencimento = addMonthsISO(s.proximoVencimento || data, 1); msg = "Parcela "+s.parcelasPagas+"/"+s.parcelas+" confirmada."; }
+    } else {
+      s.status = "pago"; s.proximoVencimento = "";
+    }
+    saveDb(); closeModal(); renderAll(); toast(msg);
+    const rel = db.data.releases.find(r=>r.vendaId===s.id);
+    if(!rel && s.status !== "cancelado"){
+      setTimeout(()=>confirmModal("Liberar o acesso agora?",
+        `O pagamento de <b>${esc(s.cliente)}</b> foi confirmado. Quer gerar a liberação do ${esc(prod.nome)} com a credencial provisória para enviar ao cliente?`,
+        "Liberar acesso", ()=>releaseAccess(s.id)), 350);
+    }
+  };
+}
+
+/* ================= liberações ================= */
+function slugify(texto){
+  return texto.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()
+    .replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,32) || "cliente";
+}
+function releaseAccess(saleId){
+  const s = db.data.sales.find(x=>x.id===saleId);
+  if(!s) return;
+  const existing = db.data.releases.find(r=>r.vendaId===saleId);
+  if(existing){ go("liberacoes"); toast("Esta venda já tem liberação."); return; }
+  const prod = PRODUTOS[s.produto];
+  const validade = s.forma==="recorrencia" && s.proximoVencimento ? s.proximoVencimento : "";
+  const aviso = s.status==="pendente"
+    ? `<div class="notice amber" style="margin:12px 0 0"><b>Atenção:</b> o pagamento ainda está pendente.
+       Você pode liberar mesmo assim (ex.: teste combinado), mas o normal é confirmar o recebimento antes.</div>` : "";
+  openModal(`
+    <h3>Liberar acesso — ${esc(prod.nome)}</h3>
+    <p>Empresa: <b>${esc(s.cliente)}</b>${validade?` · validade até <b>${fmtDate(validade)}</b> (próximo vencimento)`:" · sem mensalidade"}</p>
+    ${aviso}
+    <p style="margin-top:12px">Nesta fase o painel <b>registra a liberação e gera a credencial provisória</b>
+    para você enviar ao cliente e criar o acesso no sistema. A criação automática da conta vem na fase 2 (nuvem).</p>
+    <div class="form-actions">
+      <button class="btn green" id="release-confirm">🔑 Gerar liberação</button>
+      <button class="btn ghost" onclick="closeModal()">Voltar</button>
+    </div>`);
+  document.getElementById("release-confirm").onclick = ()=>{
+    const rel = {
+      id:uid(), exemplo:false, vendaId:s.id, produto:s.produto, empresa:s.cliente, contato:s.contato,
+      usuario:slugify(s.cliente), senhaProvisoria:randomToken(4).toLowerCase()+Math.floor(1000+Math.random()*9000),
+      validade, status:"liberado", criadoEm:todayISO(), bloqueios:[], obs:""
+    };
+    db.data.releases.unshift(rel);
+    saveDb(); closeModal(); go("liberacoes");
+    toast("Acesso liberado. Envie a credencial ao cliente.");
+  };
+}
+function releaseMessage(r){
+  const prod = PRODUTOS[r.produto] || {nome:r.produto};
+  return `Olá, ${r.empresa}! Seu acesso ao ${prod.nome} está liberado. ✅\n\n`+
+    `Usuário: ${r.usuario}\nSenha provisória: ${r.senhaProvisoria}\n`+
+    (r.validade ? `Validade: até ${fmtDate(r.validade)} (renova com a mensalidade)\n` : "")+
+    `\nNo primeiro acesso, troque a senha. Qualquer dúvida, é só chamar aqui. `+
+    `Sistema não precisa ser complicado. Precisa ser eficiente. — Tá ConferidoPro`;
+}
+function releaseRow(r){
+  const prod = PRODUTOS[r.produto] || {nome:r.produto};
+  const sale = db.data.sales.find(s=>s.id===r.vendaId);
+  const detailOpen = openDetails.has(r.id);
+  const wa = waLink(r.contato, releaseMessage(r));
+  const vencida = r.validade && daysUntil(r.validade) < 0;
+  return `
+  <div class="row ${r.status==="bloqueado"?"late":vencida?"soon":""} ${r.status==="bloqueado"?"done":""}">
+    <div class="row-main">
+      <div class="who">
+        <b>${esc(r.empresa)} ${r.exemplo?'<span class="tag ex">exemplo</span>':""}
+          <span class="tag ${r.status==="liberado"?"ok":"late"}">${r.status==="liberado"?"Liberado":"Bloqueado"}</span>
+          ${vencida && r.status==="liberado"?'<span class="tag soon">validade vencida</span>':""}</b>
+        <small>${esc(prod.nome)} · liberado em ${fmtDate(r.criadoEm)}
+          ${r.validade?` · validade até ${fmtDate(r.validade)}`:" · sem mensalidade"}
+          ${sale?` · venda ${saleStatus(sale).label.toLowerCase()}`:" · sem venda vinculada"}</small>
+      </div>
+    </div>
+    <div class="cred" style="margin-top:12px">usuário: <b>${esc(r.usuario)}</b> &nbsp;·&nbsp; senha provisória: <b>${esc(r.senhaProvisoria)}</b></div>
+    <div class="row-actions">
+      <button class="btn green small" onclick="copyText(releaseMessageById('${r.id}'),'Mensagem de liberação copiada.')">Copiar mensagem p/ cliente</button>
+      ${wa?`<a class="btn wa small" href="${wa}" target="_blank" rel="noopener">Enviar no WhatsApp</a>`:""}
+      ${r.status==="liberado"
+        ? `<button class="btn danger-ghost small" onclick="blockRelease('${r.id}')">Bloquear (suave)</button>`
+        : `<button class="btn green small" onclick="unblockRelease('${r.id}')">Reativar acesso</button>`}
+      <button class="btn ghost small" onclick="toggleDetail('${r.id}')">${detailOpen?"Fechar detalhes":"Ver detalhes"}</button>
+      <button class="btn ghost small" onclick="editRelease('${r.id}')">Editar</button>
+      <button class="btn danger-ghost small" onclick="deleteRelease('${r.id}')">Excluir</button>
+    </div>
+    ${detailOpen ? `<div class="detail">
+      ${r.contato?`<div><b>Contato:</b> ${esc(r.contato)}</div>`:""}
+      ${r.obs?`<div><b>Observação:</b> ${esc(r.obs)}</div>`:""}
+      <div><b>Histórico de bloqueio/reativação:</b>
+        ${(r.bloqueios||[]).length ? r.bloqueios.slice().reverse().map(b=>
+          `<div>• ${fmtDate(b.data)} — ${b.acao==="bloqueado"?"bloqueado":"reativado"}${b.motivo?" · "+esc(b.motivo):""}</div>`).join("")
+          : " nenhum."}</div>
+    </div>` : ""}
+  </div>`;
+}
+function releaseMessageById(id){
+  const r = db.data.releases.find(x=>x.id===id);
+  return r ? releaseMessage(r) : "";
+}
+function viewLiberacoes(){
+  const editing = editingReleaseId ? db.data.releases.find(r=>r.id===editingReleaseId) : null;
+  const list = [...db.data.releases].sort((a,b)=>b.criadoEm.localeCompare(a.criadoEm));
+  return `
+    ${topbar("Liberações de acesso", "Quem está liberado, quem está bloqueado e a credencial de cada cliente")}
+    ${exemploBanner()}
+    <div class="notice blue"><b>Como funciona nesta fase:</b> ao confirmar o pagamento em Vendas, você gera a
+      liberação aqui e envia a credencial provisória ao cliente. O registro fica neste painel;
+      a criação automática da conta dentro de cada sistema vem na fase 2 (nuvem).
+      Bloqueio suave = registrado e avisado, sem corte de surpresa.</div>
+    ${editing ? `
+    <div class="card" style="margin-bottom:16px">
+      <div class="section-title" style="margin-top:0">Editar liberação — ${esc(editing.empresa)}</div>
+      <div class="form-grid">
+        <div class="field"><label>Empresa</label><input id="rel-empresa" value="${esc(editing.empresa)}"></div>
+        <div class="field"><label>WhatsApp</label><input id="rel-contato" value="${esc(editing.contato||"")}"></div>
+        <div class="field"><label>Usuário</label><input id="rel-usuario" value="${esc(editing.usuario)}"></div>
+        <div class="field"><label>Senha provisória</label><input id="rel-senha" value="${esc(editing.senhaProvisoria)}"></div>
+        <div class="field"><label>Validade (vazio = sem mensalidade)</label>
+          <input id="rel-validade" type="date" value="${editing.validade||""}"></div>
+        <div class="field"><label>Observação</label><input id="rel-obs" value="${esc(editing.obs||"")}"></div>
+      </div>
+      <div class="form-actions">
+        <button class="btn green" onclick="saveRelease()">Salvar alterações</button>
+        <button class="btn ghost" onclick="editingReleaseId=null;renderAll()">Cancelar edição</button>
+      </div>
+    </div>` : ""}
+    ${list.length ? `<div class="rows">${list.map(releaseRow).join("")}</div>`
+      : `<div class="empty"><b>Nenhuma liberação ainda</b>Confirme um pagamento em Vendas e toque em “Liberar acesso”.</div>`}
+  `;
+}
+function editRelease(id){
+  editingReleaseId = id; currentView = "liberacoes"; renderAll();
+  window.scrollTo({top:0, behavior:"smooth"});
+}
+function saveRelease(){
+  const r = db.data.releases.find(x=>x.id===editingReleaseId);
+  if(!r) return;
+  r.empresa = document.getElementById("rel-empresa").value.trim() || r.empresa;
+  r.contato = document.getElementById("rel-contato").value.trim();
+  r.usuario = document.getElementById("rel-usuario").value.trim() || r.usuario;
+  r.senhaProvisoria = document.getElementById("rel-senha").value.trim() || r.senhaProvisoria;
+  r.validade = document.getElementById("rel-validade").value || "";
+  r.obs = document.getElementById("rel-obs").value.trim();
+  r.exemplo = false;
+  editingReleaseId = null;
+  saveDb(); renderAll(); toast("Liberação atualizada.");
+}
+function deleteRelease(id){
+  const r = db.data.releases.find(x=>x.id===id);
+  confirmModal("Excluir liberação?",
+    `O registro de acesso de <b>${esc(r.empresa)}</b> será apagado deste painel. A venda continua registrada.`,
+    "Excluir liberação", ()=>{
+      db.data.releases = db.data.releases.filter(x=>x.id!==id);
+      if(editingReleaseId===id) editingReleaseId=null;
+      saveDb(); renderAll(); toast("Liberação excluída.");
+    });
+}
+function blockRelease(id){
+  const r = db.data.releases.find(x=>x.id===id);
+  const sale = db.data.sales.find(s=>s.id===r.vendaId);
+  const tolerancia = db.data.settings.toleranciaDias ?? 5;
+  openModal(`
+    <h3>Bloquear acesso (suave)</h3>
+    <p><b>${esc(r.empresa)}</b> · ${esc((PRODUTOS[r.produto]||{}).nome||r.produto)}</p>
+    <p style="margin-top:8px">Bloqueio suave: fica registrado aqui e o cliente deve ser avisado antes —
+    o combinado é avisar no vencimento e bloquear após <b>${tolerancia} dia(s)</b> de tolerância.
+    ${sale && sale.proximoVencimento ? `Vencimento atual: <b>${fmtDate(sale.proximoVencimento)}</b>.` : ""}</p>
+    <div class="form-grid" style="grid-template-columns:1fr;margin-top:14px">
+      <div class="field"><label>Motivo</label>
+        <input id="block-motivo" placeholder="Ex.: mensalidade vencida há 6 dias, avisado no WhatsApp"></div>
+    </div>
+    <div class="form-actions">
+      <button class="btn blue" id="block-confirm">Registrar bloqueio</button>
+      <button class="btn ghost" onclick="closeModal()">Voltar</button>
+    </div>`);
+  document.getElementById("block-confirm").onclick = ()=>{
+    r.status = "bloqueado";
+    r.bloqueios = r.bloqueios || [];
+    r.bloqueios.push({ data:todayISO(), acao:"bloqueado",
+      motivo:document.getElementById("block-motivo").value.trim() || "Bloqueio manual" });
+    saveDb(); closeModal(); renderAll();
+    toast("Bloqueio registrado. Avise o cliente no WhatsApp.");
+  };
+}
+function unblockRelease(id){
+  const r = db.data.releases.find(x=>x.id===id);
+  r.status = "liberado";
+  r.bloqueios = r.bloqueios || [];
+  r.bloqueios.push({ data:todayISO(), acao:"reativado", motivo:"Reativação manual" });
+  saveDb(); renderAll(); toast("Acesso reativado.");
+}
+
+/* ================= relatório ================= */
+function periodRange(){
+  const t = todayISO();
+  if(reportPeriod === "mes") return { inicio:t.slice(0,8)+"01", fim:t, label:"Este mês" };
+  if(reportPeriod === "30d"){
+    const d = new Date(); d.setDate(d.getDate()-29);
+    const iso = d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+    return { inicio:iso, fim:t, label:"Últimos 30 dias" };
+  }
+  if(reportPeriod === "ano") return { inicio:t.slice(0,4)+"-01-01", fim:t, label:"Este ano" };
+  return { inicio:"0000-01-01", fim:"9999-12-31", label:"Todo o período" };
+}
+function reportData(){
+  const { inicio, fim, label } = periodRange();
+  const porProduto = Object.entries(PRODUTOS).map(([key,p])=>{
+    const vendas = db.data.sales.filter(s=>s.produto===key && s.dataVenda>=inicio && s.dataVenda<=fim && s.status!=="cancelado");
+    let recebido = 0;
+    for(const s of db.data.sales.filter(s=>s.produto===key))
+      for(const h of (s.historico||[]))
+        if(h.data>=inicio && h.data<=fim) recebido += h.valor;
+    const aReceber = db.data.sales.filter(s=>s.produto===key).reduce((a,s)=>a+aReceberDaVenda(s),0);
+    const ativos = db.data.releases.filter(r=>r.produto===key && r.status==="liberado").length;
+    return { key, nome:p.nome, qtd:vendas.length, vendido:vendas.reduce((a,s)=>a+s.valor,0), recebido, aReceber, ativos };
+  });
+  const porForma = Object.entries(FORMAS).map(([key,nome])=>{
+    let recebido = 0;
+    for(const s of db.data.sales)
+      for(const h of (s.historico||[]))
+        if(h.forma===key && h.data>=inicio && h.data<=fim) recebido += h.valor;
+    return { key, nome, recebido };
+  }).filter(f=>f.recebido>0);
+  return {
+    label, inicio, fim, porProduto, porForma,
+    recebido: recebidoNoPeriodo(inicio, fim),
+    aReceber: db.data.sales.reduce((a,s)=>a+aReceberDaVenda(s),0),
+    recorrente: receitaRecorrente(),
+    ativos: clientesAtivos(),
+    vencidas: alertas().filter(s=>daysUntil(s.proximoVencimento)<0).length
+  };
+}
+function viewRelatorio(){
+  const r = reportData();
+  const periods = [["mes","Este mês"],["30d","Últimos 30 dias"],["ano","Este ano"],["tudo","Todo o período"]];
+  const totQtd = r.porProduto.reduce((a,p)=>a+p.qtd,0);
+  const totVendido = r.porProduto.reduce((a,p)=>a+p.vendido,0);
+  return `
+    ${topbar("Relatório de vendas", "Por produto e período, recebido × a receber")}
+    <div class="print-only" style="margin-bottom:16px">
+      <h2 style="color:var(--navy)">✓ Tá ConferidoPro — Relatório de vendas</h2>
+      <p>${esc(r.label)} · gerado em ${fmtDate(todayISO())}</p>
+    </div>
+    ${exemploBanner()}
+    <div class="chips no-print">
+      ${periods.map(([k,v])=>`<button class="chip ${reportPeriod===k?"active":""}" onclick="reportPeriod='${k}';renderAll()">${v}</button>`).join("")}
+      <span style="flex:1"></span>
+      <button class="btn ghost small" onclick="window.print()">🖨️ PDF (imprimir)</button>
+      <button class="btn ghost small" onclick="exportReportCsv()">⬇️ Excel (CSV)</button>
+    </div>
+    <div class="grid kpis">
+      <div class="card kpi g"><small>Recebido no período</small><div class="val in">${fmtMoney(r.recebido)}</div><div class="hint">${esc(r.label.toLowerCase())}</div></div>
+      <div class="card kpi a"><small>A receber (hoje)</small><div class="val warn">${fmtMoney(r.aReceber)}</div><div class="hint">${r.vencidas} cobrança(s) vencida(s)</div></div>
+      <div class="card kpi"><small>Receita recorrente</small><div class="val">${fmtMoney(r.recorrente)}<span style="font-size:15px;color:var(--muted)">/mês</span></div><div class="hint">assinaturas ativas</div></div>
+      <div class="card kpi g"><small>Clientes ativos</small><div class="val">${r.ativos}</div><div class="hint">com acesso liberado</div></div>
+    </div>
+
+    <div class="section-title">Vendas por produto</div>
+    <div class="card table-wrap">
+      <table>
+        <thead><tr><th>Produto</th><th class="num">Vendas</th><th class="num">Vendido</th>
+          <th class="num">Recebido</th><th class="num">A receber</th><th class="num">Ativos</th></tr></thead>
+        <tbody>
+          ${r.porProduto.map(p=>`<tr>
+            <td><b>${esc(p.nome)}</b></td><td class="num">${p.qtd}</td>
+            <td class="num">${fmtMoney(p.vendido)}</td><td class="num">${fmtMoney(p.recebido)}</td>
+            <td class="num">${fmtMoney(p.aReceber)}</td><td class="num">${p.ativos}</td></tr>`).join("")}
+          <tr class="total"><td>Total</td><td class="num">${totQtd}</td>
+            <td class="num">${fmtMoney(totVendido)}</td><td class="num">${fmtMoney(r.recebido)}</td>
+            <td class="num">${fmtMoney(r.aReceber)}</td><td class="num">${r.ativos}</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="section-title">Recebido por forma de pagamento</div>
+    <div class="card table-wrap">
+      ${r.porForma.length ? `<table>
+        <thead><tr><th>Forma</th><th class="num">Recebido no período</th></tr></thead>
+        <tbody>${r.porForma.map(f=>`<tr><td>${esc(f.nome)}</td><td class="num">${fmtMoney(f.recebido)}</td></tr>`).join("")}</tbody>
+      </table>` : `<p style="color:var(--muted)">Nenhum recebimento confirmado neste período ainda.</p>`}
+    </div>
+    <p style="color:var(--muted);font-size:13px;margin-top:14px;line-height:1.55">
+      “A receber” e “clientes ativos” são a posição de hoje, independente do período escolhido.
+      O PDF sai pela impressão do navegador (“Salvar como PDF”) e o Excel é CSV com ponto e vírgula, que abre direto no Excel.</p>
+  `;
+}
+function downloadFile(nome, conteudo, tipo){
+  const blob = new Blob([conteudo], { type: tipo || "text/plain;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = nome;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+}
+function exportReportCsv(){
+  const r = reportData();
+  const linhas = [
+    ["Tá ConferidoPro — Relatório de vendas", r.label, "gerado em "+fmtDate(todayISO())],
+    [],
+    ["Produto","Vendas no período","Vendido","Recebido no período","A receber (hoje)","Clientes ativos"],
+    ...r.porProduto.map(p=>[p.nome,p.qtd,p.vendido.toFixed(2).replace(".",","),p.recebido.toFixed(2).replace(".",","),
+      p.aReceber.toFixed(2).replace(".",","),p.ativos]),
+    [],
+    ["Recebido por forma de pagamento","Valor"],
+    ...r.porForma.map(f=>[f.nome, f.recebido.toFixed(2).replace(".",",")]),
+    [],
+    ["Receita recorrente mensal", r.recorrente.toFixed(2).replace(".",",")],
+    ["Clientes ativos", r.ativos]
+  ];
+  const csv = "\uFEFF" + linhas.map(l=>l.map(c=>`"${String(c??"").replace(/"/g,'""')}"`).join(";")).join("\r\n");
+  downloadFile("relatorio-vendas-taconferidopro.csv", csv, "text/csv;charset=utf-8");
+  toast("Relatório exportado em CSV (abre no Excel).");
+}
+
+/* ================= tráfego ================= */
+function viewTrafego(){
+  const st = db.data.settings;
+  const snippet = st.umamiId
+    ? `<script defer src="https://cloud.umami.is/script.js" data-website-id="${st.umamiId}"><\/script>`
+    : "";
+  return `
+    ${topbar("Tráfego e cliques do site", "Visitas e cliques em demonstração e WhatsApp no taconferidopro.com.br")}
+    <div class="notice amber"><b>Ainda sem medição — e sem número inventado.</b>
+      Hoje o site não tem ferramenta de medição instalada, então esta aba não tem dados para mostrar
+      (e não existe histórico retroativo). Ativando o <b>Umami grátis</b> no site, as visitas e os cliques
+      começam a ser contados a partir da ativação.</div>
+
+    <div class="card">
+      <div class="section-title" style="margin-top:0">Como ativar (uma vez só)</div>
+      <div class="steps">
+        <div class="step"><div class="n">1</div><p>Crie a conta grátis no <b>Umami Cloud</b>
+          (<a href="https://cloud.umami.is/signup" target="_blank" rel="noopener" style="color:var(--blue);font-weight:650">cloud.umami.is</a>).
+          Plano Hobby: grátis, 1 site, até 100 mil eventos/mês, sem cookies.<br>
+          <small>A conta é sua — eu não crio conta em seu nome.</small></p></div>
+        <div class="step"><div class="n">2</div><p>Adicione o site <b>taconferidopro.com.br</b> no Umami e copie o
+          <b>Website ID</b> que ele mostra (um código com letras, números e hífens).</p></div>
+        <div class="step"><div class="n">3</div><p>Cole o ID no campo abaixo e salve. O painel monta o código de
+          instalação — aí é só me mandar esse código (ou o ID) que eu coloco no site e você publica,
+          como nos outros pacotes.</p></div>
+        <div class="step"><div class="n">4</div><p>Com o código no site, o Umami passa a contar visitas, origem
+          (Instagram, Google, WhatsApp, direto) e aparelho. Os cliques nos botões
+          <b>“Ver demonstração”</b> de cada produto e no <b>WhatsApp</b> entram como eventos —
+          é a parte que mostra qual produto atrai e quem teve intenção de compra.</p></div>
+      </div>
+      <p style="color:var(--muted);font-size:13.5px;line-height:1.55;margin-top:14px">
+        Aviso honesto: medição conta visitas e cliques, <b>não identifica quem visitou</b>.
+        Nome e telefone só aparecem quando a pessoa chama no WhatsApp ou compra.</p>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <div class="section-title" style="margin-top:0">Código do Umami</div>
+      <div class="form-grid">
+        <div class="field"><label>Website ID do Umami</label>
+          <input id="umami-id" value="${esc(st.umamiId||"")}" placeholder="Ex.: 12345678-1234-1234-1234-123456789abc" autocomplete="off"></div>
+        <div class="field"><label>Link do seu painel no Umami (opcional)</label>
+          <input id="umami-url" value="${esc(st.umamiUrl||"")}" placeholder="https://cloud.umami.is/…" autocomplete="off">
+          <span class="hint">Para abrir os números direto daqui.</span></div>
+      </div>
+      <div class="form-actions">
+        <button class="btn green" onclick="saveUmami()">Salvar</button>
+        ${st.umamiUrl ? `<a class="btn blue" href="${esc(st.umamiUrl)}" target="_blank" rel="noopener">📈 Abrir números no Umami</a>` : ""}
+      </div>
+      ${snippet ? `
+        <div class="section-title">Código para instalar no site</div>
+        <code class="snippet">${esc(snippet)}</code>
+        <button class="btn ghost small" onclick="copyText(document.querySelector('code.snippet').textContent,'Código de instalação copiado.')">Copiar código</button>
+        <p style="color:var(--muted);font-size:13.5px;line-height:1.55;margin-top:10px">
+          Me mande este código que eu preparo o pacote do site com a medição e os eventos de clique
+          nos botões de demonstração e WhatsApp.</p>` : ""}
+    </div>
+  `;
+}
+function saveUmami(){
+  const id = document.getElementById("umami-id").value.trim();
+  const url = document.getElementById("umami-url").value.trim();
+  if(url && !/^https:\/\//i.test(url)){ toast("O link do Umami precisa começar com https://"); return; }
+  db.data.settings.umamiId = id;
+  db.data.settings.umamiUrl = url;
+  saveDb(); renderAll();
+  toast(id ? "ID salvo. Código de instalação montado abaixo." : "Salvo.");
+}
+
+/* ================= ajustes ================= */
+function viewAjustes(){
+  const st = db.data.settings;
+  const temExemplo = db.data.sales.some(s=>s.exemplo) || db.data.releases.some(r=>r.exemplo);
+  return `
+    ${topbar("Ajustes", "Backup, senha e regras do painel")}
+    <div class="notice amber"><b>Fase 1 — dados só neste aparelho.</b>
+      Vendas, liberações e ajustes ficam guardados neste navegador, sem nuvem.
+      Se trocar de celular/computador ou limpar os dados do navegador sem backup, perde tudo.
+      Faça o backup abaixo de tempos em tempos. A nuvem (dados em todos os aparelhos) é a fase 2.</div>
+
+    <div class="card">
+      <div class="section-title" style="margin-top:0">Backup dos dados</div>
+      <p style="color:var(--muted);font-size:14px;line-height:1.6">
+        O backup guarda vendas, liberações e ajustes em um arquivo JSON — <b>sem a sua senha</b>.
+        Para restaurar em outro aparelho: abra o painel lá, crie a senha e importe o arquivo aqui.</p>
+      <div class="form-actions">
+        <button class="btn green" onclick="exportBackup()">⬇️ Baixar backup (JSON)</button>
+        <label class="btn ghost" style="cursor:pointer">⬆️ Importar backup
+          <input type="file" accept=".json,application/json" class="hidden" onchange="importBackup(this)"></label>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <div class="section-title" style="margin-top:0">Regras de cobrança</div>
+      <div class="form-grid">
+        <div class="field"><label>Tolerância antes do bloqueio (dias)</label>
+          <input id="set-tolerancia" type="number" min="0" max="30" value="${st.toleranciaDias ?? 5}">
+          <span class="hint">Combinado do bloqueio suave: avisar no vencimento, bloquear após este prazo.</span></div>
+      </div>
+      <div class="form-actions"><button class="btn green" onclick="saveSettings()">Salvar regras</button></div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <div class="section-title" style="margin-top:0">Trocar a senha do painel</div>
+      <div class="form-grid">
+        <div class="field"><label>Senha atual</label>
+          <input type="password" id="pass-atual" autocomplete="current-password"></div>
+        <div class="field"><label>Nova senha (mínimo 6 caracteres)</label>
+          <input type="password" id="pass-nova" autocomplete="new-password"></div>
+      </div>
+      <p style="color:var(--muted);font-size:13.5px;line-height:1.55;margin-top:10px">
+        Ao trocar, um <b>código de recuperação novo</b> é gerado e mostrado uma única vez.</p>
+      <div class="form-actions"><button class="btn green" onclick="changePassword()">Trocar senha</button></div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <div class="section-title" style="margin-top:0">Limpeza</div>
+      <div class="form-actions" style="margin-top:0">
+        ${temExemplo ? `<button class="btn blue" onclick="deleteExamples()">Apagar dados de exemplo</button>` : ""}
+        <button class="btn danger-ghost" onclick="wipeAll()">Apagar todos os dados do painel</button>
+      </div>
+      <p style="color:var(--muted);font-size:13.5px;line-height:1.55;margin-top:10px">
+        “Apagar todos” remove vendas, liberações e ajustes deste aparelho (a senha continua).
+        Faça backup antes se tiver venda real registrada.</p>
+    </div>
+  `;
+}
+function saveSettings(){
+  const dias = Math.min(30, Math.max(0, parseInt(document.getElementById("set-tolerancia").value)||0));
+  db.data.settings.toleranciaDias = dias;
+  saveDb(); renderAll(); toast("Regras salvas.");
+}
+async function changePassword(){
+  const atual = document.getElementById("pass-atual").value;
+  const nova = document.getElementById("pass-nova").value;
+  if(!(await checkPassword(atual))){ toast("Senha atual incorreta."); return; }
+  if(nova.length < 6){ toast("A nova senha precisa de pelo menos 6 caracteres."); return; }
+  const recovery = await setPassword(nova);
+  openModal(`
+    <h3>Senha trocada ✓</h3>
+    <p>Guarde o <b>código de recuperação novo</b> — o antigo não vale mais. Ele aparece só agora:</p>
+    <div class="recovery-code">${recovery}</div>
+    <div class="form-actions">
+      <button class="btn green" onclick="copyText('${recovery}','Código copiado.')">Copiar código</button>
+      <button class="btn ghost" onclick="closeModal()">Já guardei</button>
+    </div>`);
+  renderAll();
+}
+function exportBackup(){
+  const payload = {
+    app:"painel-taconferidopro", versao:1, exportadoEm:new Date().toISOString(),
+    data:db.data
+  };
+  downloadFile("backup-painel-taconferidopro-"+todayISO()+".json",
+    JSON.stringify(payload, null, 2), "application/json;charset=utf-8");
+  toast("Backup baixado. Guarde o arquivo em lugar seguro.");
+}
+function importBackup(input){
+  const file = input.files && input.files[0];
+  if(!file) return;
+  file.text().then(text=>{
+    let parsed;
+    try{ parsed = JSON.parse(text); }catch(e){ toast("Arquivo inválido — não é um backup do painel."); return; }
+    const data = parsed && parsed.data ? parsed.data : null;
+    if(!data || !Array.isArray(data.sales) || !Array.isArray(data.releases)){
+      toast("Arquivo inválido — não é um backup do painel."); return;
+    }
+    confirmModal("Importar backup?",
+      `O backup tem <b>${data.sales.length} venda(s)</b> e <b>${data.releases.length} liberação(ões)</b>.
+       Importar <b>substitui</b> os dados atuais deste aparelho. A senha do painel não muda.`,
+      "Importar e substituir", ()=>{
+        db.data = {
+          sales:data.sales, releases:data.releases,
+          settings:Object.assign({umamiId:"",umamiUrl:"",toleranciaDias:5}, data.settings||{})
+        };
+        editingSaleId = null; editingReleaseId = null;
+        saveDb(); renderAll(); toast("Backup importado.");
+      });
+  }).catch(()=>toast("Não consegui ler o arquivo."));
+  input.value = "";
+}
+function deleteExamples(){
+  confirmModal("Apagar dados de exemplo?",
+    "Só os registros marcados como <b>exemplo</b> serão apagados. Suas vendas reais ficam.",
+    "Apagar exemplos", ()=>{
+      db.data.sales = db.data.sales.filter(s=>!s.exemplo);
+      db.data.releases = db.data.releases.filter(r=>!r.exemplo);
+      saveDb(); renderAll(); toast("Exemplos apagados. Painel limpo para as vendas reais.");
+    });
+}
+function wipeAll(){
+  confirmModal("Apagar todos os dados?",
+    "Todas as vendas, liberações e ajustes deste aparelho serão apagados. <b>Não tem volta</b> sem backup.",
+    "Apagar tudo", ()=>{
+      db.data = { sales:[], releases:[], settings:{umamiId:"",umamiUrl:"",toleranciaDias:5} };
+      editingSaleId = null; editingReleaseId = null;
+      saveDb(); renderAll(); toast("Dados apagados.");
+    });
+}
+
+/* ================= início ================= */
+(function init(){
+  const hash = (location.hash||"").replace("#","");
+  if(VIEWS.some(v=>v.id===hash)) currentView = hash;
+  if(db.auth && sessionStorage.getItem(SESSION_KEY) === "1"){
+    document.getElementById("login-screen").classList.add("hidden");
+    document.getElementById("app").classList.remove("hidden");
+    renderAll();
+  } else {
+    renderLogin(db.auth ? "login" : "setup");
+  }
+  if("serviceWorker" in navigator && location.protocol.startsWith("http")){
+    navigator.serviceWorker.register("sw.js").catch(()=>{});
+  }
+})();
+</script>
+</body>
+</html>

@@ -156,6 +156,9 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
 .modal h3{font-size:18px;color:var(--navy);margin-bottom:6px}
 .modal p{color:var(--muted);font-size:14px;line-height:1.55}
 .print-only{display:none}
+.traffic-frame{width:100%;height:720px;border:1px solid var(--line);border-radius:14px;background:#fff}
+.traffic-meta{color:var(--muted);font-size:13px;line-height:1.55}
+@media(max-width:860px){.traffic-frame{height:640px}}
 
 @media (max-width:860px){
   .sidebar{display:none}
@@ -318,7 +321,7 @@ function seedExamples(){
     releases:[{ id:uid(), exemplo:true, vendaId:s1.id, produto:"contemplapro", empresa:s1.cliente, contato:s1.contato,
       usuario:"consorcios-exemplo", senhaProvisoria:"exemplo123", validade:"", status:"liberado",
       criadoEm:s1.dataVenda, bloqueios:[], obs:"Liberação de exemplo." }],
-    settings:{ umamiId:"", umamiUrl:"", toleranciaDias:5 }
+    settings:{ umamiId:"edcd4a9d-54f7-4445-bad4-718b1d083bc0", umamiUrl:"", umamiShareUrl:"", toleranciaDias:5 }
   };
 }
 
@@ -565,7 +568,7 @@ async function syncCloudNow(manual){
         releases: mergeById(remote.releases, db.data.releases),
         // Config da nuvem vence (o local pode ser só o padrão vazio); sem config
         // na nuvem, mantém a deste aparelho.
-        settings: Object.assign({ umamiId:"", umamiUrl:"", toleranciaDias:5 },
+        settings: Object.assign({ umamiId:"edcd4a9d-54f7-4445-bad4-718b1d083bc0", umamiUrl:"", umamiShareUrl:"", toleranciaDias:5 },
           remote.settings || db.data.settings || {})
       };
       localStorage.setItem(STORE_KEY, JSON.stringify(db));
@@ -601,7 +604,7 @@ async function enterCloud(session){
       db.data = {
         sales: (db.data.sales || []).filter(s => !s.exemplo),
         releases: (db.data.releases || []).filter(r => !r.exemplo),
-        settings: db.data.settings || { umamiId:"", umamiUrl:"", toleranciaDias:5 }
+        settings: db.data.settings || { umamiId:"edcd4a9d-54f7-4445-bad4-718b1d083bc0", umamiUrl:"", umamiShareUrl:"", toleranciaDias:5 }
       };
       localStorage.setItem(STORE_KEY, JSON.stringify(db));
       await pushCloudData();
@@ -609,7 +612,7 @@ async function enterCloud(session){
       db.data = {
         sales: remote.sales,
         releases: remote.releases,
-        settings: Object.assign({ umamiId:"", umamiUrl:"", toleranciaDias:5 }, remote.settings || {})
+        settings: Object.assign({ umamiId:"edcd4a9d-54f7-4445-bad4-718b1d083bc0", umamiUrl:"", umamiShareUrl:"", toleranciaDias:5 }, remote.settings || {})
       };
       localStorage.setItem(STORE_KEY, JSON.stringify(db));
     }
@@ -1048,6 +1051,7 @@ function renderAll(){
     <section class="view ${currentView==="trafego"?"active":""}" id="view-trafego">${viewTrafego()}</section>
     <section class="view ${currentView==="ajustes"?"active":""}" id="view-ajustes">${viewAjustes()}</section>`;
   if(currentView === "vendas"){ onFormaChange(); onProdutoChange(true); }
+  if(currentView === "trafego") queueMicrotask(()=>loadTraffic(false));
 }
 function topbar(titulo, sub){
   return `<div class="topbar"><h1>${esc(titulo)}</h1><div class="sub">${esc(sub)}</div></div>`;
@@ -1640,71 +1644,168 @@ function exportReportCsv(){
 }
 
 /* ================= tráfego ================= */
+const UMAMI_WEBSITE_ID = "edcd4a9d-54f7-4445-bad4-718b1d083bc0";
+const TRAFFIC_PERIODS = [
+  { id:"24h", label:"24 horas" },
+  { id:"7d", label:"7 dias" },
+  { id:"30d", label:"30 dias" },
+  { id:"90d", label:"90 dias" }
+];
+let trafficState = { period:"7d", status:"idle", data:null, error:"", code:"", attemptedPeriod:"" };
+let trafficShowShare = false;
+
+function trafficNumber(value){
+  return Number(value || 0).toLocaleString("pt-BR");
+}
+function trafficPeriodLabel(id){
+  const found = TRAFFIC_PERIODS.find(p=>p.id===id);
+  return found ? found.label : id;
+}
+function setTrafficPeriod(period){
+  if(!TRAFFIC_PERIODS.some(p=>p.id===period)) return;
+  trafficState = { period, status:"idle", data:null, error:"", code:"", attemptedPeriod:"" };
+  renderAll();
+}
+async function loadTraffic(force){
+  if(currentView !== "trafego" || !cloudMode) return;
+  if(trafficState.status === "loading") return;
+  if(!force && trafficState.attemptedPeriod === trafficState.period) return;
+  trafficState.status = "loading";
+  trafficState.attemptedPeriod = trafficState.period;
+  trafficState.error = "";
+  trafficState.code = "";
+  renderAll();
+  try{
+    await refreshCloudSessionIfNeeded();
+    const session = loadCloudSession();
+    if(!session || !session.access_token) throw new Error("Sessão expirada. Entre no painel de novo.");
+    const res = await fetch(CLOUD_URL + "/functions/v1/painel-umami?period=" + encodeURIComponent(trafficState.period), {
+      headers:{ "apikey":CLOUD_ANON, "Authorization":"Bearer " + session.access_token }
+    });
+    const data = await res.json().catch(()=>null);
+    if(!res.ok || !data || data.ok !== true){
+      const err = new Error((data && data.message) || (res.status === 404
+        ? "A Edge Function painel-umami ainda não foi publicada no Supabase."
+        : "Não consegui ler os números do Umami agora."));
+      err.code = (data && data.code) || (res.status === 404 ? "not_configured" : "umami_error");
+      throw err;
+    }
+    trafficState.status = "ok";
+    trafficState.data = data;
+  }catch(e){
+    trafficState.status = "error";
+    trafficState.data = null;
+    trafficState.error = e.message || "Não consegui ler os números do Umami agora.";
+    trafficState.code = e.code || "umami_error";
+  }
+  if(currentView === "trafego") renderAll();
+}
+function trafficProductTable(title, rows){
+  const list = Array.isArray(rows) ? rows : [];
+  return `<div class="card">
+    <div class="section-title" style="margin-top:0">${esc(title)}</div>
+    ${list.length ? `<div class="table-wrap"><table>
+      <thead><tr><th>Produto</th><th class="num">Cliques</th></tr></thead>
+      <tbody>${list.map(r=>`<tr><td>${esc(r.produto)}</td><td class="num"><b>${trafficNumber(r.total)}</b></td></tr>`).join("")}</tbody>
+    </table></div>` : `<p class="traffic-meta">Nenhum clique com produto neste período ainda.</p>`}
+  </div>`;
+}
 function viewTrafego(){
-  const st = db.data.settings;
-  const snippet = st.umamiId
-    ? `<script defer src="https://cloud.umami.is/script.js" data-website-id="${st.umamiId}"><\/script>`
-    : "";
-  return `
-    ${topbar("Tráfego e cliques do site", "Visitas e cliques em demonstração e WhatsApp no taconferidopro.com.br")}
-    <div class="notice amber"><b>Ainda sem medição — e sem número inventado.</b>
-      Hoje o site não tem ferramenta de medição instalada, então esta aba não tem dados para mostrar
-      (e não existe histórico retroativo). Ativando o <b>Umami grátis</b> no site, as visitas e os cliques
-      começam a ser contados a partir da ativação.</div>
-
-    <div class="card">
-      <div class="section-title" style="margin-top:0">Como ativar (uma vez só)</div>
-      <div class="steps">
-        <div class="step"><div class="n">1</div><p>Crie a conta grátis no <b>Umami Cloud</b>
-          (<a href="https://cloud.umami.is/signup" target="_blank" rel="noopener" style="color:var(--blue);font-weight:650">cloud.umami.is</a>).
-          Plano Hobby: grátis, 1 site, até 100 mil eventos/mês, sem cookies.<br>
-          <small>A conta é sua — eu não crio conta em seu nome.</small></p></div>
-        <div class="step"><div class="n">2</div><p>Adicione o site <b>taconferidopro.com.br</b> no Umami e copie o
-          <b>Website ID</b> que ele mostra (um código com letras, números e hífens).</p></div>
-        <div class="step"><div class="n">3</div><p>Cole o ID no campo abaixo e salve. O painel monta o código de
-          instalação — aí é só me mandar esse código (ou o ID) que eu coloco no site e você publica,
-          como nos outros pacotes.</p></div>
-        <div class="step"><div class="n">4</div><p>Com o código no site, o Umami passa a contar visitas, origem
-          (Instagram, Google, WhatsApp, direto) e aparelho. Os cliques nos botões
-          <b>“Ver demonstração”</b> de cada produto e no <b>WhatsApp</b> entram como eventos —
-          é a parte que mostra qual produto atrai e quem teve intenção de compra.</p></div>
+  const st = db.data.settings || {};
+  const websiteId = st.umamiId || UMAMI_WEBSITE_ID;
+  const umamiUrl = st.umamiUrl || ("https://cloud.umami.is/websites/" + websiteId);
+  const shareUrl = st.umamiShareUrl || "";
+  const data = trafficState.data;
+  const stats = data && data.stats ? data.stats : {};
+  const events = data && data.events ? data.events : {};
+  let numbers = "";
+  if(!cloudMode){
+    numbers = `<div class="notice amber"><b>Entre com email na nuvem para ver os números aqui.</b>
+      A leitura é protegida pela sua sessão do painel; a chave do Umami nunca fica no navegador.
+      Enquanto isso, os números continuam no Umami pelo botão abaixo.</div>`;
+  }else if(trafficState.status === "loading" || trafficState.status === "idle"){
+    numbers = `<div class="empty"><b>Carregando números do Umami…</b>Visitantes, páginas vistas e cliques do período.</div>`;
+  }else if(trafficState.status === "error"){
+    numbers = `<div class="notice amber"><b>Números ainda não ligados dentro do painel.</b><br>
+      ${esc(trafficState.error)}<br>
+      <span class="traffic-meta">A medição do site já está ativa. Falta concluir a Edge Function e os Secrets
+      seguindo o <b>PASSO-A-PASSO-TRAFEGO.md</b> do pacote. Não mande API key nem Share URL pelo chat.</span></div>`;
+  }else if(data){
+    numbers = `
+      <div class="grid kpis">
+        <div class="card kpi g"><small>Visitantes</small><div class="val">${trafficNumber(stats.visitors)}</div><div class="hint">pessoas únicas no período</div></div>
+        <div class="card kpi"><small>Páginas vistas</small><div class="val">${trafficNumber(stats.pageviews)}</div><div class="hint">${trafficNumber(stats.visits)} visita(s)</div></div>
+        <div class="card kpi g"><small>Cliques em demonstração</small><div class="val">${trafficNumber(events.demo)}</div><div class="hint">botão e imagem dos produtos</div></div>
+        <div class="card kpi a"><small>Cliques no WhatsApp</small><div class="val">${trafficNumber(events.whatsapp)}</div><div class="hint">intenção de contato</div></div>
       </div>
-      <p style="color:var(--muted);font-size:13.5px;line-height:1.55;margin-top:14px">
-        Aviso honesto: medição conta visitas e cliques, <b>não identifica quem visitou</b>.
-        Nome e telefone só aparecem quando a pessoa chama no WhatsApp ou compra.</p>
+      <div class="grid kpis" style="margin-top:14px">
+        <div class="card kpi"><small>Ferramentas gratuitas</small><div class="val">${trafficNumber(events.gratis)}</div><div class="hint">cliques para acessar</div></div>
+        <div class="card kpi"><small>Instagram</small><div class="val">${trafficNumber(events.instagram)}</div><div class="hint">cliques no link do rodapé</div></div>
+        <div class="card kpi"><small>Cliques medidos</small><div class="val">${trafficNumber(events.total)}</div><div class="hint">todos os eventos do site</div></div>
+        <div class="card kpi"><small>Atualizado</small><div class="val" style="font-size:19px">${esc(new Date(data.updatedAt).toLocaleString("pt-BR"))}</div><div class="hint">fonte: ${data.source === "api-key" ? "API oficial do Umami" : "Share URL guardado no servidor"}</div></div>
+      </div>
+      <div class="grid two" style="margin-top:14px">
+        ${trafficProductTable("Demonstrações por produto", data.demoByProduct)}
+        ${trafficProductTable("Ferramentas gratuitas por produto", data.gratisByProduct)}
+      </div>`;
+  }
+  return `
+    ${topbar("Tráfego e cliques do site", "Visitantes e cliques em demonstração e WhatsApp no taconferidopro.com.br")}
+    <div class="chips">
+      ${TRAFFIC_PERIODS.map(p=>`<button class="chip ${trafficState.period===p.id?"active":""}" onclick="setTrafficPeriod('${p.id}')">${p.label}</button>`).join("")}
+      <button class="btn ghost small" onclick="loadTraffic(true)" ${!cloudMode || trafficState.status==="loading" ? "disabled" : ""}>↻ Atualizar</button>
+      <a class="btn blue small" href="${esc(umamiUrl)}" target="_blank" rel="noopener">📈 Abrir no Umami</a>
     </div>
-
+    ${numbers}
     <div class="card" style="margin-top:16px">
-      <div class="section-title" style="margin-top:0">Código do Umami</div>
+      <div class="section-title" style="margin-top:0">Como os números chegam aqui</div>
+      <p style="color:var(--muted);font-size:14px;line-height:1.6">
+        O site já está medindo. Para mostrar os números dentro do painel sem expor segredo,
+        uma <b>Edge Function do Supabase</b> lê o Umami no servidor e entrega só para o seu usuário logado.
+        No plano <b>Hobby grátis</b>, a API oficial não está incluída; a alternativa é criar um
+        <b>Share URL</b> só com Traffic/Overview e Events e guardar o slug nos Secrets do Supabase.
+        No plano <b>Pro</b>, usa-se a API key oficial, também só nos Secrets.</p>
+      <p class="traffic-meta" style="margin-top:10px">
+        Atenção: quem tiver o Share URL consegue ver aqueles números sem login. Por isso ele não vai
+        para o site, para o GitHub nem para o chat — fica somente no Supabase Secrets e pode ser apagado no Umami.</p>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <div class="section-title" style="margin-top:0">Configuração do Umami</div>
       <div class="form-grid">
         <div class="field"><label>Website ID do Umami</label>
-          <input id="umami-id" value="${esc(st.umamiId||"")}" placeholder="Ex.: 12345678-1234-1234-1234-123456789abc" autocomplete="off"></div>
-        <div class="field"><label>Link do seu painel no Umami (opcional)</label>
-          <input id="umami-url" value="${esc(st.umamiUrl||"")}" placeholder="https://cloud.umami.is/…" autocomplete="off">
-          <span class="hint">Para abrir os números direto daqui.</span></div>
+          <input id="umami-id" value="${esc(websiteId)}" autocomplete="off">
+          <span class="hint">Já é o site taconferidopro.com.br instalado.</span></div>
+        <div class="field"><label>Link do seu painel no Umami</label>
+          <input id="umami-url" value="${esc(st.umamiUrl||"")}" placeholder="${esc(umamiUrl)}" autocomplete="off">
+          <span class="hint">Opcional. Sem preencher, o botão abre o site direto no Umami.</span></div>
+        <div class="field full"><label>Share URL público (opcional, só para embutir)</label>
+          <input id="umami-share-url" value="${esc(shareUrl)}" placeholder="https://cloud.umami.is/share/…" autocomplete="off">
+          <span class="hint">Não é necessário para os cartões acima. Se salvar aqui, ele fica nos ajustes do painel;
+          para o caminho seguro dos cartões, prefira guardar só o slug nos Secrets do Supabase.</span></div>
       </div>
       <div class="form-actions">
         <button class="btn green" onclick="saveUmami()">Salvar</button>
-        ${st.umamiUrl ? `<a class="btn blue" href="${esc(st.umamiUrl)}" target="_blank" rel="noopener">📈 Abrir números no Umami</a>` : ""}
+        ${shareUrl ? `<button class="btn ghost" onclick="trafficShowShare=!trafficShowShare;renderAll()">${trafficShowShare ? "Esconder painel público" : "Ver painel público embutido"}</button>` : ""}
       </div>
-      ${snippet ? `
-        <div class="section-title">Código para instalar no site</div>
-        <code class="snippet">${esc(snippet)}</code>
-        <button class="btn ghost small" onclick="copyText(document.querySelector('code.snippet').textContent,'Código de instalação copiado.')">Copiar código</button>
-        <p style="color:var(--muted);font-size:13.5px;line-height:1.55;margin-top:10px">
-          Me mande este código que eu preparo o pacote do site com a medição e os eventos de clique
-          nos botões de demonstração e WhatsApp.</p>` : ""}
+      ${shareUrl && trafficShowShare ? `<iframe class="traffic-frame" title="Tráfego público do Umami" src="${esc(shareUrl)}" loading="lazy" referrerpolicy="no-referrer"></iframe>
+        <p class="traffic-meta">Se ficar em branco, o Umami bloqueou a incorporação neste domínio; use “Abrir no Umami”.</p>` : ""}
     </div>
   `;
 }
 function saveUmami(){
-  const id = document.getElementById("umami-id").value.trim();
+  const id = document.getElementById("umami-id").value.trim() || UMAMI_WEBSITE_ID;
   const url = document.getElementById("umami-url").value.trim();
+  const shareUrl = document.getElementById("umami-share-url").value.trim();
   if(url && !/^https:\/\//i.test(url)){ toast("O link do Umami precisa começar com https://"); return; }
+  if(shareUrl && !/^https:\/\/cloud\.umami\.is\/share\/[A-Za-z0-9_-]+(?:[/?#].*)?$/i.test(shareUrl)){
+    toast("Confira o Share URL: ele precisa ser do cloud.umami.is/share/…"); return;
+  }
   db.data.settings.umamiId = id;
   db.data.settings.umamiUrl = url;
+  db.data.settings.umamiShareUrl = shareUrl;
+  trafficShowShare = false;
   saveDb(); renderAll();
-  toast(id ? "ID salvo. Código de instalação montado abaixo." : "Salvo.");
+  toast("Configuração do Umami salva.");
 }
 
 /* ================= ajustes ================= */
@@ -1740,7 +1841,7 @@ function viewAjustes(){
       <p style="color:var(--muted);font-size:13.5px;line-height:1.55;margin-top:10px">
         Recuperação por email funciona na nuvem (link no seu email). Telefone/SMS é opção
         paga (provedor de SMS) e fica para depois, só se o email não bastar.
-        Checkout automático (Mercado Pago) e tráfego (Umami) são os próximos passos.</p>
+        Checkout automático (Mercado Pago) é o próximo passo. O tráfego do Umami aparece na aba Tráfego depois da Edge Function configurada.</p>
     </div>
 
     <div class="card">
@@ -1871,7 +1972,7 @@ function importBackup(input){
       "Importar e substituir", ()=>{
         db.data = {
           sales:data.sales, releases:data.releases,
-          settings:Object.assign({umamiId:"",umamiUrl:"",toleranciaDias:5}, data.settings||{})
+          settings:Object.assign({umamiId:"edcd4a9d-54f7-4445-bad4-718b1d083bc0",umamiUrl:"",umamiShareUrl:"",toleranciaDias:5}, data.settings||{})
         };
         editingSaleId = null; editingReleaseId = null;
         saveDb(); renderAll(); toast("Backup importado.");
@@ -1892,7 +1993,7 @@ function wipeAll(){
   confirmModal("Apagar todos os dados?",
     "Todas as vendas, liberações e ajustes deste aparelho serão apagados. <b>Não tem volta</b> sem backup.",
     "Apagar tudo", ()=>{
-      db.data = { sales:[], releases:[], settings:{umamiId:"",umamiUrl:"",toleranciaDias:5} };
+      db.data = { sales:[], releases:[], settings:{umamiId:"edcd4a9d-54f7-4445-bad4-718b1d083bc0",umamiUrl:"",umamiShareUrl:"",toleranciaDias:5} };
       editingSaleId = null; editingReleaseId = null;
       saveDb(); renderAll(); toast("Dados apagados.");
     });

@@ -31,9 +31,16 @@ Proposta original: `workspace/proactivity/painel-vendas-taconferidopro-2026-12-1
   credencial — a criação automática da conta nos sistemas é fase 2.
 - **Relatório**: por produto e período, recebido × a receber, recebido por forma,
   receita recorrente mensal, clientes ativos, PDF (imprimir) e Excel (CSV `;`).
-- **Tráfego**: estado vazio honesto, passo a passo do Umami grátis, campo para o
-  Website ID e link do painel Umami, código de instalação montado para colar no site.
-  Sem dado inventado.
+- **Tráfego**: medição Umami já instalada no site (Website ID
+  `edcd4a9d-54f7-4445-bad4-718b1d083bc0`). A aba mostra visitantes, páginas
+  vistas e cliques demo/WhatsApp/grátis/Instagram por 24h/7/30/90 dias, com
+  demonstrações e gratuitas por produto, lendo pela Edge Function
+  `painel-umami` (`supabase/functions/painel-umami/index.ts`) só para o usuário
+  dono logado. Segredo fica nos Supabase Secrets: `UMAMI_SHARE_SLUG` no Hobby
+  grátis ou `UMAMI_API_KEY` no Pro (API não incluída no Hobby, conferido em
+  18/12/2026), mais `PAINEL_OWNER_EMAIL`. Sem configurar, fallback honesto com
+  link para o Umami e passo a passo em `PASSO-A-PASSO-TRAFEGO.md`. Share URL
+  embutido é opcional e público para quem tiver o link.
 - **Ajustes**: backup/exportar/importar JSON (sem senha e sem contatos de recuperação),
   email/telefone de recuperação, tolerância de bloqueio, trocar senha (gera código novo
   e mantém os contatos), apagar exemplos, apagar tudo.
@@ -80,8 +87,11 @@ de novo).
   Pix, cartão, parcelado, assinatura + webhook liberando) é o próximo passo,
   fora desta entrega.
 - Liberação registra e gera credencial; não cria conta automaticamente nos sistemas.
-- Tráfego (Umami) fora desta entrega: aba pronta, falta criar a conta grátis e
-  instalar o código no site; sem histórico anterior.
+- Tráfego: código instalado e contando desde 18/12/2026, sem histórico
+  anterior. Números dentro do painel só depois de Francisco criar o Share URL
+  (Hobby) ou API key (Pro), cadastrar os Secrets e publicar a Edge Function
+  seguindo `PASSO-A-PASSO-TRAFEGO.md`; até lá a aba mostra o fallback com link
+  para o Umami, sem número inventado.
 
 ## Publicação (quando Francisco aprovar)
 

@@ -29,6 +29,14 @@ Proposta original: `workspace/proactivity/painel-vendas-taconferidopro-2026-12-1
   cliente (copiar ou WhatsApp), validade, bloqueio suave registrado com motivo e
   tolerância configurável, reativação, editar/excluir. Nesta fase registra e gera a
   credencial — a criação automática da conta nos sistemas é fase 2.
+- **Empresas**: empresas compradoras do ContemplaPro (mesmo Supabase) com
+  status ativa/bloqueada, gerente, vendedores e bloquear/reativar acesso com
+  as mesmas regras da matriz (status + bloqueio de login + histórico), sem
+  entrar no outro acesso. Lê e muda pela Edge Function `painel-empresas`
+  (`supabase/functions/painel-empresas/index.ts`, Verify JWT ligado) só para
+  o dono logado (`PAINEL_OWNER_EMAIL`/`PAINEL_OWNER_ID`, já cadastrados);
+  passo a passo em `PASSO-A-PASSO-EMPRESAS.md`. Sem publicar a função, a aba
+  mostra aviso honesto.
 - **Relatório**: por produto e período, recebido × a receber, recebido por forma,
   receita recorrente mensal, clientes ativos, PDF (imprimir) e Excel (CSV `;`).
 - **Tráfego**: medição Umami já instalada no site (Website ID

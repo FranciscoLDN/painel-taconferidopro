@@ -170,7 +170,7 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
   .form-grid{grid-template-columns:1fr}
   .kpi .val{font-size:22px}
   .bottom-nav{display:flex;position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);z-index:40;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
-  .bottom-nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px;border-radius:10px;font-size:11px;font-weight:600;color:var(--muted);position:relative}
+  .bottom-nav button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 0;border-radius:10px;font-size:10px;letter-spacing:-.02em;font-weight:600;color:var(--muted);position:relative;white-space:nowrap}
   .bottom-nav button .ic{font-size:19px}
   .bottom-nav button.active{color:var(--green-d);background:var(--green-bg)}
   .bottom-nav .badge{position:absolute;top:2px;right:calc(50% - 20px);background:var(--red);color:#fff;font-size:10px;font-weight:700;min-width:17px;height:17px;border-radius:9px;display:grid;place-items:center;padding:0 4px}
@@ -1071,6 +1071,7 @@ const VIEWS = [
   { id:"resumo",     label:"Resumo",     icon:"🏠" },
   { id:"vendas",     label:"Vendas",     icon:"💰" },
   { id:"liberacoes", label:"Liberações", icon:"🔑" },
+  { id:"empresas",   label:"Empresas",   icon:"🏢" },
   { id:"relatorio",  label:"Relatório",  icon:"📊" },
   { id:"trafego",    label:"Tráfego",    icon:"📈" },
   { id:"ajustes",    label:"Ajustes",    icon:"⚙️" }
@@ -1101,10 +1102,11 @@ function renderAll(){
   // Monta só a aba aberta (antes montava as 6 a cada tela; o Tráfego/Umami
   // só carrega quando a aba Tráfego é aberta).
   const builders = { resumo:viewResumo, vendas:viewVendas, liberacoes:viewLiberacoes,
-    relatorio:viewRelatorio, trafego:viewTrafego, ajustes:viewAjustes };
+    empresas:viewEmpresas, relatorio:viewRelatorio, trafego:viewTrafego, ajustes:viewAjustes };
   views.innerHTML = `<section class="view active" id="view-${currentView}">${(builders[currentView]||viewResumo)()}</section>`;
   if(currentView === "vendas"){ onFormaChange(); onProdutoChange(true); }
   if(currentView === "trafego") queueMicrotask(()=>loadTraffic(false));
+  if(currentView === "empresas") queueMicrotask(()=>loadEmpresas(false));
 }
 function topbar(titulo, sub){
   return `<div class="topbar"><h1>${esc(titulo)}</h1><div class="sub">${esc(sub)}</div></div>`;
@@ -1949,6 +1951,179 @@ function saveUmami(){
   trafficShowShare = false;
   saveDb(); renderAll();
   toast("Configuração do Umami salva.");
+}
+
+/* ================= empresas (ContemplaPro) =================
+   Lista e bloqueio/reativação das empresas compradoras do ContemplaPro,
+   sem entrar no outro acesso (matriz). Quem lê e muda é a Edge Function
+   painel-empresas no servidor, só para o dono logado, com as mesmas
+   regras da matriz. Aqui no navegador não vai chave secreta nenhuma. */
+let empresasState = { status:"idle", empresas:null, error:"", code:"", attempted:false, busyId:"" };
+let empresasFilter = "todas";
+
+async function empresasFetch(corpo){
+  await refreshCloudSessionIfNeeded();
+  const session = loadCloudSession();
+  if(!session || !session.access_token) throw new Error("Sessão expirada. Entre no painel de novo.");
+  const res = await fetch(CLOUD_URL + "/functions/v1/painel-empresas", {
+    method:"POST",
+    headers:{ "apikey":CLOUD_ANON, "Authorization":"Bearer " + session.access_token,
+      "Content-Type":"application/json" },
+    body: JSON.stringify(corpo)
+  });
+  const data = await res.json().catch(()=>null);
+  if(!res.ok || !data || data.ok !== true){
+    const err = new Error((data && data.message) || (res.status === 404
+      ? "A Edge Function painel-empresas ainda não foi publicada no Supabase."
+      : "Não consegui falar com o ContemplaPro agora."));
+    err.code = (data && data.code) || (res.status === 404 ? "not_configured" : "empresas_error");
+    throw err;
+  }
+  return data;
+}
+async function loadEmpresas(force){
+  if(currentView !== "empresas" || !cloudMode) return;
+  if(empresasState.status === "loading") return;
+  if(!force && empresasState.attempted) return;
+  empresasState.status = "loading";
+  empresasState.attempted = true;
+  empresasState.error = "";
+  empresasState.code = "";
+  renderAll();
+  try{
+    const data = await empresasFetch({ acao:"listar" });
+    empresasState.status = "ok";
+    empresasState.empresas = Array.isArray(data.empresas) ? data.empresas : [];
+  }catch(e){
+    empresasState.status = "error";
+    empresasState.empresas = null;
+    empresasState.error = e.message || "Não consegui carregar as empresas agora.";
+    empresasState.code = e.code || "empresas_error";
+  }
+  if(currentView === "empresas") renderAll();
+}
+function setEmpresasFilter(f){
+  empresasFilter = f;
+  renderAll();
+}
+function empresaPessoa(p, papel){
+  if(!p) return `<div><b>${papel}:</b> não cadastrado</div>`;
+  const nome = p.nome || p.email || "—";
+  const extra = [
+    p.email && p.nome ? p.email : "",
+    p.acesso === "bloqueada" ? "acesso bloqueado" : "",
+    p.senhaProvisoria ? "senha provisória (ainda não trocou)" : ""
+  ].filter(Boolean).join(" · ");
+  return `<div><b>${papel}:</b> ${esc(nome)}${extra ? ` <span style="color:var(--muted)">(${esc(extra)})</span>` : ""}</div>`;
+}
+function empresaRow(e){
+  const bloqueada = e.status === "bloqueada";
+  const vendedores = Array.isArray(e.vendedores) ? e.vendedores : [];
+  const busy = empresasState.busyId === e.id;
+  const criada = e.criadaEm ? fmtDate(String(e.criadaEm).slice(0,10)) : "—";
+  return `<div class="row ${bloqueada ? "late" : ""}">
+    <div class="row-main">
+      <div class="who">
+        <b>${esc(e.nome || "Empresa sem nome")}
+          <span class="tag ${bloqueada ? "late" : "ok"}">${bloqueada ? "Bloqueada" : "Ativa"}</span></b>
+        <small>${esc(e.contato || "Sem contato")}${e.emailContato ? " · " + esc(e.emailContato) : ""} · desde ${criada}</small>
+        <small>Gerente ${e.gerente ? "cadastrado" : "não cadastrado"} · ${vendedores.length} vendedor(es)</small>
+      </div>
+      ${e.valorVenda != null ? `<div class="amount"><b>${fmtMoney(e.valorVenda)}</b><small>venda</small></div>` : ""}
+    </div>
+    <div class="detail">
+      ${empresaPessoa(e.gerente, "Gerente")}
+      ${vendedores.length
+        ? vendedores.map(v=>empresaPessoa(v, "Vendedor")).join("")
+        : `<div><b>Vendedores:</b> nenhum acesso criado ainda</div>`}
+    </div>
+    <div class="row-actions">
+      ${bloqueada
+        ? `<button class="btn green small" ${busy ? "disabled" : ""} onclick="confirmEmpresaStatus('${e.id}','ativa')">${busy ? "Reativando…" : "✓ Reativar acesso"}</button>`
+        : `<button class="btn danger-ghost small" ${busy ? "disabled" : ""} onclick="confirmEmpresaStatus('${e.id}','bloqueada')">${busy ? "Bloqueando…" : "⛔ Bloquear acesso"}</button>`}
+    </div>
+  </div>`;
+}
+function confirmEmpresaStatus(id, status){
+  const e = (empresasState.empresas || []).find(x=>x.id === id);
+  if(!e) return;
+  const bloquear = status === "bloqueada";
+  confirmModal(
+    bloquear ? "Bloquear " + (e.nome || "a empresa") + "?" : "Reativar " + (e.nome || "a empresa") + "?",
+    bloquear
+      ? "O gerente e os vendedores dessa empresa <b>não conseguem entrar</b> no ContemplaPro até você reativar. Os dados dela ficam guardados."
+      : "O gerente e os vendedores voltam a entrar no ContemplaPro. Quem estiver bloqueado individualmente continua bloqueado.",
+    bloquear ? "Bloquear acesso" : "Reativar acesso",
+    ()=>mudarEmpresaStatus(id, status)
+  );
+}
+async function mudarEmpresaStatus(id, status){
+  if(empresasState.busyId) return;
+  empresasState.busyId = id;
+  renderAll();
+  try{
+    const data = await empresasFetch({ acao:"status", companyId:id, status });
+    const e = (empresasState.empresas || []).find(x=>x.id === id);
+    if(e) e.status = status;
+    toast(status === "bloqueada" ? "Empresa bloqueada." : "Empresa reativada.");
+    if(data.aviso) toast(data.aviso);
+  }catch(err){
+    toast(err.message || "Não consegui mudar o acesso agora.");
+    // Se foi parcial, a lista pode ter mudado no servidor: relê.
+    if(err.code === "partial") empresasState.attempted = false;
+  }
+  empresasState.busyId = "";
+  if(currentView === "empresas"){
+    if(!empresasState.attempted) loadEmpresas(true);
+    else renderAll();
+  }
+}
+function viewEmpresas(){
+  let body = "";
+  if(!cloudMode){
+    body = `<div class="notice amber"><b>Entre com email na nuvem para ver as empresas aqui.</b>
+      A lista vem do mesmo Supabase do ContemplaPro e só aparece para o seu usuário dono.</div>`;
+  }else if(empresasState.status === "loading" || empresasState.status === "idle"){
+    body = `<div class="empty"><b>Carregando empresas do ContemplaPro…</b>Empresas, gerente e vendedores.</div>`;
+  }else if(empresasState.status === "error"){
+    body = `<div class="notice amber"><b>Empresas ainda não ligadas dentro do painel.</b><br>
+      ${esc(empresasState.error)}<br>
+      <span class="traffic-meta">Falta publicar a Edge Function <b>painel-empresas</b> seguindo o
+      <b>PASSO-A-PASSO-EMPRESAS.md</b> do pacote (Verify JWT ligado; os Secrets do dono já existem).</span></div>`;
+  }else{
+    const todas = empresasState.empresas || [];
+    const ativas = todas.filter(e=>e.status !== "bloqueada").length;
+    const bloqueadas = todas.length - ativas;
+    const vendedores = todas.reduce((a,e)=>a+(Array.isArray(e.vendedores) ? e.vendedores.length : 0),0);
+    const lista = empresasFilter === "ativas" ? todas.filter(e=>e.status !== "bloqueada")
+      : empresasFilter === "bloqueadas" ? todas.filter(e=>e.status === "bloqueada")
+      : todas;
+    body = `
+      <div class="grid kpis">
+        <div class="card kpi"><small>Empresas</small><div class="val">${todas.length}</div><div class="hint">no ContemplaPro</div></div>
+        <div class="card kpi g"><small>Ativas</small><div class="val in">${ativas}</div><div class="hint">com acesso liberado</div></div>
+        <div class="card kpi ${bloqueadas ? "r" : ""}"><small>Bloqueadas</small><div class="val ${bloqueadas ? "out" : ""}">${bloqueadas}</div><div class="hint">sem entrar no sistema</div></div>
+        <div class="card kpi"><small>Vendedores</small><div class="val">${vendedores}</div><div class="hint">acessos criados</div></div>
+      </div>
+      <div class="chips" style="margin-top:16px">
+        <button class="chip ${empresasFilter==="todas"?"active":""}" onclick="setEmpresasFilter('todas')">Todas</button>
+        <button class="chip ${empresasFilter==="ativas"?"active":""}" onclick="setEmpresasFilter('ativas')">Ativas</button>
+        <button class="chip ${empresasFilter==="bloqueadas"?"active":""}" onclick="setEmpresasFilter('bloqueadas')">Bloqueadas</button>
+      </div>
+      ${lista.length ? `<div class="rows">${lista.map(empresaRow).join("")}</div>`
+        : `<div class="empty"><b>Nenhuma empresa ${empresasFilter === "todas" ? "ainda" : "neste filtro"}</b>
+           ${empresasFilter === "todas"
+             ? "Quando uma venda do ContemplaPro for liberada, a empresa aparece aqui."
+             : "Troque o filtro para ver as outras."}</div>`}`;
+  }
+  return `
+    ${topbar("Empresas do ContemplaPro", "Quem comprou, gerente, vendedores e bloqueio de acesso — sem entrar no outro acesso")}
+    <div class="chips">
+      <button class="btn ghost small" onclick="loadEmpresas(true)" ${!cloudMode || empresasState.status==="loading" ? "disabled" : ""}>↻ Atualizar</button>
+      <a class="btn blue small" href="https://contemplapro.vercel.app" target="_blank" rel="noopener">↗ Abrir o ContemplaPro</a>
+    </div>
+    ${body}
+  `;
 }
 
 /* ================= ajustes ================= */

@@ -50,8 +50,8 @@ Deno.serve(async (req) => {
 
   const ativo = Deno.env.get("CHECKOUT_ATIVO") === "true";
   const ambiente = (Deno.env.get("CHECKOUT_AMBIENTE") ?? "").toLowerCase();
-  const token = Deno.env.get("MERCADO_PAGO_ACCESS_TOKEN") ?? "";
-  const ownerId = Deno.env.get("PAINEL_OWNER_ID") ?? "";
+  const token = (Deno.env.get("MERCADO_PAGO_ACCESS_TOKEN") ?? "").trim();
+  const ownerId = (Deno.env.get("PAINEL_OWNER_ID") ?? "").trim();
   if (!ativo || !["teste", "producao"].includes(ambiente) || !token || !ownerId) {
     return json({ error: "Compra automática ainda não está ativa. Fale no WhatsApp para comprar." }, 503);
   }
@@ -137,8 +137,24 @@ Deno.serve(async (req) => {
     referenciaMp = String(d?.id ?? "");
   }
   if (!urlPagamento.startsWith("https://")) {
+    // Log seguro (sem token/email): http e código do MP ajudam a distinguir
+    // token de outro ambiente, conta sem verificação etc.
+    console.log(JSON.stringify({ fonte: "criar-pagamento", evento: "mp_sem_link",
+      ambiente, plano: String(corpo.plano), vendaId: vendaId.slice(0, 6) + "…" }));
+    venda.status = "cancelado";
+    venda.obs = `Checkout Mercado Pago (${ambiente}) — link não gerado, tentativa encerrada.`;
+    await fetch(`${supaUrl}/rest/v1/painel_vendas?id=eq.${vendaId}`, {
+      method: "PATCH",
+      headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`,
+        "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify({ dados: venda }),
+    }).catch(() => null);
     return json({ error: "Não foi possível abrir o pagamento agora. Tente de novo." }, 502);
   }
+  console.log(JSON.stringify({ fonte: "criar-pagamento", evento: "link_gerado",
+    ambiente, plano: String(corpo.plano), valor,
+    vendaId: vendaId.slice(0, 6) + "…",
+    referenciaMp: referenciaMp.slice(0, 6) + "…" }));
   // Anota a referência do MP na venda (webhook também acha pela external_reference).
   venda.checkout = { ...venda.checkout, referenciaMp };
   await fetch(`${supaUrl}/rest/v1/painel_vendas?id=eq.${vendaId}`, {

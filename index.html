@@ -7,6 +7,8 @@
 <meta name="theme-color" content="#0b1f3a">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
+<script src="config.js"></script>
+<script>try{var u=(window.PAINEL_SUPABASE_CONFIG||{}).url;if(u){var l=document.createElement("link");l.rel="preconnect";l.href=u;l.crossOrigin="anonymous";document.head.appendChild(l);}}catch(e){}</script>
 <style>
 :root{
   --navy:#0b1f3a; --navy2:#122c52; --green:#22c55e; --green-d:#15803d;
@@ -234,7 +236,6 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
 <div class="modal-bg" id="modal-bg"><div class="modal" id="modal-box"></div></div>
 <div class="toast" id="toast"></div>
 
-<script src="config.js"></script>
 <script>
 "use strict";
 /* ================= dados ================= */
@@ -463,7 +464,7 @@ async function cloudAuthFetch(path, options){
   try{ data = text ? JSON.parse(text) : null; }catch(e){}
   if(!res.ok){
     const msg = (data && (data.msg || data.message || data.error_description || data.error)) || ("Erro "+res.status);
-    throw new Error(msg);
+    const err = new Error(msg); err.status = res.status; throw err;
   }
   return data;
 }
@@ -517,40 +518,63 @@ async function fetchCloudData(){
 }
 async function pushTable(table, items){
   const rows = items.map(item => ({ id: String(item.id), dados: item }));
-  if(rows.length){
-    await cloudRest(table, "?on_conflict=id", {
+  // Sobe os itens e lista os ids existentes ao mesmo tempo (antes era em fila).
+  const [, existingRaw] = await Promise.all([
+    rows.length ? cloudRest(table, "?on_conflict=id", {
       method:"POST",
       headers:{ "Prefer":"resolution=merge-duplicates,return=minimal" },
       body: JSON.stringify(rows)
-    });
-  }
-  const existing = await cloudRest(table, "?select=id") || [];
+    }) : Promise.resolve(null),
+    cloudRest(table, "?select=id")
+  ]);
+  const existing = existingRaw || [];
   const keep = new Set(rows.map(r => r.id));
-  const remove = existing.map(r => r.id).filter(id => !keep.has(String(id)));
-  for(const id of remove){
-    await cloudRest(table, "?id=eq." + encodeURIComponent(id), { method:"DELETE" });
+  const remove = existing.map(r => String(r.id)).filter(id => !keep.has(id));
+  if(remove.length){
+    // Apaga todos os removidos numa chamada só.
+    const list = remove.map(id => '"' + id.replace(/"/g, "") + '"').join(",");
+    await cloudRest(table, "?id=in.(" + encodeURIComponent(list) + ")", { method:"DELETE" });
   }
 }
 async function pushCloudData(){
-  await pushTable("painel_vendas", db.data.sales || []);
-  await pushTable("painel_liberacoes", db.data.releases || []);
-  await cloudRest("painel_config", "?on_conflict=owner_id,id", {
-    method:"POST",
-    headers:{ "Prefer":"resolution=merge-duplicates,return=minimal" },
-    body: JSON.stringify([{ id:"principal", dados: db.data.settings || {} }])
-  });
+  // Vendas, liberações e config sobem em paralelo (antes: um depois do outro).
+  await Promise.all([
+    pushTable("painel_vendas", db.data.sales || []),
+    pushTable("painel_liberacoes", db.data.releases || []),
+    cloudRest("painel_config", "?on_conflict=owner_id,id", {
+      method:"POST",
+      headers:{ "Prefer":"resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify([{ id:"principal", dados: db.data.settings || {} }])
+    })
+  ]);
 }
 function scheduleCloudSync(){
   updateCloudStatus("Salvando na nuvem…");
   clearTimeout(cloudSyncTimer);
   cloudSyncTimer = setTimeout(()=>{ syncCloudNow(false); }, 800);
 }
+function forcaDoItem(item){
+  // Quem manda no conflito nuvem x aparelho: confirmação do webhook (pago/
+  // liberado/bloqueado) e histórico mais longo vencem a cópia antiga local.
+  // Sem isso, o painel empurrava o "pendente" local por cima do "pago" que
+  // o webhook tinha gravado na nuvem (venda de teste nunca virava paga).
+  if(!item) return -1;
+  let f = (item.historico || []).length * 10;
+  if(item.status === "pago") f += 100;
+  if(item.checkout && item.checkout.status === "confirmado") f += 100;
+  if(item.status === "liberado" || item.status === "bloqueado") f += 50;
+  if(item.atualizadoEm) f += Math.min(9, String(item.atualizadoEm).length / 10);
+  return f;
+}
 function mergeById(remoteItems, localItems){
   const byId = new Map();
   (remoteItems || []).forEach(item => { if(item && item.id != null) byId.set(String(item.id), item); });
-  // Local vence no mesmo id (edição feita enquanto a sincronização estava pendente).
-  (localItems || []).filter(item => item && !item.exemplo)
-    .forEach(item => byId.set(String(item.id), item));
+  (localItems || []).filter(item => item && !item.exemplo).forEach(item => {
+    const remoto = byId.get(String(item.id));
+    // Local vence na edição comum; nuvem vence se estiver "mais avançada"
+    // (webhook confirmou pagamento/liberação enquanto o painel estava aberto).
+    if(!remoto || forcaDoItem(item) >= forcaDoItem(remoto)) byId.set(String(item.id), item);
+  });
   return [...byId.values()];
 }
 async function syncCloudNow(manual){
@@ -559,6 +583,19 @@ async function syncCloudNow(manual){
   updateCloudStatus("Salvando na nuvem…");
   try{
     await refreshCloudSessionIfNeeded();
+    if(true){ // sempre reler/juntar antes de empurrar: webhook pode ter atualizado a nuvem
+      const remote = await fetchCloudData();
+      if(!remote.empty){
+        db.data = {
+          sales: mergeById(remote.sales, db.data.sales),
+          releases: mergeById(remote.releases, db.data.releases),
+          settings: Object.assign({ umamiId:"edcd4a9d-54f7-4445-bad4-718b1d083bc0", umamiUrl:"", umamiShareUrl:"", toleranciaDias:5 },
+            remote.settings || {}, db.data.settings || {})
+        };
+        localStorage.setItem(STORE_KEY, JSON.stringify(db));
+        if(typeof renderAll === "function") renderAll();
+      }
+    }
     if(cloudSyncBlocked){
       // A leitura inicial falhou (ex.: permission denied sem GRANT). Reler antes de
       // empurrar: pushTable apaga da nuvem o que não está local, então empurrar sem
@@ -595,10 +632,16 @@ async function syncCloudNow(manual){
 // tabelas. Retorna true se sincronizou, false se ficou pendente (aviso na tela).
 async function enterCloud(session){
   saveCloudSession(session);
-  cloudUser = session.user || null;
+  cloudUser = (session && session.user) || cloudUser || null;
   snapshotLocalReserve();
   cloudMode = true;
+  // Abre já com os dados deste aparelho; a nuvem sincroniza em segundo plano
+  // (antes a tela esperava a sessão renovar e os dados baixarem).
+  enterApp();
+  updateCloudStatus("Sincronizando com a nuvem…");
   try{
+    const renewed = await refreshCloudSessionIfNeeded();
+    if(renewed && renewed.user) cloudUser = renewed.user;
     const remote = await fetchCloudData();
     if(remote.empty){
       // Primeira vez na nuvem: sobe o que já existe neste aparelho, sem os exemplos.
@@ -608,24 +651,35 @@ async function enterCloud(session){
         settings: db.data.settings || { umamiId:"edcd4a9d-54f7-4445-bad4-718b1d083bc0", umamiUrl:"", umamiShareUrl:"", toleranciaDias:5 }
       };
       localStorage.setItem(STORE_KEY, JSON.stringify(db));
+      renderAll();
       await pushCloudData();
     } else {
+      // Junta nuvem + aparelho: edição feita enquanto sincronizava não se perde.
       db.data = {
-        sales: remote.sales,
-        releases: remote.releases,
-        settings: Object.assign({ umamiId:"edcd4a9d-54f7-4445-bad4-718b1d083bc0", umamiUrl:"", umamiShareUrl:"", toleranciaDias:5 }, remote.settings || {})
+        sales: mergeById(remote.sales, db.data.sales),
+        releases: mergeById(remote.releases, db.data.releases),
+        settings: Object.assign({ umamiId:"edcd4a9d-54f7-4445-bad4-718b1d083bc0", umamiUrl:"", umamiShareUrl:"", toleranciaDias:5 }, remote.settings || db.data.settings || {})
       };
       localStorage.setItem(STORE_KEY, JSON.stringify(db));
+      renderAll();
     }
     cloudSyncBlocked = false;
     cloudSyncError = "";
-    enterApp();
     updateCloudStatus("Dados sincronizados ✓");
     return true;
   }catch(e){
+    if(e.status === 400 || e.status === 401){
+      // Sessão realmente expirada/revogada: volta para o login.
+      saveCloudSession(null);
+      cloudMode = false; cloudUser = null;
+      document.getElementById("app").classList.add("hidden");
+      document.getElementById("login-screen").classList.remove("hidden");
+      renderLogin("cloud-login");
+      loginError("Sessão da nuvem expirou. Entre de novo com email e senha.");
+      return false;
+    }
     cloudSyncBlocked = true;
     cloudSyncError = e.message;
-    enterApp();
     updateCloudStatus("Você entrou, mas a sincronização ficou pendente: " + e.message +
       " Os dados deste aparelho estão salvos aqui. Se for \"permission denied\", rode o SQL de correção (supabase-correcao-permissoes.sql) no Supabase e toque em Sincronizar agora em Ajustes.");
     return false;
@@ -1044,13 +1098,11 @@ function renderNav(){
 function renderAll(){
   renderNav();
   const views = document.getElementById("views");
-  views.innerHTML = `
-    <section class="view ${currentView==="resumo"?"active":""}" id="view-resumo">${viewResumo()}</section>
-    <section class="view ${currentView==="vendas"?"active":""}" id="view-vendas">${viewVendas()}</section>
-    <section class="view ${currentView==="liberacoes"?"active":""}" id="view-liberacoes">${viewLiberacoes()}</section>
-    <section class="view ${currentView==="relatorio"?"active":""}" id="view-relatorio">${viewRelatorio()}</section>
-    <section class="view ${currentView==="trafego"?"active":""}" id="view-trafego">${viewTrafego()}</section>
-    <section class="view ${currentView==="ajustes"?"active":""}" id="view-ajustes">${viewAjustes()}</section>`;
+  // Monta só a aba aberta (antes montava as 6 a cada tela; o Tráfego/Umami
+  // só carrega quando a aba Tráfego é aberta).
+  const builders = { resumo:viewResumo, vendas:viewVendas, liberacoes:viewLiberacoes,
+    relatorio:viewRelatorio, trafego:viewTrafego, ajustes:viewAjustes };
+  views.innerHTML = `<section class="view active" id="view-${currentView}">${(builders[currentView]||viewResumo)()}</section>`;
   if(currentView === "vendas"){ onFormaChange(); onProdutoChange(true); }
   if(currentView === "trafego") queueMicrotask(()=>loadTraffic(false));
 }
@@ -2104,14 +2156,9 @@ function wipeAll(){
         catch(e){ renderLogin("cloud-login"); loginError("Link recebido, mas não entrou: " + e.message); }
       }
     } else if(loadCloudSession()){
-      try{
-        const session = await refreshCloudSessionIfNeeded();
-        await enterCloud(session);
-      }catch(e){
-        saveCloudSession(null);
-        renderLogin("cloud-login");
-        loginError("Sessão da nuvem expirou. Entre de novo com email e senha.");
-      }
+      // Sessão salva: abre o painel na hora com os dados do aparelho e
+      // renova/sincroniza em segundo plano (enterCloud cuida de expirar).
+      enterCloud(loadCloudSession());
     } else {
       renderLogin("cloud-login");
     }

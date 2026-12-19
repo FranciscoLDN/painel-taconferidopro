@@ -227,6 +227,10 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
   .card{box-shadow:none}
   .print-only{display:block}
 }
+
+/* Padrão logo Tá ConferidoPro: Pro + check verdes */
+.tcp-pro{color:#00a85c;display:inline !important}
+.tcp-check{color:#17c964;font-weight:900;margin-left:1px;display:inline !important}
 </style>
 </head>
 <body>
@@ -236,7 +240,7 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
   <div class="login-card">
     <div class="login-brand">
       <div class="check">✓</div>
-      <div><b>Painel Tá ConferidoPro</b><small>Vendas, financeiro e tráfego</small></div>
+      <div><b>Painel Tá Conferido<span class="tcp-pro">Pro</span><span class="tcp-check" aria-hidden="true">✓</span></b><small>Vendas, financeiro e tráfego</small></div>
     </div>
     <div id="login-body"></div>
     <div class="login-foot" id="login-foot"></div>
@@ -248,7 +252,7 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
   <aside class="sidebar">
     <div class="brand">
       <div class="check">✓</div>
-      <div><b>Painel Tá ConferidoPro</b><small>Vendas, financeiro e tráfego</small></div>
+      <div><b>Painel Tá Conferido<span class="tcp-pro">Pro</span><span class="tcp-check" aria-hidden="true">✓</span></b><small>Vendas, financeiro e tráfego</small></div>
     </div>
     <nav class="nav" id="side-nav"></nav>
     <div class="side-foot">
@@ -260,7 +264,7 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
   <main class="main">
     <div class="mobile-head">
       <div class="check">✓</div>
-      <div><b>Painel Tá ConferidoPro</b><small>Vendas, financeiro e tráfego</small></div>
+      <div><b>Painel Tá Conferido<span class="tcp-pro">Pro</span><span class="tcp-check" aria-hidden="true">✓</span></b><small>Vendas, financeiro e tráfego</small></div>
       <button onclick="lockApp()">🔒 Sair</button>
     </div>
     <div id="views"></div>
@@ -3092,7 +3096,7 @@ function viewFinanceiro(){
 
     <div class="section-title">Relatório financeiro</div>
     <div class="print-only" style="margin-bottom:14px">
-      <h2 style="color:var(--navy)">✓ Tá ConferidoPro — Relatório financeiro</h2>
+      <h2 style="color:var(--navy)">Tá Conferido<span class="tcp-pro">Pro</span><span class="tcp-check" aria-hidden="true">✓</span> — Relatório financeiro</h2>
       <p>${esc(r.label)} · gerado em ${fmtDate(todayISO())}</p>
     </div>
     <div class="chips fin-no-print">
@@ -3189,7 +3193,7 @@ function viewRelatorio(){
   return `
     ${topbar("Relatório de vendas", "Por produto e período, recebido × a receber")}
     <div class="print-only" style="margin-bottom:16px">
-      <h2 style="color:var(--navy)">✓ Tá ConferidoPro — Relatório de vendas</h2>
+      <h2 style="color:var(--navy)">Tá Conferido<span class="tcp-pro">Pro</span><span class="tcp-check" aria-hidden="true">✓</span> — Relatório de vendas</h2>
       <p>${esc(r.label)} · gerado em ${fmtDate(todayISO())}</p>
     </div>
     ${exemploBanner()}

@@ -229,8 +229,8 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
 }
 
 /* Padrão logo Tá ConferidoPro: Pro + check verdes */
-.tcp-pro{color:#00a85c;display:inline !important}
-.tcp-check{color:#17c964;font-weight:900;margin-left:1px;display:inline !important}
+.tcp-pro{color:#00a85c !important;display:inline !important}
+.tcp-check{color:#17c964 !important;font-weight:900;margin-left:1px;display:inline !important}
 </style>
 </head>
 <body>
@@ -1511,7 +1511,7 @@ function viewResumo(){
   const aVencer = alertas().filter(s=>daysUntil(s.proximoVencimento)>=0);
   const ultimas = [...db.data.sales].sort((a,b)=>String(b.dataVenda||"").localeCompare(String(a.dataVenda||""))).slice(0,5);
   return `
-    ${topbar("Resumo", "Suas vendas Tá ConferidoPro de relance — "+fmtDate(t))}
+    ${topbar("Resumo", "Suas vendas Tá Conferido<span class="tcp-pro">Pro</span><span class="tcp-check" aria-hidden="true">✓</span> de relance — "+fmtDate(t))}
     ${exemploBanner()}
     <div class="grid kpis">
       <div class="card kpi g"><small>Recebido no mês</small><div class="val in">${fmtMoney(recebidoMes)}</div><div class="hint">confirmado (manual ou webhook)</div></div>

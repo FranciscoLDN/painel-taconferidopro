@@ -55,6 +55,18 @@ Proposta original: `workspace/proactivity/painel-vendas-taconferidopro-2026-12-1
 - **Ajustes**: backup/exportar/importar JSON (sem senha e sem contatos de recuperação),
   email/telefone de recuperação, tolerância de bloqueio, trocar senha (gera código novo
   e mantém os contatos), apagar exemplos, apagar tudo.
+- **Exclusão que fica excluída** (corrigido em 18/12/2026 à noite, cache
+  `painel-taconferidopro-v11-exclusao-vendas`): excluir venda/liberação grava o id
+  num registro de exclusões dentro dos ajustes (`settings.excluidos`), que
+  sincroniza pela `painel_config`. O merge nuvem × aparelho ignora ids excluídos
+  dos dois lados e o push apaga a linha da nuvem — antes, a venda excluída
+  ressuscitava na sincronização seguinte. Vale também para apagar exemplos,
+  apagar tudo e importar backup (substituir); importar um backup que contém o
+  item restaura e limpa o registro dele. Exclusão feita durante uma
+  sincronização entra na fila e roda outra rodada. Sem SQL novo e sem mexer em
+  Edge Function: publicar só o painel (não sobrescrever o `config.js`
+  preenchido do clone; não republicar o webhook a partir deste pacote, cuja
+  cópia é anterior à versão com email de boas-vindas).
 - Dados de exemplo marcados com etiqueta "exemplo", apagáveis em Ajustes.
 - PWA instalável, menu lateral no computador e inferior no celular, padrão limpo
   navy/verde check dos sistemas.

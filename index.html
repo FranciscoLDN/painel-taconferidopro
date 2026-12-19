@@ -251,6 +251,7 @@ let cloudMode = false;
 let cloudUser = null;
 let cloudSyncTimer = null;
 let cloudSyncing = false;
+let cloudSyncQueued = false; // exclusão/edição durante uma sincronização pede outra rodada
 let cloudSyncBlocked = false; // true quando a leitura inicial da nuvem falhou: não empurra nada até reler (evita apagar dado da nuvem)
 let cloudSyncError = "";
 
@@ -323,7 +324,8 @@ function seedExamples(){
     releases:[{ id:uid(), exemplo:true, vendaId:s1.id, produto:"contemplapro", empresa:s1.cliente, contato:s1.contato,
       usuario:"consorcios-exemplo", senhaProvisoria:"exemplo123", validade:"", status:"liberado",
       criadoEm:s1.dataVenda, bloqueios:[], obs:"Liberação de exemplo." }],
-    settings:{ umamiId:"edcd4a9d-54f7-4445-bad4-718b1d083bc0", umamiUrl:"", umamiShareUrl:"", toleranciaDias:5 }
+    settings:{ umamiId:"edcd4a9d-54f7-4445-bad4-718b1d083bc0", umamiUrl:"", umamiShareUrl:"", toleranciaDias:5,
+      excluidos:{ sales:{}, releases:{} } }
   };
 }
 
@@ -537,10 +539,15 @@ async function pushTable(table, items){
   }
 }
 async function pushCloudData(){
+  // Item excluído nunca volta a subir; como ele fica fora da lista, o
+  // pushTable apaga a linha correspondente da nuvem.
+  const excluidos = normalizarExcluidos(db.data.settings && db.data.settings.excluidos);
+  const sales = (db.data.sales || []).filter(item => item && !excluidos.sales[String(item.id)]);
+  const releases = (db.data.releases || []).filter(item => item && !excluidos.releases[String(item.id)]);
   // Vendas, liberações e config sobem em paralelo (antes: um depois do outro).
   await Promise.all([
-    pushTable("painel_vendas", db.data.sales || []),
-    pushTable("painel_liberacoes", db.data.releases || []),
+    pushTable("painel_vendas", sales),
+    pushTable("painel_liberacoes", releases),
     cloudRest("painel_config", "?on_conflict=owner_id,id", {
       method:"POST",
       headers:{ "Prefer":"resolution=merge-duplicates,return=minimal" },
@@ -566,10 +573,66 @@ function forcaDoItem(item){
   if(item.atualizadoEm) f += Math.min(9, String(item.atualizadoEm).length / 10);
   return f;
 }
-function mergeById(remoteItems, localItems){
+/* Registro de exclusões ("lápides"): excluir só da lista local não bastava —
+   na sincronização o merge trazia o item de volta da nuvem, porque item
+   ausente no aparelho era indistinguível de item novo criado no servidor
+   (checkout/webhook). O id excluído fica guardado nos ajustes, que também
+   sincronizam: o merge ignora o id dos dois lados e o push apaga a linha
+   da nuvem. Outro aparelho com cópia antiga também respeita a exclusão. */
+function normalizarExcluidos(excluidos){
+  const limpo = { sales:{}, releases:{} };
+  ["sales","releases"].forEach(tipo => {
+    const origem = excluidos && excluidos[tipo];
+    if(origem && typeof origem === "object"){
+      Object.keys(origem).forEach(id => {
+        const quando = Number(origem[id]);
+        limpo[tipo][String(id)] = Number.isFinite(quando) && quando > 0 ? quando : 1;
+      });
+    }
+  });
+  return limpo;
+}
+function unirExcluidos(a, b){
+  const uniao = normalizarExcluidos(a);
+  const outro = normalizarExcluidos(b);
+  ["sales","releases"].forEach(tipo => {
+    Object.keys(outro[tipo]).forEach(id => {
+      uniao[tipo][id] = Math.max(uniao[tipo][id] || 0, outro[tipo][id]);
+    });
+  });
+  return uniao;
+}
+function registrarExclusao(tipo, id){
+  if(!db.data.settings || typeof db.data.settings !== "object") db.data.settings = {};
+  const excluidos = normalizarExcluidos(db.data.settings.excluidos);
+  excluidos[tipo][String(id)] = Date.now();
+  db.data.settings.excluidos = excluidos;
+}
+function limparExclusao(tipo, id){
+  if(!db.data.settings || typeof db.data.settings !== "object") return;
+  const excluidos = normalizarExcluidos(db.data.settings.excluidos);
+  delete excluidos[tipo][String(id)];
+  db.data.settings.excluidos = excluidos;
+}
+function settingsPadrao(){
+  return { umamiId:"edcd4a9d-54f7-4445-bad4-718b1d083bc0", umamiUrl:"", umamiShareUrl:"",
+    toleranciaDias:5, excluidos:{ sales:{}, releases:{} } };
+}
+// Ajustes do lado principal vencem nos campos comuns, mas o registro de
+// exclusões é sempre a união dos dois lados (excluir num aparelho vale no outro).
+function juntarSettings(principal, secundario){
+  const settings = Object.assign(settingsPadrao(), secundario || {}, principal || {});
+  settings.excluidos = unirExcluidos(principal && principal.excluidos,
+    secundario && secundario.excluidos);
+  return settings;
+}
+function mergeById(remoteItems, localItems, excluidosDoTipo){
+  const excluidos = excluidosDoTipo || {};
   const byId = new Map();
-  (remoteItems || []).forEach(item => { if(item && item.id != null) byId.set(String(item.id), item); });
-  (localItems || []).filter(item => item && !item.exemplo).forEach(item => {
+  (remoteItems || []).forEach(item => {
+    if(item && item.id != null && !excluidos[String(item.id)]) byId.set(String(item.id), item);
+  });
+  (localItems || []).filter(item => item && !item.exemplo && !excluidos[String(item.id)]).forEach(item => {
     const remoto = byId.get(String(item.id));
     // Local vence na edição comum; nuvem vence se estiver "mais avançada"
     // (webhook confirmou pagamento/liberação enquanto o painel estava aberto).
@@ -578,7 +641,8 @@ function mergeById(remoteItems, localItems){
   return [...byId.values()];
 }
 async function syncCloudNow(manual){
-  if(!cloudMode || cloudSyncing) return false;
+  if(!cloudMode) return false;
+  if(cloudSyncing){ cloudSyncQueued = true; return false; }
   cloudSyncing = true;
   updateCloudStatus("Salvando na nuvem…");
   try{
@@ -586,11 +650,11 @@ async function syncCloudNow(manual){
     if(true){ // sempre reler/juntar antes de empurrar: webhook pode ter atualizado a nuvem
       const remote = await fetchCloudData();
       if(!remote.empty){
+        const settings = juntarSettings(db.data.settings, remote.settings);
         db.data = {
-          sales: mergeById(remote.sales, db.data.sales),
-          releases: mergeById(remote.releases, db.data.releases),
-          settings: Object.assign({ umamiId:"edcd4a9d-54f7-4445-bad4-718b1d083bc0", umamiUrl:"", umamiShareUrl:"", toleranciaDias:5 },
-            remote.settings || {}, db.data.settings || {})
+          sales: mergeById(remote.sales, db.data.sales, settings.excluidos.sales),
+          releases: mergeById(remote.releases, db.data.releases, settings.excluidos.releases),
+          settings
         };
         localStorage.setItem(STORE_KEY, JSON.stringify(db));
         if(typeof renderAll === "function") renderAll();
@@ -601,13 +665,13 @@ async function syncCloudNow(manual){
       // empurrar: pushTable apaga da nuvem o que não está local, então empurrar sem
       // ter lido poderia apagar dados. Aqui junta nuvem + aparelho e só depois sobe.
       const remote = await fetchCloudData();
+      // Config da nuvem vence (o local pode ser só o padrão vazio); sem config
+      // na nuvem, mantém a deste aparelho. Exclusões: união dos dois lados.
+      const settings = juntarSettings(remote.settings || db.data.settings, db.data.settings);
       db.data = {
-        sales: mergeById(remote.sales, db.data.sales),
-        releases: mergeById(remote.releases, db.data.releases),
-        // Config da nuvem vence (o local pode ser só o padrão vazio); sem config
-        // na nuvem, mantém a deste aparelho.
-        settings: Object.assign({ umamiId:"edcd4a9d-54f7-4445-bad4-718b1d083bc0", umamiUrl:"", umamiShareUrl:"", toleranciaDias:5 },
-          remote.settings || db.data.settings || {})
+        sales: mergeById(remote.sales, db.data.sales, settings.excluidos.sales),
+        releases: mergeById(remote.releases, db.data.releases, settings.excluidos.releases),
+        settings
       };
       localStorage.setItem(STORE_KEY, JSON.stringify(db));
       cloudSyncBlocked = false;
@@ -626,7 +690,11 @@ async function syncCloudNow(manual){
       " Os dados continuam salvos neste aparelho. Se for \"permission denied\", rode o SQL de correção (supabase-correcao-permissoes.sql) e toque em Sincronizar agora em Ajustes.");
     if(manual) toast("Não sincronizou: " + e.message);
     return false;
-  }finally{ cloudSyncing = false; }
+  }finally{
+    cloudSyncing = false;
+    // Exclusão/edição feita durante esta sincronização não se perde: roda outra.
+    if(cloudSyncQueued){ cloudSyncQueued = false; if(cloudMode) scheduleCloudSync(); }
+  }
 }
 // Entra no painel mesmo se a sincronização falhar: acesso/senha não dependem das
 // tabelas. Retorna true se sincronizou, false se ficou pendente (aviso na tela).
@@ -639,26 +707,29 @@ async function enterCloud(session){
   // (antes a tela esperava a sessão renovar e os dados baixarem).
   enterApp();
   updateCloudStatus("Sincronizando com a nuvem…");
+  cloudSyncing = true; // exclusão durante a entrada entra na fila, não se perde
   try{
     const renewed = await refreshCloudSessionIfNeeded();
     if(renewed && renewed.user) cloudUser = renewed.user;
     const remote = await fetchCloudData();
     if(remote.empty){
       // Primeira vez na nuvem: sobe o que já existe neste aparelho, sem os exemplos.
+      const settings = juntarSettings(db.data.settings, null);
       db.data = {
-        sales: (db.data.sales || []).filter(s => !s.exemplo),
-        releases: (db.data.releases || []).filter(r => !r.exemplo),
-        settings: db.data.settings || { umamiId:"edcd4a9d-54f7-4445-bad4-718b1d083bc0", umamiUrl:"", umamiShareUrl:"", toleranciaDias:5 }
+        sales: (db.data.sales || []).filter(s => !s.exemplo && !settings.excluidos.sales[String(s.id)]),
+        releases: (db.data.releases || []).filter(r => !r.exemplo && !settings.excluidos.releases[String(r.id)]),
+        settings
       };
       localStorage.setItem(STORE_KEY, JSON.stringify(db));
       renderAll();
       await pushCloudData();
     } else {
       // Junta nuvem + aparelho: edição feita enquanto sincronizava não se perde.
+      const settings = juntarSettings(remote.settings || db.data.settings, db.data.settings);
       db.data = {
-        sales: mergeById(remote.sales, db.data.sales),
-        releases: mergeById(remote.releases, db.data.releases),
-        settings: Object.assign({ umamiId:"edcd4a9d-54f7-4445-bad4-718b1d083bc0", umamiUrl:"", umamiShareUrl:"", toleranciaDias:5 }, remote.settings || db.data.settings || {})
+        sales: mergeById(remote.sales, db.data.sales, settings.excluidos.sales),
+        releases: mergeById(remote.releases, db.data.releases, settings.excluidos.releases),
+        settings
       };
       localStorage.setItem(STORE_KEY, JSON.stringify(db));
       renderAll();
@@ -683,6 +754,9 @@ async function enterCloud(session){
     updateCloudStatus("Você entrou, mas a sincronização ficou pendente: " + e.message +
       " Os dados deste aparelho estão salvos aqui. Se for \"permission denied\", rode o SQL de correção (supabase-correcao-permissoes.sql) no Supabase e toque em Sincronizar agora em Ajustes.");
     return false;
+  }finally{
+    cloudSyncing = false;
+    if(cloudSyncQueued){ cloudSyncQueued = false; if(cloudMode) scheduleCloudSync(); }
   }
 }
 async function doCloudLogin(){
@@ -1343,8 +1417,10 @@ async function gerarLinkPagamentoTeste(){
     if(cloudMode){
       try{
         const remote = await fetchCloudData();
-        db.data.sales = mergeById(remote.sales, db.data.sales);
-        db.data.releases = mergeById(remote.releases, db.data.releases);
+        const excluidos = unirExcluidos(db.data.settings && db.data.settings.excluidos,
+          remote.settings && remote.settings.excluidos);
+        db.data.sales = mergeById(remote.sales, db.data.sales, excluidos.sales);
+        db.data.releases = mergeById(remote.releases, db.data.releases, excluidos.releases);
         saveDb();
       }catch(e){ /* link continua válido; sincronizar depois */ }
     }
@@ -1415,9 +1491,11 @@ function editSale(id){
 }
 function deleteSale(id){
   const s = db.data.sales.find(x=>x.id===id);
+  if(!s) return;
   confirmModal("Excluir venda?",
-    `A venda de <b>${esc(s.cliente)}</b> (${fmtMoney(s.valor)}) e o histórico dela serão apagados deste aparelho. A liberação vinculada, se houver, continua existindo.`,
+    `A venda de <b>${esc(s.cliente)}</b> (${fmtMoney(s.valor)}) e o histórico dela serão apagados do painel e da nuvem. A liberação vinculada, se houver, continua existindo.`,
     "Excluir venda", ()=>{
+      registrarExclusao("sales", id);
       db.data.sales = db.data.sales.filter(x=>x.id!==id);
       if(editingSaleId===id) editingSaleId=null;
       saveDb(); renderAll(); toast("Venda excluída.");
@@ -1624,9 +1702,11 @@ function saveRelease(){
 }
 function deleteRelease(id){
   const r = db.data.releases.find(x=>x.id===id);
+  if(!r) return;
   confirmModal("Excluir liberação?",
-    `O registro de acesso de <b>${esc(r.empresa)}</b> será apagado deste painel. A venda continua registrada.`,
+    `O registro de acesso de <b>${esc(r.empresa)}</b> será apagado do painel e da nuvem. A venda continua registrada.`,
     "Excluir liberação", ()=>{
+      registrarExclusao("releases", id);
       db.data.releases = db.data.releases.filter(x=>x.id!==id);
       if(editingReleaseId===id) editingReleaseId=null;
       saveDb(); renderAll(); toast("Liberação excluída.");
@@ -2288,10 +2368,18 @@ function importBackup(input){
       `O backup tem <b>${data.sales.length} venda(s)</b> e <b>${data.releases.length} liberação(ões)</b>.
        Importar <b>substitui</b> os dados atuais deste aparelho. A senha do painel não muda.`,
       "Importar e substituir", ()=>{
-        db.data = {
-          sales:data.sales, releases:data.releases,
-          settings:Object.assign({umamiId:"edcd4a9d-54f7-4445-bad4-718b1d083bc0",umamiUrl:"",umamiShareUrl:"",toleranciaDias:5}, data.settings||{})
-        };
+        // Substituir vale também na nuvem: o que não está no backup é
+        // registrado como excluído; o que o backup traz de volta é restaurado.
+        const settings = juntarSettings(data.settings, db.data.settings);
+        const idsBackup = { sales:new Set(data.sales.map(x=>String(x.id))),
+          releases:new Set(data.releases.map(x=>String(x.id))) };
+        (db.data.sales || []).forEach(x=>{ if(!idsBackup.sales.has(String(x.id)))
+          settings.excluidos.sales[String(x.id)] = Date.now(); });
+        (db.data.releases || []).forEach(x=>{ if(!idsBackup.releases.has(String(x.id)))
+          settings.excluidos.releases[String(x.id)] = Date.now(); });
+        idsBackup.sales.forEach(id=>delete settings.excluidos.sales[id]);
+        idsBackup.releases.forEach(id=>delete settings.excluidos.releases[id]);
+        db.data = { sales:data.sales, releases:data.releases, settings };
         editingSaleId = null; editingReleaseId = null;
         saveDb(); renderAll(); toast("Backup importado.");
       });
@@ -2302,6 +2390,8 @@ function deleteExamples(){
   confirmModal("Apagar dados de exemplo?",
     "Só os registros marcados como <b>exemplo</b> serão apagados. Suas vendas reais ficam.",
     "Apagar exemplos", ()=>{
+      db.data.sales.filter(s=>s.exemplo).forEach(s=>registrarExclusao("sales", s.id));
+      db.data.releases.filter(r=>r.exemplo).forEach(r=>registrarExclusao("releases", r.id));
       db.data.sales = db.data.sales.filter(s=>!s.exemplo);
       db.data.releases = db.data.releases.filter(r=>!r.exemplo);
       saveDb(); renderAll(); toast("Exemplos apagados. Painel limpo para as vendas reais.");
@@ -2309,9 +2399,12 @@ function deleteExamples(){
 }
 function wipeAll(){
   confirmModal("Apagar todos os dados?",
-    "Todas as vendas, liberações e ajustes deste aparelho serão apagados. <b>Não tem volta</b> sem backup.",
+    "Todas as vendas, liberações e ajustes serão apagados do painel e da nuvem. <b>Não tem volta</b> sem backup.",
     "Apagar tudo", ()=>{
-      db.data = { sales:[], releases:[], settings:{umamiId:"edcd4a9d-54f7-4445-bad4-718b1d083bc0",umamiUrl:"",umamiShareUrl:"",toleranciaDias:5} };
+      (db.data.sales || []).forEach(s=>registrarExclusao("sales", s.id));
+      (db.data.releases || []).forEach(r=>registrarExclusao("releases", r.id));
+      const excluidos = normalizarExcluidos(db.data.settings && db.data.settings.excluidos);
+      db.data = { sales:[], releases:[], settings:Object.assign(settingsPadrao(), { excluidos }) };
       editingSaleId = null; editingReleaseId = null;
       saveDb(); renderAll(); toast("Dados apagados.");
     });

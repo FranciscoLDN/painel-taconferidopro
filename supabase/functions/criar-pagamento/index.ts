@@ -2,6 +2,15 @@
 // Público (Verify JWT OFF): cliente escolhe produto/plano no site; preço é
 // SEMPRE do catálogo abaixo (servidor), nunca do navegador.
 // Único/parcelado: Checkout Pro via Orders (Pix/cartão/parcelado).
+// Decisão de Francisco (2026-12-18): produto único em até 6x sem juros
+// para o cliente; a taxa do parcelamento é assumida pelo vendedor.
+// Correção 2026-12-18 (502 mp_sem_link + "Ops, ocorreu um erro" no cartão):
+// teto de 6x num valor de teste de R$ 1 é inválido (parcela mínima), a
+// Orders recusava e caía na Preferences com sandbox_init_point (legado,
+// quebra no pagamento). Agora: Orders é o caminho principal (o que já
+// funcionou ponta a ponta), teto `installments.max` só entra em valor
+// real que comporta 6 parcelas; fallback Preferences usa init_point
+// (nunca sandbox_init_point) com `payment_methods.installments: 6`.
 // Recorrência: assinatura sem plano (preapproval pending -> init_point,
 // cliente autoriza no Mercado Pago; cartão nunca passa por aqui).
 // Só cria venda PENDENTE em painel_vendas. Quem libera é o webhook.
@@ -14,6 +23,7 @@ const CATALOGO: Record<string, { nome: string; valor: number; recorrente: boolea
   "imobpro-149": { nome: "ImobPro Imobiliária — mensal (gerente + até 2 corretores)", valor: 149, recorrente: true },
   "imobpro-249": { nome: "ImobPro Imobiliária — mensal (gerente + até 9 corretores)", valor: 249, recorrente: true },
 };
+const MAX_PARCELAS_PRODUTO_UNICO = 6;
 const PRODUTO_PAINEL: Record<string, string> = {
   contemplapro: "contemplapro", essencial: "essencial",
   "pro-197": "pro", "pro-297": "pro", "imobpro-149": "imobpro", "imobpro-249": "imobpro",
@@ -85,7 +95,10 @@ Deno.serve(async (req) => {
     forma: plano.recorrente ? "recorrencia" : "pix", parcelas: 1, parcelasPagas: 0,
     diaVencimento: Number(hoje.slice(8, 10)), dataVenda: hoje, proximoVencimento: hoje,
     status: "pendente", obs: `Checkout Mercado Pago (${ambiente}) — aguardando pagamento.`,
-    historico: [], checkout: { plano: String(corpo.plano), ambiente, valorCobrado: valor } as Record<string, unknown>,
+    historico: [], checkout: { plano: String(corpo.plano), ambiente, valorCobrado: valor,
+      ...(plano.recorrente ? {} : { maxParcelas: MAX_PARCELAS_PRODUTO_UNICO,
+        parcelamentoSemJuros: true, taxaParcelamento: "vendedor" }),
+    } as Record<string, unknown>,
   };
 
   const supaUrl = Deno.env.get("SUPABASE_URL") ?? "";
@@ -99,48 +112,99 @@ Deno.serve(async (req) => {
   if (!ins?.ok) return json({ error: "Não foi possível iniciar a compra agora." }, 500);
 
   const site = "https://taconferidopro.com.br";
+  // Retorno pós-pagamento: página de obrigado orientando a conferir o
+  // email com os dados de acesso (falha/pendente têm mensagem própria).
+  const obrigado = `${site}/obrigado.html`;
   let urlPagamento = "";
   let referenciaMp = "";
-  if (plano.recorrente) {
-    const r = await fetch("https://api.mercadopago.com/preapproval", {
+  let viaMp = "";
+  // Erro do MP para o log, sem segredos: só http, código, mensagem e causas
+  // (truncados). Nunca token, email ou corpo inteiro da resposta.
+  const erroMp = (http: number, d: any) => ({
+    http,
+    codigo: String(d?.error ?? d?.code ?? "").slice(0, 80),
+    mensagem: String(d?.message ?? "").slice(0, 200),
+    causas: (Array.isArray(d?.cause) ? d.cause : []).slice(0, 3).map((c: any) => ({
+      codigo: String(c?.code ?? "").slice(0, 40),
+      descricao: String(c?.description ?? c?.message ?? "").slice(0, 160),
+    })),
+  });
+  const chamarMp = async (caminho: string, corpoMp: unknown, chave: string) => {
+    const r = await fetch(`https://api.mercadopago.com${caminho}`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json",
-        "X-Idempotency-Key": vendaId },
-      body: JSON.stringify({
-        reason: plano.nome.slice(0, 60), external_reference: vendaId, payer_email: email,
-        back_url: `${site}/?compra=assinatura`,
-        auto_recurring: { frequency: 1, frequency_type: "months",
-          transaction_amount: valor, currency_id: "BRL" },
-        status: "pending",
-      }),
+        "X-Idempotency-Key": chave },
+      body: JSON.stringify(corpoMp),
     }).catch(() => null);
     const d = r ? await r.json().catch(() => null) : null;
+    return { http: r?.status ?? 0, d };
+  };
+  const errosMp: Record<string, unknown> = {};
+  if (plano.recorrente) {
+    const { http, d } = await chamarMp("/preapproval", {
+      reason: plano.nome.slice(0, 60), external_reference: vendaId, payer_email: email,
+      back_url: `${obrigado}?status=assinatura`,
+      auto_recurring: { frequency: 1, frequency_type: "months",
+        transaction_amount: valor, currency_id: "BRL" },
+      status: "pending",
+    }, vendaId);
     urlPagamento = String(d?.init_point ?? "");
     referenciaMp = String(d?.id ?? "");
+    viaMp = "preapproval";
+    if (!urlPagamento) errosMp.preapproval = erroMp(http, d);
   } else {
-    const r = await fetch("https://api.mercadopago.com/v1/orders", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json",
-        "X-Idempotency-Key": vendaId },
-      body: JSON.stringify({
-        type: "online", processing_mode: "manual", capture_mode: "automatic_async",
-        total_amount: valor.toFixed(2), external_reference: vendaId,
-        description: plano.nome, payer: { email },
-        items: [{ title: plano.nome, quantity: 1, unit_price: valor.toFixed(2) }],
-        config: { online: { success_url: `${site}/?compra=sucesso`,
-          pending_url: `${site}/?compra=pendente`, failure_url: `${site}/?compra=falha`,
-          auto_return: "approved" } },
-      }),
-    }).catch(() => null);
-    const d = r ? await r.json().catch(() => null) : null;
-    urlPagamento = String(d?.checkout_url ?? "");
-    referenciaMp = String(d?.id ?? "");
+    // 1) Orders (caminho provado ponta a ponta). Teto de 6x em
+    //    payment_methods.installments.max SÓ quando o valor comporta
+    //    6 parcelas (preço real); no teste de R$ 1 o campo é omitido,
+    //    pois parcela abaixo do mínimo faz a Orders recusar o link.
+    //    Sem juros para o cliente: conta em Parcelado Vendedor.
+    const tetoParcelas = valor >= MAX_PARCELAS_PRODUTO_UNICO * 5
+      ? { payment_methods: { installments: { max: MAX_PARCELAS_PRODUTO_UNICO } } }
+      : {};
+    const ord = await chamarMp("/v1/orders", {
+      type: "online", processing_mode: "manual", capture_mode: "automatic_async",
+      total_amount: valor.toFixed(2), external_reference: vendaId,
+      description: plano.nome, payer: { email },
+      items: [{ title: plano.nome, quantity: 1, unit_price: valor.toFixed(2) }],
+      config: { online: { success_url: `${obrigado}?status=sucesso`,
+        pending_url: `${obrigado}?status=pendente`, failure_url: `${obrigado}?status=falha`,
+        auto_return: "approved", ...tetoParcelas } } }, `${vendaId}-orders`);
+    urlPagamento = String(ord.d?.checkout_url ?? "");
+    referenciaMp = String(ord.d?.id ?? "");
+    viaMp = "orders";
+    if (!urlPagamento.startsWith("https://")) {
+      errosMp.orders = erroMp(ord.http, ord.d);
+      console.log(JSON.stringify({ fonte: "criar-pagamento", evento: "mp_orders_sem_link",
+        ambiente, plano: String(corpo.plano), vendaId: vendaId.slice(0, 6) + "…",
+        erro: errosMp.orders }));
+      // 2) Fallback Preferences (Checkout Pro clássico), onde o teto é
+      //    payment_methods.installments. Mantém até 6x e a mesma
+      //    external_reference, então o webhook confirma do mesmo jeito
+      //    (evento payment com external_reference da venda).
+      const pref = await chamarMp("/checkout/preferences", {
+        items: [{ title: plano.nome, quantity: 1, unit_price: valor, currency_id: "BRL" }],
+        payer: { email },
+        external_reference: vendaId,
+        back_urls: { success: `${obrigado}?status=sucesso`,
+          pending: `${obrigado}?status=pendente`, failure: `${obrigado}?status=falha` },
+        auto_return: "approved",
+        notification_url: `${supaUrl}/functions/v1/mercadopago-webhook`,
+        payment_methods: { installments: MAX_PARCELAS_PRODUTO_UNICO },
+      }, `${vendaId}-preferences`);
+      // init_point sempre: sandbox_init_point é legado e quebra no
+      // pagamento com cartão de teste ("Ops, ocorreu um erro").
+      urlPagamento = String(pref.d?.init_point ?? "");
+      referenciaMp = String(pref.d?.id ?? "");
+      viaMp = "preferences";
+      if (!urlPagamento.startsWith("https://")) errosMp.preferences = erroMp(pref.http, pref.d);
+    }
   }
   if (!urlPagamento.startsWith("https://")) {
     // Log seguro (sem token/email): http e código do MP ajudam a distinguir
     // token de outro ambiente, conta sem verificação etc.
     console.log(JSON.stringify({ fonte: "criar-pagamento", evento: "mp_sem_link",
-      ambiente, plano: String(corpo.plano), vendaId: vendaId.slice(0, 6) + "…" }));
+      ambiente, plano: String(corpo.plano), vendaId: vendaId.slice(0, 6) + "…",
+      erros: errosMp }));
     venda.status = "cancelado";
     venda.obs = `Checkout Mercado Pago (${ambiente}) — link não gerado, tentativa encerrada.`;
     await fetch(`${supaUrl}/rest/v1/painel_vendas?id=eq.${vendaId}`, {
@@ -152,11 +216,11 @@ Deno.serve(async (req) => {
     return json({ error: "Não foi possível abrir o pagamento agora. Tente de novo." }, 502);
   }
   console.log(JSON.stringify({ fonte: "criar-pagamento", evento: "link_gerado",
-    ambiente, plano: String(corpo.plano), valor,
+    ambiente, plano: String(corpo.plano), valor, via: viaMp, tetoParcelas: !plano.recorrente && valor >= MAX_PARCELAS_PRODUTO_UNICO * 5,
     vendaId: vendaId.slice(0, 6) + "…",
     referenciaMp: referenciaMp.slice(0, 6) + "…" }));
   // Anota a referência do MP na venda (webhook também acha pela external_reference).
-  venda.checkout = { ...venda.checkout, referenciaMp };
+  venda.checkout = { ...venda.checkout, referenciaMp, viaMp };
   await fetch(`${supaUrl}/rest/v1/painel_vendas?id=eq.${vendaId}`, {
     method: "PATCH",
     headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`,

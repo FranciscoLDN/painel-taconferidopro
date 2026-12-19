@@ -62,8 +62,14 @@ nada novo.
 
 ## Se der erro
 
-- **“A Edge Function painel-empresas ainda não foi publicada”**: confira
-  se o nome ficou exatamente `painel-empresas` e se o deploy terminou.
+- **“Failed to fetch” / falha de conexão com Logs vazios**: confira o nome
+  da função em Edge Functions. Em 19/12/2026 a função estava publicada
+  como `painel-empresa` (sem o "s" final) e o painel chamava
+  `painel-empresas`: o Supabase respondia 404 e o navegador mostrava só
+  "Failed to fetch". Desde o cache v15 o painel aceita os dois nomes,
+  então basta publicar o painel atualizado. Se um dia criar a função com
+  o nome certo `painel-empresas`, pode apagar a `painel-empresa` depois
+  de testar — o painel continua funcionando.
 - **“Falta cadastrar PAINEL_OWNER_EMAIL…”**: volte em Edge Functions →
   Secrets e confira o nome do secret, sem espaço.
 - **“Este usuário não tem permissão…”**: o email/UID dos Secrets precisa

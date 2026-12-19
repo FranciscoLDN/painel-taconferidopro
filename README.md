@@ -56,7 +56,15 @@ Proposta original: `workspace/proactivity/painel-vendas-taconferidopro-2026-12-1
   (`supabase/functions/painel-empresas/index.ts`, Verify JWT ligado) só para
   o dono logado (`PAINEL_OWNER_EMAIL`/`PAINEL_OWNER_ID`, já cadastrados);
   passo a passo em `PASSO-A-PASSO-EMPRESAS.md`. Sem publicar a função, a aba
-  mostra aviso honesto.
+  mostra aviso honesto. **Nome real conferido ao vivo em 19/12/2026:** a
+  função foi publicada como `painel-empresa` (sem o "s" final) e o painel
+  chamava `painel-empresas` — gateway 404 sem `content-type` no CORS virava
+  "Failed to fetch" com Logs vazios. Desde o cache
+  `painel-taconferidopro-v15-empresas-nome-funcao` o painel tenta os dois
+  nomes (só cai para o outro quando a requisição comprovadamente não
+  executou: preflight barrado ou 404 `NOT_FOUND` do gateway) e lembra o
+  nome que respondeu. Publicar só o painel resolve; criar depois a função
+  com o nome certo e apagar a singular é opcional.
 - **Financeiro** (19/12/2026, cache `painel-taconferidopro-v14-financeiro-conciliacao`):
   aba única com tudo dentro — **Lançamento Bancário** e **Cadastro de bancos**
   sempre abertos com título em negrito, **Contas a pagar e receber** (vencimento,

@@ -3452,6 +3452,22 @@ let empresasState = { status:"idle", empresas:null, error:"", code:"", attempted
 let empresasSeq = 0;
 let empresasFilter = "todas";
 
+/* Nome da função no Supabase: o certo é "painel-empresas", mas em
+   19/12/2026 conferimos ao vivo que a função publicada ficou
+   "painel-empresa" (sem o "s" final) — o painel chamava o plural,
+   o gateway respondia 404 sem liberar content-type no CORS e o
+   navegador mostrava só "Failed to fetch", com Logs vazios.
+   Por isso tentamos os dois nomes. Só cai para o outro nome quando
+   a requisição comprovadamente NÃO executou (preflight barrado ou
+   404 NOT_FOUND do gateway), então bloquear/reativar nunca roda
+   duas vezes. Erro de verdade da função não tenta outro nome. */
+let empresasFnNome = "";
+try{ empresasFnNome = localStorage.getItem("painel-empresas-fn") || ""; }catch(e){}
+function lembrarEmpresasFn(nome){
+  empresasFnNome = nome;
+  try{ localStorage.setItem("painel-empresas-fn", nome); }catch(e){}
+}
+
 async function empresasFetch(corpo, tentarDeNovo){
   try{
     await refreshCloudSessionIfNeeded();
@@ -3462,37 +3478,48 @@ async function empresasFetch(corpo, tentarDeNovo){
   }
   const session = loadCloudSession();
   if(!session || !session.access_token) throw new Error("Sessão expirada. Entre no painel de novo.");
-  let res;
-  try{
-    res = await fetch(CLOUD_URL + "/functions/v1/painel-empresas", {
-      method:"POST",
-      headers:{ "apikey":CLOUD_ANON, "Authorization":"Bearer " + session.access_token,
-        "Content-Type":"application/json" },
-      body: JSON.stringify(corpo)
-    });
-  }catch(rede){
-    // "Failed to fetch" cru não diz nada: é rede/CORS/função fora do ar,
-    // NÃO é falta de publicação (404 cairia no ramo abaixo, com mensagem própria).
-    // Listar é seguro repetir uma vez (cold start/instabilidade passageira).
-    if(tentarDeNovo){
-      await new Promise(r => setTimeout(r, 1200));
-      return empresasFetch(corpo, false);
+  const nomes = empresasFnNome === "painel-empresa"
+    ? ["painel-empresa", "painel-empresas"]
+    : ["painel-empresas", "painel-empresa"];
+  for(const nome of nomes){
+    let res;
+    try{
+      res = await fetch(CLOUD_URL + "/functions/v1/" + nome, {
+        method:"POST",
+        headers:{ "apikey":CLOUD_ANON, "Authorization":"Bearer " + session.access_token,
+          "Content-Type":"application/json" },
+        body: JSON.stringify(corpo)
+      });
+    }catch(rede){
+      // Preflight barrado (função com esse nome não existe) ou rede:
+      // o POST nem saiu do navegador, seguro tentar o outro nome.
+      continue;
     }
-    const err = new Error("Falha de conexão com a função painel-empresas (rede ou CORS). " +
-      "Ela já está publicada: confira a internet e toque em Atualizar. Se repetir, " +
-      "veja os Logs da função painel-empresas no Supabase e confira se o Verify JWT está ligado.");
-    err.code = "network_error";
-    throw err;
+    const data = await res.json().catch(()=>null);
+    if(res.status === 404 && data && data.code === "NOT_FOUND"){
+      continue; // gateway: não existe função com esse nome, nada executou
+    }
+    if(!res.ok || !data || data.ok !== true){
+      const err = new Error((data && data.message) ||
+        "Não consegui falar com o ContemplaPro agora (erro " + res.status + ").");
+      err.code = (data && data.code) || "empresas_error";
+      throw err;
+    }
+    lembrarEmpresasFn(nome);
+    return data;
   }
-  const data = await res.json().catch(()=>null);
-  if(!res.ok || !data || data.ok !== true){
-    const err = new Error((data && data.message) || (res.status === 404
-      ? "A Edge Function painel-empresas ainda não foi publicada no Supabase."
-      : "Não consegui falar com o ContemplaPro agora (erro " + res.status + ")."));
-    err.code = (data && data.code) || (res.status === 404 ? "not_configured" : "empresas_error");
-    throw err;
+  // Nenhum dos dois nomes respondeu. Listar é seguro repetir uma vez
+  // (cold start/instabilidade passageira).
+  if(tentarDeNovo){
+    await new Promise(r => setTimeout(r, 1200));
+    return empresasFetch(corpo, false);
   }
-  return data;
+  const err = new Error("Falha de conexão com a função de empresas (rede ou CORS). " +
+    "Confira a internet e toque em Atualizar. Se repetir, no Supabase → Edge Functions " +
+    "confira se existe a função painel-empresas (ou painel-empresa) publicada, " +
+    "com Verify JWT ligado.");
+  err.code = "network_error";
+  throw err;
 }
 async function loadEmpresas(force){
   if(currentView !== "empresas" || !cloudMode) return;

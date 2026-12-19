@@ -4,8 +4,17 @@
 // - PAINEL_OWNER_EMAIL: email do Francisco que pode ver os números (obrigatório)
 // - UMAMI_API_KEY: chave oficial do Umami Cloud (plano Pro ou superior), OU
 // - UMAMI_SHARE_SLUG: slug do Share URL do site (alternativa do plano Hobby;
-//   o link continua público para quem tiver o slug, por isso ele fica só aqui)
+//   o link continua público para quem tiver o slug, por isso ele fica só aqui).
+//   Aceita o slug puro ou a URL completa do Share — a função extrai o slug.
 // - UMAMI_WEBSITE_ID: opcional; sem ele usa o site já instalado no site oficial
+// - UMAMI_REGION: opcional ("eu" ou "us"); sem ele a região é descoberta pelo
+//   redirecionamento da página pública do Share.
+//
+// Formato real do Umami Cloud (conferido em 2026-12-18 com o share público de
+// demonstração do próprio Umami): os dados ficam em caminho regional,
+// https://cloud.umami.is/analytics/<eu|us>/api/... — o caminho sem região
+// (cloud.umami.is/api/share/<slug>) devolve a página HTML, não JSON, e a
+// região errada devolve zeros em vez de erro.
 //
 // Nunca coloque UMAMI_API_KEY ou UMAMI_SHARE_SLUG no config.js, no GitHub
 // nem no chat. O navegador só chama esta função com a sessão do Supabase Auth.
@@ -135,6 +144,14 @@ async function requireOwner(req) {
   return { user };
 }
 
+class UmamiError extends Error {
+  constructor(code, message, status) {
+    super(message);
+    this.code = code;
+    this.status = status;
+  }
+}
+
 async function fetchJson(url, options = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 12000);
@@ -147,24 +164,136 @@ async function fetchJson(url, options = {}) {
         ...(options.headers || {}),
       },
     });
-    const data = await response.json().catch(() => null);
+    const text = await response.text().catch(() => "");
+    let data = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch (_) {
+      data = null;
+    }
     if (!response.ok) {
-      const error = new Error(`Umami respondeu ${response.status}.`);
-      error.status = response.status;
-      throw error;
+      throw new UmamiError(
+        "umami_http",
+        `Umami respondeu ${response.status}.`,
+        response.status,
+      );
+    }
+    if (data === null) {
+      // Ex.: caminho sem região no Cloud devolve a página HTML do app.
+      throw new UmamiError(
+        "umami_not_json",
+        "O Umami respondeu uma página em vez de dados.",
+        response.status,
+      );
     }
     return data;
+  } catch (error) {
+    if (error instanceof UmamiError) throw error;
+    throw new UmamiError(
+      "umami_network",
+      "Não consegui falar com o Umami agora (rede ou tempo esgotado).",
+    );
   } finally {
     clearTimeout(timer);
   }
 }
 
-function extractShareSlug(value) {
-  const text = String(value || "").trim();
+export function extractShareSlug(value) {
+  // Aceita slug puro, URL completa (com ou sem domínio depois do slug),
+  // aspas e espaços colados junto no Secret.
+  const text = String(value || "").trim().replace(/^["']|["']$/g, "").trim();
   if (!text) return "";
-  const match = text.match(/\/share\/([A-Za-z0-9_-]{8,100})(?:[/?#]|$)/);
+  const match = text.match(/\/share\/([A-Za-z0-9_-]{8,100})(?:[/?#\s]|$)/);
   const slug = match ? match[1] : text;
   return /^[A-Za-z0-9_-]{8,100}$/.test(slug) ? slug : "";
+}
+
+async function discoverRegion(slug) {
+  const configured = env("UMAMI_REGION").toLowerCase();
+  if (configured === "eu" || configured === "us") return configured;
+  // A página pública do Share redireciona para a região da conta:
+  // /share/<slug> -> /analytics/<eu|us>/share/<slug>
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+      const response = await fetch(
+        `https://cloud.umami.is/share/${encodeURIComponent(slug)}`,
+        { redirect: "manual", signal: controller.signal },
+      );
+      const location = response.headers.get("location") || "";
+      const match = location.match(/\/analytics\/(eu|us)\/share\//);
+      if (match) return match[1];
+      if (response.status === 307 && location === "/") {
+        throw new UmamiError(
+          "share_not_found",
+          "O Umami não encontrou esse Share URL. Confira o valor de UMAMI_SHARE_SLUG nos Secrets e se o compartilhamento continua ativo no Umami.",
+          404,
+        );
+      }
+    } finally {
+      clearTimeout(timer);
+    }
+  } catch (error) {
+    if (error instanceof UmamiError) throw error;
+    // Sem redirecionamento legível, tenta as regiões no passo seguinte.
+  }
+  return "";
+}
+
+async function resolveShare(slug, websiteId) {
+  const region = await discoverRegion(slug);
+  const regions = region ? [region] : ["eu", "us"];
+  let lastError = null;
+  for (const candidate of regions) {
+    try {
+      const share = await fetchJson(
+        `https://cloud.umami.is/analytics/${candidate}/api/share/${
+          encodeURIComponent(slug)
+        }`,
+      );
+      const token = share?.token || share?.share?.token || share?.data?.token;
+      const sharedWebsiteId =
+        share?.websiteId || share?.entityId || share?.share?.entityId ||
+        share?.data?.websiteId || share?.data?.entityId;
+      if (!token) {
+        throw new UmamiError(
+          "share_no_token",
+          "O Share URL do Umami abriu, mas não devolveu o token de leitura. Apague e recrie o Share URL no Umami e atualize o Secret.",
+        );
+      }
+      if (sharedWebsiteId && sharedWebsiteId !== websiteId) {
+        throw new UmamiError(
+          "share_wrong_website",
+          "O Share URL cadastrado nos Secrets é de outro site do Umami, não do taconferidopro.com.br.",
+        );
+      }
+      const parameters = share?.parameters || {};
+      if (parameters.overview === false || parameters.events === false) {
+        throw new UmamiError(
+          "share_missing_pages",
+          "O Share URL está sem Overview ou sem Events marcados. No Umami, edite o compartilhamento e marque Traffic → Overview e Traffic → Events.",
+        );
+      }
+      return { region: candidate, token };
+    } catch (error) {
+      lastError = error;
+      if (
+        error?.code === "share_wrong_website" ||
+        error?.code === "share_missing_pages" ||
+        error?.code === "share_no_token"
+      ) throw error;
+    }
+  }
+  if (lastError?.status === 404) {
+    throw new UmamiError(
+      "share_not_found",
+      "O Umami não encontrou esse Share URL (404). Confira o valor de UMAMI_SHARE_SLUG nos Secrets — slug puro ou URL completa — e se o compartilhamento continua ativo.",
+      404,
+    );
+  }
+  throw lastError ||
+    new UmamiError("umami_error", "Não consegui abrir o Share URL do Umami.");
 }
 
 async function umamiClient(websiteId) {
@@ -173,27 +302,31 @@ async function umamiClient(websiteId) {
     return {
       source: "api-key",
       base: `https://api.umami.is/v1/websites/${encodeURIComponent(websiteId)}`,
-      headers: { Authorization: `Bearer ${apiKey}` },
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "x-umami-api-key": apiKey,
+      },
     };
   }
 
-  const slug = extractShareSlug(env("UMAMI_SHARE_SLUG"));
-  if (!slug) return null;
-
-  const share = await fetchJson(
-    `https://cloud.umami.is/api/share/${encodeURIComponent(slug)}`,
-  );
-  const token = share?.token || share?.share?.token || share?.data?.token;
-  const sharedWebsiteId =
-    share?.websiteId || share?.entityId || share?.share?.entityId ||
-    share?.data?.websiteId || share?.data?.entityId;
-  if (!token) throw new Error("O Share URL do Umami não devolveu o token.");
-  if (sharedWebsiteId && sharedWebsiteId !== websiteId) {
-    throw new Error("O Share URL cadastrado é de outro site do Umami.");
+  const rawSlug = env("UMAMI_SHARE_SLUG");
+  if (!rawSlug) return null;
+  const slug = extractShareSlug(rawSlug);
+  if (!slug) {
+    throw new UmamiError(
+      "share_slug_format",
+      "O valor de UMAMI_SHARE_SLUG não parece um slug nem uma URL de Share do Umami. Cole só o código depois de /share/ ou a URL completa, sem texto junto.",
+    );
   }
+
+  const { region, token } = await resolveShare(slug, websiteId);
   return {
     source: "share",
-    base: `https://cloud.umami.is/api/websites/${encodeURIComponent(websiteId)}`,
+    region,
+    base:
+      `https://cloud.umami.is/analytics/${region}/api/websites/${
+        encodeURIComponent(websiteId)
+      }`,
     headers: {
       "x-umami-share-token": token,
       "x-umami-share-context": "1",
@@ -269,8 +402,8 @@ export async function handleRequest(req) {
   } catch (error) {
     return json(req, 502, {
       ok: false,
-      code: "umami_error",
-      message:
+      code: error?.code || "umami_error",
+      message: error?.message ||
         "Não consegui abrir o Share URL do Umami. Confira se ele continua ativo.",
     });
   }
@@ -303,6 +436,7 @@ export async function handleRequest(req) {
     return json(req, 200, {
       ok: true,
       source: client.source,
+      region: client.region || null,
       period,
       startAt,
       endAt,
@@ -319,13 +453,17 @@ export async function handleRequest(req) {
       gratisByProduct: productRows(gratisProducts),
     });
   } catch (error) {
-    const status = error?.status === 401 || error?.status === 403 ? 502 : 502;
-    return json(req, status, {
+    const refused = error?.status === 401 || error?.status === 403;
+    return json(req, 502, {
       ok: false,
-      code: "umami_error",
+      code: error?.code || "umami_error",
       message: client.source === "api-key"
         ? "O Umami recusou a leitura. Confira se a API key continua ativa e se o plano inclui API."
-        : "O Umami recusou a leitura pelo Share URL. Confira se o compartilhamento continua ativo.",
+        : refused
+        ? "O Share URL abriu, mas o Umami recusou ler os números. Confira se Overview e Events continuam marcados no compartilhamento; se persistir, recrie o Share URL e atualize o Secret."
+        : `O Umami não devolveu os números${
+          error?.status ? ` (resposta ${error.status})` : ""
+        }. Toque em Atualizar em alguns minutos; se persistir, recrie o Share URL e atualize o Secret.`,
     });
   }
 }

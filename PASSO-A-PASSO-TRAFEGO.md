@@ -2,6 +2,14 @@
 
 Tempo estimado: 10 minutos. Não precisa pagar nada agora.
 
+> **Já configurou Share + Secrets + função e a aba diz “Não consegui abrir o
+> Share URL”?** A causa era o caminho regional do Umami Cloud. Não mexa nos
+> Secrets: só republicar a Edge Function com o código novo — Supabase →
+> Edge Functions → `painel-umami` → substituir o código pelo arquivo
+> `supabase/functions/painel-umami/index.ts` deste pacote → Deploy. Depois,
+> aba Tráfego → **Atualizar**. Publicar o zip do painel é opcional nesta
+> correção (só muda a versão do cache).
+
 ## O caminho escolhido
 
 O site já está medindo no Umami. Para os números aparecerem dentro da aba
@@ -65,7 +73,7 @@ Share URL se não quiser mais ele ativo.
 | Nome | Valor |
 |---|---|
 | `PAINEL_OWNER_EMAIL` | o email que você usa para entrar no painel |
-| `UMAMI_SHARE_SLUG` | só o slug copiado no passo 1 |
+| `UMAMI_SHARE_SLUG` | o slug copiado no passo 1 **ou a URL completa do Share** — a função extrai o slug sozinha |
 
 Se usar a API key do Pro, cadastre `UMAMI_API_KEY` no lugar de
 `UMAMI_SHARE_SLUG`. Não precisa cadastrar os dois; se os dois existirem, a
@@ -114,9 +122,17 @@ Não precisa rodar SQL novo para o tráfego.
   do secret, sem espaço.
 - **“Este usuário não tem permissão”**: o email do secret precisa ser o mesmo
   email usado para entrar no painel.
-- **“Não consegui abrir o Share URL”**: confira se copiou só o slug, sem
-  `https://`, sem `/share/` e sem o nome do site depois dele. Confira também
-  se o Share URL continua ativo no Umami.
+- **“Não consegui abrir o Share URL”** (versões antigas da função): o Umami
+  Cloud lê os dados por caminho regional (`/analytics/eu|us/api/...`); a
+  função atual já descobre a região sozinha. Se aparecer, republicar a Edge
+  Function com o código novo deste pacote resolve — os Secrets não mudam.
+- **“O Umami não encontrou esse Share URL (404)”**: o valor do Secret não
+  corresponde a um compartilhamento ativo. Confira `UMAMI_SHARE_SLUG` (slug
+  puro ou URL completa, sem texto junto) e se o Share continua ativo.
+- **“O Share URL está sem Overview ou sem Events”**: edite o
+  compartilhamento no Umami e marque Traffic → Overview e Traffic → Events.
+- **“é de outro site do Umami”**: o Share cadastrado é de outro website;
+  crie o Share no site Tá ConferidoPro e atualize o Secret.
 - **Números zerados**: confira no Umami se o site recebeu visitas no período.
   A medição só conta a partir da instalação no site; não há histórico anterior.
 - **Painel público embutido em branco**: é opcional e pode ser bloqueado pelo

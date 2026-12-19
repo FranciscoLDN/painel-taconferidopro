@@ -268,6 +268,7 @@ const FORMAS = {
 let db = loadDb();
 let currentView = "resumo";
 let saleFilter = "todas";
+let checkoutTest = { status:"idle", url:"", error:"", vendaId:"", plano:"contemplapro", empresa:"", email:"", contato:"", termos:false };
 let editingSaleId = null;
 let editingReleaseId = null;
 let reportPeriod = "mes";
@@ -1166,6 +1167,48 @@ function viewVendas(){
   return `
     ${topbar("Vendas e financeiro", "Cadastre a venda, confirme o recebimento e libere o acesso")}
     ${exemploBanner()}
+
+    <div class="card">
+      <div class="section-title" style="margin-top:0">Checkout Mercado Pago — teste</div>
+      <div class="notice amber"><b>Ambiente de teste:</b> o link cobra o valor simbólico configurado
+        (R$ 1) com comprador de teste do Mercado Pago. Nenhum dinheiro real é movimentado.
+        A venda nasce <b>pendente</b> aqui no painel e o webhook confirma o pagamento.</div>
+      <div class="form-grid">
+        <div class="field"><label>Produto / plano</label>
+          <select id="checkout-plano">
+            <option value="contemplapro" ${checkoutTest.plano==="contemplapro"?"selected":""}>ContemplaPro — pagamento único (Pix/cartão/parcelado)</option>
+            <option value="essencial" ${checkoutTest.plano==="essencial"?"selected":""}>Gestão Essencial — R$ 79/mês (assinatura)</option>
+            <option value="pro-197" ${checkoutTest.plano==="pro-197"?"selected":""}>Gestão Pro — R$ 197/mês (assinatura)</option>
+            <option value="pro-297" ${checkoutTest.plano==="pro-297"?"selected":""}>Gestão Pro — R$ 297/mês (assinatura)</option>
+            <option value="imobpro-149" ${checkoutTest.plano==="imobpro-149"?"selected":""}>ImobPro Imobiliária — R$ 149/mês (assinatura)</option>
+            <option value="imobpro-249" ${checkoutTest.plano==="imobpro-249"?"selected":""}>ImobPro Imobiliária — R$ 249/mês (assinatura)</option>
+          </select></div>
+        <div class="field"><label>Empresa / cliente de teste</label>
+          <input id="checkout-empresa" value="${esc(checkoutTest.empresa)}" placeholder="Ex.: Empresa Teste"></div>
+        <div class="field"><label>Email do comprador de teste</label>
+          <input id="checkout-email" type="email" value="${esc(checkoutTest.email)}" placeholder="comprador de teste do Mercado Pago">
+          <span class="hint">Use o email do comprador de teste criado no Mercado Pago.</span></div>
+        <div class="field"><label>WhatsApp (opcional)</label>
+          <input id="checkout-contato" inputmode="tel" value="${esc(checkoutTest.contato)}" placeholder="Ex.: 11 99999-9999"></div>
+        <div class="field full"><label style="display:flex;gap:8px;align-items:center;font-weight:600">
+          <input id="checkout-termos" type="checkbox" ${checkoutTest.termos?"checked":""} style="width:auto"> Aceito os termos (obrigatório para gerar o link)</label></div>
+      </div>
+      <div class="form-actions">
+        <button class="btn blue" id="checkout-btn" onclick="gerarLinkPagamentoTeste()" ${checkoutTest.status==="loading"?"disabled":""}>
+          ${checkoutTest.status==="loading" ? "Gerando link…" : "Gerar link de pagamento (teste)"}</button>
+      </div>
+      ${checkoutTest.status==="ok" && checkoutTest.url ? `
+      <div class="notice blue" style="margin-top:12px"><b>Link de pagamento de teste gerado ✓</b><br>
+        <span style="word-break:break-all">${esc(checkoutTest.url)}</span>
+        <div class="form-actions" style="margin-top:10px">
+          <a class="btn green small" href="${esc(checkoutTest.url)}" target="_blank" rel="noopener">Abrir e pagar (teste)</a>
+          <button class="btn ghost small" onclick="copyText('${checkoutTest.url.replace(/'/g,"")}','Link copiado.')">Copiar link</button>
+        </div>
+        <span class="hint">Depois de pagar como comprador de teste, volte aqui: a venda pendente vira paga pelo webhook (Atualizar/sincronizar se precisar).</span>
+      </div>` : ""}
+      ${checkoutTest.status==="error" ? `
+      <div class="notice amber" style="margin-top:12px"><b>Não consegui gerar o link.</b><br>${esc(checkoutTest.error)}</div>` : ""}
+    </div>
     <div class="card">
       <div class="section-title" style="margin-top:0">${editing ? "Editar venda" : "Nova venda"}</div>
       <div class="form-grid">
@@ -1210,6 +1253,54 @@ function viewVendas(){
     ${list.length ? `<div class="rows">${list.map(s=>saleRow(s)).join("")}</div>`
       : `<div class="empty"><b>Nenhuma venda aqui</b>${saleFilter==="todas"?"Cadastre a primeira venda no formulário acima.":"Nada neste filtro."}</div>`}
   `;
+}
+
+async function gerarLinkPagamentoTeste(){
+  const plano = document.getElementById("checkout-plano").value;
+  const empresa = document.getElementById("checkout-empresa").value.trim();
+  const email = document.getElementById("checkout-email").value.trim();
+  const contato = document.getElementById("checkout-contato").value.trim();
+  const aceiteTermos = document.getElementById("checkout-termos").checked;
+  if(!cloudConfigured()){ checkoutTest = { ...checkoutTest, plano, empresa, email, contato, termos:aceiteTermos, status:"error", url:"", vendaId:"",
+    error:"A nuvem não está configurada neste aparelho (config.js). Entre no painel publicado com email." }; renderAll(); return; }
+  if(empresa.length < 2){ toast("Informe a empresa/cliente de teste."); document.getElementById("checkout-empresa").focus(); return; }
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){ toast("Informe um email válido do comprador de teste."); document.getElementById("checkout-email").focus(); return; }
+  if(!aceiteTermos){ toast("Marque o aceite dos termos para gerar o link."); return; }
+  checkoutTest = { ...checkoutTest, plano, empresa, email, contato, termos:aceiteTermos, status:"loading", url:"", error:"", vendaId:"" };
+  renderAll();
+  try{
+    await refreshCloudSessionIfNeeded().catch(()=>null);
+    const session = loadCloudSession();
+    const headers = { "apikey":CLOUD_ANON, "Content-Type":"application/json" };
+    if(session && session.access_token) headers["Authorization"] = "Bearer " + session.access_token;
+    const res = await fetch(CLOUD_URL + "/functions/v1/criar-pagamento", {
+      method:"POST", headers,
+      body: JSON.stringify({ plano, empresa, email, contato, aceiteTermos })
+    });
+    const data = await res.json().catch(()=>null);
+    if(!res.ok || !data || !data.urlPagamento){
+      throw new Error((data && data.error) || (res.status === 404
+        ? "A Edge Function criar-pagamento ainda não foi publicada no Supabase."
+        : "O servidor respondeu erro " + res.status + ". Confira Secrets e a função criar-pagamento."));
+    }
+    checkoutTest = { ...checkoutTest, status:"ok", url:String(data.urlPagamento), error:"", vendaId:String(data.vendaId||"") };
+    // Traz a venda pendente criada no servidor para este aparelho, para a
+    // sincronização não apagá-la da nuvem.
+    if(cloudMode){
+      try{
+        const remote = await fetchCloudData();
+        db.data.sales = mergeById(remote.sales, db.data.sales);
+        db.data.releases = mergeById(remote.releases, db.data.releases);
+        saveDb();
+      }catch(e){ /* link continua válido; sincronizar depois */ }
+    }
+    toast("Link de pagamento de teste gerado.");
+  }catch(e){
+    checkoutTest = { ...checkoutTest, status:"error", url:"", vendaId:"",
+      error: (e && e.message && !/failed to fetch/i.test(e.message)) ? e.message
+        : "Falha de conexão com a função criar-pagamento. Confira se ela foi publicada (e republicada com o CORS do painel) e tente de novo." };
+  }
+  renderAll();
 }
 function onProdutoChange(keep){
   const sel = document.getElementById("sale-produto");

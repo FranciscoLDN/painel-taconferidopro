@@ -36,7 +36,10 @@ Proposta original: `workspace/proactivity/painel-vendas-taconferidopro-2026-12-1
   vistas e cliques demo/WhatsApp/grátis/Instagram por 24h/7/30/90 dias, com
   demonstrações e gratuitas por produto, lendo pela Edge Function
   `painel-umami` (`supabase/functions/painel-umami/index.ts`) só para o usuário
-  dono logado. Segredo fica nos Supabase Secrets: `UMAMI_SHARE_SLUG` no Hobby
+  dono logado. A função usa o caminho regional do Umami Cloud
+  (`/analytics/eu|us/api/...`, região descoberta pelo redirecionamento do
+  Share; o caminho sem região devolve HTML, não JSON). Segredo fica nos
+  Supabase Secrets: `UMAMI_SHARE_SLUG` (slug puro ou URL completa) no Hobby
   grátis ou `UMAMI_API_KEY` no Pro (API não incluída no Hobby, conferido em
   18/12/2026), mais `PAINEL_OWNER_EMAIL`. Sem configurar, fallback honesto com
   link para o Umami e passo a passo em `PASSO-A-PASSO-TRAFEGO.md`. Share URL
@@ -99,3 +102,19 @@ Repositório `painel-taconferidopro` já existe e o painel está no ar em
 https://painel-taconferidopro.vercel.app. Atualizar: conteúdo do zip por cima do
 clone, commit, Push origin. O link público não expõe dados: na nuvem, login + RLS;
 no modo local, cada aparelho tem os seus atrás da senha.
+
+## Checkout de teste (18/12/2026)
+
+Aba Vendas ganhou o cartão **Checkout Mercado Pago — teste**: escolher produto/plano,
+empresa e email do comprador de teste, aceitar os termos e tocar em
+**Gerar link de pagamento (teste)**. Chama a Edge Function `criar-pagamento`,
+mostra o link para abrir/copiar e traz a venda pendente criada no servidor para o
+painel (para a sincronização não apagá-la). Valor cobrado é o simbólico dos
+Secrets (`CHECKOUT_VALOR_TESTE=1`); nenhum dinheiro real.
+
+⚠️ A função `criar-pagamento` precisou de CORS para a origem do painel
+(`painel-taconferidopro.vercel.app`), além do site. A versão corrigida está em
+`supabase/functions/criar-pagamento/index.ts` neste pacote: **republicar essa
+função** no Supabase (substituir o código, Deploy, Verify JWT OFF como antes)
+antes de testar o botão. Ao publicar o painel, **não sobrescrever o
+`config.js` já preenchido**.

@@ -57,6 +57,41 @@ Proposta original: `workspace/proactivity/painel-vendas-taconferidopro-2026-12-1
   o dono logado (`PAINEL_OWNER_EMAIL`/`PAINEL_OWNER_ID`, já cadastrados);
   passo a passo em `PASSO-A-PASSO-EMPRESAS.md`. Sem publicar a função, a aba
   mostra aviso honesto.
+- **Financeiro** (19/12/2026, cache `painel-taconferidopro-v14-financeiro-conciliacao`):
+  aba única com tudo dentro — **Lançamento Bancário** e **Cadastro de bancos**
+  sempre abertos com título em negrito, **Contas a pagar e receber** (vencimento,
+  baixa total/parcial, reabrir, editar, excluir, filtros), **Conciliação bancária**
+  (extrato x lançamentos do sistema, só botão **Conferido**, ver conferidos/desfazer,
+  editar/excluir os dois lados, importar **OFX** com prévia e anti-duplicado,
+  item sem par cria o lançamento e confere) e **Relatório financeiro** PDF/Excel.
+  Regra das vendas: **só venda efetivamente paga entra na conciliação**, como
+  lançamento de entrada com cliente/empresa, produto, forma de pagamento e data
+  (cada recebimento do histórico vira um lançamento: único, parcela e mensalidade);
+  venda pendente não aparece lá. Excluir/cancelar a venda tira o lançamento e o
+  item do extrato conferido com ela volta a pendente. Não lançar a mesma venda
+  como conta manual. Sincroniza na nova tabela `painel_financeiro`
+  (`supabase-financeiro.sql`, idempotente, RLS só do dono; passo a passo em
+  `PASSO-A-PASSO-FINANCEIRO.md`). Sem rodar o SQL, o painel não quebra: vendas
+  sincronizam e o financeiro fica só no aparelho, com aviso na aba. Saldo do
+  banco é informado manualmente e não muda sozinho ao conferir.
+- **Auditoria completa** (19/12/2026, mesma v14): painel rodado local com dados
+  fictícios no formato real (inclusive webhook sem campos) em desktop e celular
+  390/360px — todas as abas, gerar link (mock), venda manual/editar/excluir,
+  confirmar recebimento (Pix/parcelado/recorrência), liberar/bloquear/reativar,
+  empresas, relatório PDF/CSV, tráfego (mock), ajustes/backup, sincronização e
+  exclusão, console. Correções: dado estranho/nulo não quebra aba (antes quebrava
+  o Resumo); push não apaga venda criada pelo webhook durante a sincronização
+  (antes apagava linha ausente no aparelho) e agenda rodada para puxá-la;
+  edição mais nova vence no merge entre aparelhos; sincronização de fundo não
+  apaga formulário sendo digitado; modal de confirmar/cancelar/bloquear relê o
+  registro atual; tráfego não mistura período lento com o novo; Empresas/Tráfego
+  em falha de rede mostram mensagem honesta (não "falta publicar"), tentam de
+  novo uma vez (listar) e ao reabrir a aba, sem loop de retry; Ajustes na nuvem
+  não mostra mais troca de senha local; gerar link exige entrada por email;
+  CSV com proteção contra fórmula; copiar mensagem com reserva. A função
+  `painel-empresas` ganhou CORS para prévias Vercel do painel e domínio da
+  empresa — republicar só ela (Verify JWT ligado, Secrets iguais) é opcional
+  e recomendado; sem republicar, o painel novo já trata o erro honestamente.
 - **Relatório**: por produto e período, recebido × a receber, recebido por forma,
   receita recorrente mensal, clientes ativos, PDF (imprimir) e Excel (CSV `;`).
 - **Tráfego**: medição Umami já instalada no site (Website ID

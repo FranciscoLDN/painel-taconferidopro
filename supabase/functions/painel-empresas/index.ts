@@ -45,17 +45,28 @@ function allowedOrigin(req) {
     ? configured
     : [
         "https://painel-taconferidopro.vercel.app",
+        "https://taconferidopro.com.br",
+        "https://www.taconferidopro.com.br",
         "http://localhost:8000",
         "http://127.0.0.1:8000",
       ];
-  return allowed.includes(origin) ? origin : allowed[0];
+  if (allowed.includes(origin)) return origin;
+  // Endereços de prévia do próprio painel na Vercel
+  // (painel-taconferidopro-<hash>-....vercel.app): sem isto o navegador
+  // bloqueia a resposta e o painel mostrava "Failed to fetch".
+  if (/^https:\/\/painel-taconferidopro(-[a-z0-9-]+)?\.vercel\.app$/i.test(origin)) {
+    return origin;
+  }
+  return allowed[0];
 }
 
 function corsHeaders(req) {
   return {
     "Access-Control-Allow-Origin": allowedOrigin(req),
-    "Access-Control-Allow-Headers": "authorization, apikey, content-type",
+    "Access-Control-Allow-Headers":
+      "authorization, apikey, content-type, x-client-info",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Max-Age": "86400",
     "Vary": "Origin",
   };
 }

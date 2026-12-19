@@ -159,8 +159,41 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
 .modal p{color:var(--muted);font-size:14px;line-height:1.55}
 .print-only{display:none}
 .traffic-frame{width:100%;height:720px;border:1px solid var(--line);border-radius:14px;background:#fff}
+/* ---------- financeiro (aba única) ---------- */
+.fin-panels{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px}
+.fin-panel{background:var(--blue-bg);border:1.5px solid #bfdbfe;border-radius:var(--radius);padding:18px}
+.fin-panel>h3{font-size:18px;font-weight:800;color:var(--navy);margin-bottom:12px;display:flex;align-items:center;gap:10px}
+.fin-panel>h3::before{content:"";width:5px;height:22px;background:var(--green);border-radius:3px;flex:0 0 5px}
+.fin-seg{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.fin-seg button{flex:1;min-width:150px;padding:10px 12px;border-radius:11px;border:1.5px solid var(--line);background:#fff;font-weight:700;font-size:14px;color:var(--muted)}
+.fin-seg button.on{border-color:var(--green);background:var(--green-bg);color:var(--green-d)}
+.bank-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-bottom:14px}
+.bank-card{background:#fff;border:1px solid var(--line);border-radius:13px;padding:13px 14px}
+.bank-card small{color:var(--muted);font-weight:700;font-size:12.5px;text-transform:uppercase;letter-spacing:.03em}
+.bank-card .saldo{font-size:21px;font-weight:800;color:var(--navy);margin:3px 0}
+.bank-card .meta{color:var(--muted);font-size:13px;line-height:1.5}
+.conc-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.conc-col>h3{font-size:16px;font-weight:800;color:var(--navy);margin-bottom:10px}
+.compact{background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin-bottom:9px}
+.compact.pend{border-left:5px solid var(--amber)}
+.compact-line{display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-size:14px}
+.compact-line .v{font-weight:800;font-variant-numeric:tabular-nums}
+.compact-line .d{color:var(--muted);font-size:13px}
+.compact-line .desc{flex:1;min-width:110px;overflow-wrap:anywhere}
+.tag.sem{background:#f1f5f9;color:var(--muted)}
+.tag.ofx{background:var(--blue-bg);color:var(--blue)}
+.progress{height:9px;background:#e2e8f0;border-radius:99px;overflow:hidden;margin:10px 0}
+.progress i{display:block;height:100%;background:var(--green);border-radius:99px}
+.ofx-list{max-height:340px;overflow-y:auto;border:1px solid var(--line);border-radius:12px;margin-top:12px;background:#fff}
+.ofx-row{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+.ofx-row:last-child{border-bottom:none}
+.ofx-row.dup{opacity:.62}
+.ofx-row input{width:18px;height:18px;margin-top:2px;flex:0 0 18px}
+.ofx-main{flex:1;min-width:0}.ofx-main b{display:block;font-size:14px;overflow-wrap:anywhere}
+.ofx-main small{color:var(--muted);font-size:12.5px}
+.ofx-val{font-variant-numeric:tabular-nums;white-space:nowrap}
 .traffic-meta{color:var(--muted);font-size:13px;line-height:1.55}
-@media(max-width:860px){.traffic-frame{height:640px}}
+@media(max-width:860px){.traffic-frame{height:640px}.fin-panels,.conc-grid{grid-template-columns:1fr}}
 
 @media (max-width:860px){
   .sidebar{display:none}
@@ -170,8 +203,8 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
   .form-grid{grid-template-columns:1fr}
   .kpi .val{font-size:22px}
   .bottom-nav{display:flex;position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);z-index:40;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
-  .bottom-nav button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 0;border-radius:10px;font-size:10px;letter-spacing:-.02em;font-weight:600;color:var(--muted);position:relative;white-space:nowrap}
-  .bottom-nav button .ic{font-size:19px}
+  .bottom-nav button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 0;border-radius:10px;font-size:9px;letter-spacing:-.04em;font-weight:600;color:var(--muted);position:relative;white-space:nowrap;overflow:hidden}
+  .bottom-nav button .ic{font-size:17px}
   .bottom-nav button.active{color:var(--green-d);background:var(--green-bg)}
   .bottom-nav .badge{position:absolute;top:2px;right:calc(50% - 20px);background:var(--red);color:#fff;font-size:10px;font-weight:700;min-width:17px;height:17px;border-radius:9px;display:grid;place-items:center;padding:0 4px}
   .mobile-head{display:flex!important}
@@ -188,6 +221,9 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
   .main{padding:0;max-width:none}
   .view{display:none!important}
   #view-relatorio{display:block!important}
+  body.print-financeiro #view-relatorio{display:none!important}
+  body.print-financeiro #view-financeiro{display:block!important}
+  body.print-financeiro .fin-no-print{display:none!important}
   .card{box-shadow:none}
   .print-only{display:block}
 }
@@ -212,19 +248,19 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
   <aside class="sidebar">
     <div class="brand">
       <div class="check">✓</div>
-      <div><b>Painel Tá ConferidoPro</b><small>Vendas e financeiro</small></div>
+      <div><b>Painel Tá ConferidoPro</b><small>Vendas, financeiro e tráfego</small></div>
     </div>
     <nav class="nav" id="side-nav"></nav>
     <div class="side-foot">
       <span id="cloud-status"></span><br><br>
-      <button class="btn ghost small" onclick="lockApp()" style="width:100%;justify-content:center">🔒 Bloquear painel</button>
+      <button class="btn ghost small" id="lock-btn" onclick="lockApp()" style="width:100%;justify-content:center">🔒 Bloquear painel</button>
     </div>
   </aside>
 
   <main class="main">
     <div class="mobile-head">
       <div class="check">✓</div>
-      <div><b>Painel Tá ConferidoPro</b><small>Vendas e financeiro</small></div>
+      <div><b>Painel Tá ConferidoPro</b><small>Vendas, financeiro e tráfego</small></div>
       <button onclick="lockApp()">🔒 Sair</button>
     </div>
     <div id="views"></div>
@@ -254,6 +290,8 @@ let cloudSyncing = false;
 let cloudSyncQueued = false; // exclusão/edição durante uma sincronização pede outra rodada
 let cloudSyncBlocked = false; // true quando a leitura inicial da nuvem falhou: não empurra nada até reler (evita apagar dado da nuvem)
 let cloudSyncError = "";
+let financeiroCloudOk = true; // false quando a tabela painel_financeiro ainda não existe (SQL não rodado)
+let financeiroCloudError = "";
 
 const PRODUTOS = {
   contemplapro: { nome:"ContemplaPro", detalhe:"pagamento único", valorPadrao:297, formaPadrao:"pix", recorrente:false },
@@ -275,6 +313,17 @@ let editingSaleId = null;
 let editingReleaseId = null;
 let pendingReleaseSaleId = null; // venda escolhida para gerar liberação (aba Liberações)
 let reportPeriod = "mes";
+let finOrigem = "extrato"; // lançamento bancário: item do extrato x conta manual
+let editingExtratoId = null;
+let editingContaId = null;
+let editingBancoId = null;
+let finContaFilter = "todas";
+let finBancoFilter = "";
+let finShowConferidos = false;
+let finOfxPreview = null;
+let finOfxError = "";
+let finOfxBancoId = "";
+let finReportPeriod = "mes";
 let openDetails = new Set();
 let recoveryChannel = "";
 
@@ -311,28 +360,85 @@ function daysUntil(iso){
    na aba anterior com o menu já destacado na nova (bug 19/12/2026).
    Rodar antes de montar qualquer aba e antes de salvar/sincronizar:
    assim o registro corrigido também sobe para a nuvem. */
+function idSeguro(v){
+  const id = String(v ?? "").replace(/[^A-Za-z0-9_-]/g, "-").replace(/^-+|-+$/g, "");
+  return id || uid();
+}
+function financeiroVazio(){ return { bancos:[], contas:[], extrato:[] }; }
+function normalizarFinanceiro(fin){
+  const base = (fin && typeof fin === "object") ? fin : {};
+  const bancos = (Array.isArray(base.bancos) ? base.bancos : [])
+    .filter(b => b && typeof b === "object").map(b => ({
+      id:idSeguro(b.id), nome:String(b.nome || "Banco"), agencia:String(b.agencia || ""),
+      conta:String(b.conta || ""), saldo:Number(b.saldo) || 0,
+      ativo:b.ativo !== false, criadoEm:String(b.criadoEm || ""),
+      atualizadoEm:String(b.atualizadoEm || "")
+    }));
+  const contas = (Array.isArray(base.contas) ? base.contas : [])
+    .filter(c => c && typeof c === "object").map(c => ({
+      id:idSeguro(c.id), tipo:c.tipo === "receber" ? "receber" : "pagar",
+      quem:String(c.quem || ""), descricao:String(c.descricao || ""),
+      categoria:String(c.categoria || ""), valor:Math.abs(Number(c.valor) || 0),
+      vencimento:String(c.vencimento || ""), pagoEm:String(c.pagoEm || ""),
+      valorPago:(c.valorPago == null || c.valorPago === "") ? null : Math.abs(Number(c.valorPago) || 0),
+      bancoId:c.bancoId ? idSeguro(c.bancoId) : "", obs:String(c.obs || ""),
+      origem:String(c.origem || "manual"), criadoEm:String(c.criadoEm || ""),
+      atualizadoEm:String(c.atualizadoEm || "")
+    }));
+  const extrato = (Array.isArray(base.extrato) ? base.extrato : [])
+    .filter(e => e && typeof e === "object").map(e => ({
+      id:idSeguro(e.id), bancoId:e.bancoId ? idSeguro(e.bancoId) : "",
+      bancoNome:String(e.bancoNome || ""), descricao:String(e.descricao || ""),
+      valor:Number(e.valor) || 0, data:String(e.data || ""),
+      conferido:e.conferido === true, contaId:e.contaId ? idSeguro(e.contaId) : "",
+      sistemaRef:String(e.sistemaRef || ""),
+      fitid:e.fitid ? String(e.fitid) : "", origem:String(e.origem || "manual"),
+      criadoEm:String(e.criadoEm || ""), atualizadoEm:String(e.atualizadoEm || "")
+    }));
+  return { bancos, contas, extrato };
+}
 function normalizarDados(data){
   if(!data || typeof data !== "object") return data;
-  if(!Array.isArray(data.sales)) data.sales = [];
-  if(!Array.isArray(data.releases)) data.releases = [];
+  data.sales = (Array.isArray(data.sales) ? data.sales : [])
+    .filter(s => s && typeof s === "object");
+  data.releases = (Array.isArray(data.releases) ? data.releases : [])
+    .filter(r => r && typeof r === "object");
   if(!data.settings || typeof data.settings !== "object") data.settings = {};
+  data.financeiro = normalizarFinanceiro(data.financeiro);
   data.sales.forEach(s => {
-    if(!s || typeof s !== "object") return;
+    s.id = idSeguro(s.id);
+    s.produto = String(s.produto || "");
     s.cliente = String(s.cliente || "");
     s.contato = String(s.contato || "");
     s.valor = Number(s.valor) || 0;
+    s.forma = String(s.forma || "outro");
+    s.parcelas = Math.max(1, parseInt(s.parcelas) || 1);
+    s.parcelasPagas = Math.max(0, parseInt(s.parcelasPagas) || 0);
+    s.diaVencimento = Math.min(28, Math.max(1, parseInt(s.diaVencimento) || 10));
     s.dataVenda = String(s.dataVenda || "");
     s.proximoVencimento = String(s.proximoVencimento || "");
-    if(!Array.isArray(s.historico)) s.historico = [];
+    if(!["pendente","pago","cancelado"].includes(s.status)) s.status = "pendente";
+    s.obs = String(s.obs || "");
+    s.historico = (Array.isArray(s.historico) ? s.historico : [])
+      .filter(h => h && typeof h === "object")
+      .map(h => ({ ...h, data:String(h.data || ""), valor:Number(h.valor) || 0,
+        forma:String(h.forma || ""), obs:String(h.obs || "") }));
   });
   data.releases.forEach(r => {
-    if(!r || typeof r !== "object") return;
+    r.id = idSeguro(r.id);
+    r.vendaId = r.vendaId ? idSeguro(r.vendaId) : "";
+    r.produto = String(r.produto || "");
     r.empresa = String(r.empresa || "");
     r.contato = String(r.contato || "");
     r.usuario = String(r.usuario || "");
     r.senhaProvisoria = String(r.senhaProvisoria || "");
     r.validade = String(r.validade || "");
+    if(!["liberado","bloqueado"].includes(r.status)) r.status = "bloqueado";
+    r.obs = String(r.obs || "");
     if(!Array.isArray(r.bloqueios)) r.bloqueios = [];
+    r.bloqueios = r.bloqueios.filter(b => b && typeof b === "object")
+      .map(b => ({ data:String(b.data || ""), acao:String(b.acao || ""),
+        motivo:String(b.motivo || "") }));
     if(!Array.isArray(r.historico)) r.historico = [];
     if(!r.criadoEm){
       const doHistorico = r.historico.find(h => h && h.data);
@@ -367,8 +473,9 @@ function seedExamples(){
     releases:[{ id:uid(), exemplo:true, vendaId:s1.id, produto:"contemplapro", empresa:s1.cliente, contato:s1.contato,
       usuario:"consorcios-exemplo", senhaProvisoria:"exemplo123", validade:"", status:"liberado",
       criadoEm:s1.dataVenda, bloqueios:[], obs:"Liberação de exemplo." }],
+    financeiro:financeiroVazio(),
     settings:{ umamiId:"edcd4a9d-54f7-4445-bad4-718b1d083bc0", umamiUrl:"", umamiShareUrl:"", toleranciaDias:5,
-      excluidos:{ sales:{}, releases:{} } }
+      excluidos:{ sales:{}, releases:{}, bancos:{}, contas:{}, extrato:{} } }
   };
 }
 
@@ -482,6 +589,8 @@ function updateLoginFoot(){
       "(passo a passo no arquivo PASSO-A-PASSO-NUVEM.md).";
 }
 function updateCloudStatus(msg){
+  const lockBtn = document.getElementById("lock-btn");
+  if(lockBtn) lockBtn.textContent = cloudMode ? "🔒 Sair da nuvem" : "🔒 Bloquear painel";
   const el = document.getElementById("cloud-status");
   if(!el) return;
   el.innerHTML = cloudMode
@@ -555,14 +664,39 @@ async function fetchCloudData(){
     cloudRest("painel_liberacoes", "?select=id,dados&order=criado_em.asc"),
     cloudRest("painel_config", "?select=id,dados&id=eq.principal")
   ]);
+  // Financeiro em tabela própria (painel_financeiro). Se o SQL ainda não foi
+  // rodado, a tabela não existe: o painel NÃO quebra — vendas/liberações
+  // sincronizam normalmente e o financeiro fica só neste aparelho até rodar
+  // o supabase-financeiro.sql (aviso na aba Financeiro).
+  let financeiro = null;
+  try{
+    const rows = await cloudRest("painel_financeiro", "?select=id,dados&id=eq.principal");
+    financeiroCloudOk = true;
+    financeiroCloudError = "";
+    financeiro = (rows && rows[0] && rows[0].dados) || null;
+  }catch(e){
+    financeiroCloudOk = false;
+    financeiroCloudError = e.message || "tabela painel_financeiro não encontrada";
+  }
   return {
     sales: (sales || []).map(r => r.dados),
     releases: (releases || []).map(r => r.dados),
     settings: (configs && configs[0] && configs[0].dados) || null,
-    empty: !(sales && sales.length) && !(releases && releases.length)
+    financeiro,
+    empty: !(sales && sales.length) && !(releases && releases.length) && !financeiro
   };
 }
-async function pushTable(table, items){
+function juntarFinanceiro(remoto, local, excluidos){
+  const r = normalizarFinanceiro(remoto);
+  const l = normalizarFinanceiro(local);
+  return {
+    bancos: mergeById(r.bancos, l.bancos, excluidos.bancos),
+    contas: mergeById(r.contas, l.contas, excluidos.contas),
+    extrato: mergeById(r.extrato, l.extrato, excluidos.extrato)
+  };
+}
+
+async function pushTable(table, items, excluidosDoTipo){
   const rows = items.map(item => ({ id: String(item.id), dados: item }));
   // Sobe os itens e lista os ids existentes ao mesmo tempo (antes era em fila).
   const [, existingRaw] = await Promise.all([
@@ -575,30 +709,56 @@ async function pushTable(table, items){
   ]);
   const existing = existingRaw || [];
   const keep = new Set(rows.map(r => r.id));
-  const remove = existing.map(r => String(r.id)).filter(id => !keep.has(id));
+  // Só apaga da nuvem o que foi EXCLUÍDO de propósito (registro de exclusões).
+  // Antes apagava tudo que não estava local: uma venda criada pelo webhook
+  // entre a leitura do merge e este push sumia da nuvem sem ninguém excluir.
+  const lapides = excluidosDoTipo || {};
+  const desconhecidos = existing.map(r => String(r.id))
+    .filter(id => !keep.has(id) && !lapides[id]);
+  const remove = existing.map(r => String(r.id))
+    .filter(id => !keep.has(id) && lapides[id]);
   if(remove.length){
-    // Apaga todos os removidos numa chamada só.
     const list = remove.map(id => '"' + id.replace(/"/g, "") + '"').join(",");
     await cloudRest(table, "?id=in.(" + encodeURIComponent(list) + ")", { method:"DELETE" });
   }
+  return desconhecidos.length;
 }
 async function pushCloudData(){
-  // Item excluído nunca volta a subir; como ele fica fora da lista, o
-  // pushTable apaga a linha correspondente da nuvem.
+  // Item excluído nunca volta a subir; a lápide faz o push apagar a linha da nuvem.
   const excluidos = normalizarExcluidos(db.data.settings && db.data.settings.excluidos);
   const sales = (db.data.sales || []).filter(item => item && !excluidos.sales[String(item.id)]);
   const releases = (db.data.releases || []).filter(item => item && !excluidos.releases[String(item.id)]);
-  // Vendas, liberações e config sobem em paralelo (antes: um depois do outro).
-  await Promise.all([
-    pushTable("painel_vendas", sales),
-    pushTable("painel_liberacoes", releases),
+  const financeiro = normalizarFinanceiro(db.data.financeiro);
+  financeiro.bancos = financeiro.bancos.filter(i => !excluidos.bancos[String(i.id)]);
+  financeiro.contas = financeiro.contas.filter(i => !excluidos.contas[String(i.id)]);
+  financeiro.extrato = financeiro.extrato.filter(i => !excluidos.extrato[String(i.id)]);
+  const [novosVendas, novosLiberacoes] = await Promise.all([
+    pushTable("painel_vendas", sales, excluidos.sales),
+    pushTable("painel_liberacoes", releases, excluidos.releases),
     cloudRest("painel_config", "?on_conflict=owner_id,id", {
       method:"POST",
       headers:{ "Prefer":"resolution=merge-duplicates,return=minimal" },
       body: JSON.stringify([{ id:"principal", dados: db.data.settings || {} }])
     })
   ]);
+  const novosNaNuvem = (novosVendas || 0) + (novosLiberacoes || 0);
+  // Financeiro separado: se a tabela ainda não existe (SQL não rodado), não
+  // derruba a sincronização das vendas — só marca para avisar na aba.
+  try{
+    await cloudRest("painel_financeiro", "?on_conflict=id", {
+      method:"POST",
+      headers:{ "Prefer":"resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify([{ id:"principal", dados: financeiro }])
+    });
+    financeiroCloudOk = true;
+    financeiroCloudError = "";
+  }catch(e){
+    financeiroCloudOk = false;
+    financeiroCloudError = e.message || "tabela painel_financeiro não encontrada";
+  }
+  return novosNaNuvem;
 }
+
 function scheduleCloudSync(){
   updateCloudStatus("Salvando na nuvem…");
   clearTimeout(cloudSyncTimer);
@@ -624,8 +784,8 @@ function forcaDoItem(item){
    sincronizam: o merge ignora o id dos dois lados e o push apaga a linha
    da nuvem. Outro aparelho com cópia antiga também respeita a exclusão. */
 function normalizarExcluidos(excluidos){
-  const limpo = { sales:{}, releases:{} };
-  ["sales","releases"].forEach(tipo => {
+  const limpo = { sales:{}, releases:{}, bancos:{}, contas:{}, extrato:{} };
+  ["sales","releases","bancos","contas","extrato"].forEach(tipo => {
     const origem = excluidos && excluidos[tipo];
     if(origem && typeof origem === "object"){
       Object.keys(origem).forEach(id => {
@@ -639,7 +799,7 @@ function normalizarExcluidos(excluidos){
 function unirExcluidos(a, b){
   const uniao = normalizarExcluidos(a);
   const outro = normalizarExcluidos(b);
-  ["sales","releases"].forEach(tipo => {
+  ["sales","releases","bancos","contas","extrato"].forEach(tipo => {
     Object.keys(outro[tipo]).forEach(id => {
       uniao[tipo][id] = Math.max(uniao[tipo][id] || 0, outro[tipo][id]);
     });
@@ -660,7 +820,7 @@ function limparExclusao(tipo, id){
 }
 function settingsPadrao(){
   return { umamiId:"edcd4a9d-54f7-4445-bad4-718b1d083bc0", umamiUrl:"", umamiShareUrl:"",
-    toleranciaDias:5, excluidos:{ sales:{}, releases:{} } };
+    toleranciaDias:5, excluidos:{ sales:{}, releases:{}, bancos:{}, contas:{}, extrato:{} } };
 }
 // Ajustes do lado principal vencem nos campos comuns, mas o registro de
 // exclusões é sempre a união dos dois lados (excluir num aparelho vale no outro).
@@ -678,12 +838,25 @@ function mergeById(remoteItems, localItems, excluidosDoTipo){
   });
   (localItems || []).filter(item => item && !item.exemplo && !excluidos[String(item.id)]).forEach(item => {
     const remoto = byId.get(String(item.id));
-    // Local vence na edição comum; nuvem vence se estiver "mais avançada"
-    // (webhook confirmou pagamento/liberação enquanto o painel estava aberto).
-    if(!remoto || forcaDoItem(item) >= forcaDoItem(remoto)) byId.set(String(item.id), item);
+    if(!remoto){ byId.set(String(item.id), item); return; }
+    // Confirmação do webhook (pago/liberado, força bem maior) vence cópia
+    // antiga local. Fora isso, quem mexeu por último (atualizadoEm) vence —
+    // antes a cópia local sempre vencia e um aparelho desatualizado
+    // sobrescrevia a edição mais nova do outro aparelho.
+    const fLocal = forcaDoItem(item), fRemoto = forcaDoItem(remoto);
+    if(Math.abs(fLocal - fRemoto) >= 50){
+      if(fLocal > fRemoto) byId.set(String(item.id), item);
+      return;
+    }
+    const tLocal = Date.parse(item.atualizadoEm || "") || 0;
+    const tRemoto = Date.parse(remoto.atualizadoEm || "") || 0;
+    if(tLocal > tRemoto) byId.set(String(item.id), item);
+    else if(tLocal === tRemoto && fLocal >= fRemoto) byId.set(String(item.id), item);
   });
   return [...byId.values()];
 }
+function tocar(item){ if(item) item.atualizadoEm = new Date().toISOString(); return item; }
+
 async function syncCloudNow(manual){
   if(!cloudMode) return false;
   if(cloudSyncing){ cloudSyncQueued = true; return false; }
@@ -698,10 +871,11 @@ async function syncCloudNow(manual){
         db.data = {
           sales: mergeById(remote.sales, db.data.sales, settings.excluidos.sales),
           releases: mergeById(remote.releases, db.data.releases, settings.excluidos.releases),
+          financeiro: juntarFinanceiro(remote.financeiro, db.data.financeiro, settings.excluidos),
           settings
         };
         localStorage.setItem(STORE_KEY, JSON.stringify(db));
-        if(typeof renderAll === "function") renderAll();
+        if(typeof renderAll === "function") renderAll(true);
       }
     }
     if(cloudSyncBlocked){
@@ -715,18 +889,24 @@ async function syncCloudNow(manual){
       db.data = {
         sales: mergeById(remote.sales, db.data.sales, settings.excluidos.sales),
         releases: mergeById(remote.releases, db.data.releases, settings.excluidos.releases),
+        financeiro: juntarFinanceiro(remote.financeiro, db.data.financeiro, settings.excluidos),
         settings
       };
       localStorage.setItem(STORE_KEY, JSON.stringify(db));
       cloudSyncBlocked = false;
       cloudSyncError = "";
-      if(typeof renderAll === "function") renderAll();
+      if(typeof renderAll === "function") renderAll(true);
     }
-    await pushCloudData();
+    const novosNaNuvem = await pushCloudData();
+    // Venda/liberação criada no servidor durante esta sincronização (webhook):
+    // agenda outra rodada para puxar, em vez de esperar o próximo salvamento.
+    if(novosNaNuvem) cloudSyncQueued = true;
     cloudSyncBlocked = false;
     cloudSyncError = "";
-    updateCloudStatus("Dados sincronizados ✓");
-    if(manual) toast("Nuvem sincronizada ✓");
+    updateCloudStatus(financeiroCloudOk ? "Dados sincronizados ✓"
+      : "Vendas sincronizadas ✓ Financeiro só neste aparelho até rodar o SQL (aba Financeiro).");
+    if(manual) toast(financeiroCloudOk ? "Nuvem sincronizada ✓"
+      : "Vendas sincronizadas. Financeiro aguarda o SQL da tabela.");
     return true;
   }catch(e){
     cloudSyncError = e.message;
@@ -762,10 +942,11 @@ async function enterCloud(session){
       db.data = {
         sales: (db.data.sales || []).filter(s => !s.exemplo && !settings.excluidos.sales[String(s.id)]),
         releases: (db.data.releases || []).filter(r => !r.exemplo && !settings.excluidos.releases[String(r.id)]),
+        financeiro: normalizarFinanceiro(db.data.financeiro),
         settings
       };
       localStorage.setItem(STORE_KEY, JSON.stringify(db));
-      renderAll();
+      renderAll(true);
       await pushCloudData();
     } else {
       // Junta nuvem + aparelho: edição feita enquanto sincronizava não se perde.
@@ -773,14 +954,16 @@ async function enterCloud(session){
       db.data = {
         sales: mergeById(remote.sales, db.data.sales, settings.excluidos.sales),
         releases: mergeById(remote.releases, db.data.releases, settings.excluidos.releases),
+        financeiro: juntarFinanceiro(remote.financeiro, db.data.financeiro, settings.excluidos),
         settings
       };
       localStorage.setItem(STORE_KEY, JSON.stringify(db));
-      renderAll();
+      renderAll(true);
     }
     cloudSyncBlocked = false;
     cloudSyncError = "";
-    updateCloudStatus("Dados sincronizados ✓");
+    updateCloudStatus(financeiroCloudOk ? "Dados sincronizados ✓"
+      : "Vendas sincronizadas ✓ Financeiro só neste aparelho até rodar o SQL (aba Financeiro).");
     return true;
   }catch(e){
     if(e.status === 400 || e.status === 401){
@@ -1180,8 +1363,16 @@ function confirmModal(titulo, texto, botao, onConfirm){
   document.getElementById("modal-confirm").onclick = ()=>{ closeModal(); onConfirm(); };
 }
 async function copyText(texto, msg){
-  try{ await navigator.clipboard.writeText(texto); toast(msg || "Copiado."); }
-  catch(e){ toast("Não consegui copiar — selecione e copie manualmente."); }
+  try{ await navigator.clipboard.writeText(texto); toast(msg || "Copiado."); return; }
+  catch(e){ /* tenta o caminho antigo abaixo */ }
+  try{
+    const ta = document.createElement("textarea");
+    ta.value = texto; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand("copy");
+    ta.remove();
+    toast(ok ? (msg || "Copiado.") : "Não consegui copiar — selecione e copie manualmente.");
+  }catch(e){ toast("Não consegui copiar — selecione e copie manualmente."); }
 }
 
 /* ================= navegação ================= */
@@ -1190,12 +1381,19 @@ const VIEWS = [
   { id:"vendas",     label:"Vendas",     icon:"💰" },
   { id:"liberacoes", label:"Liberações", icon:"🔑" },
   { id:"empresas",   label:"Empresas",   icon:"🏢" },
+  { id:"financeiro", label:"Financeiro", icon:"🏦" },
   { id:"relatorio",  label:"Relatório",  icon:"📊" },
   { id:"trafego",    label:"Tráfego",    icon:"📈" },
   { id:"ajustes",    label:"Ajustes",    icon:"⚙️" }
 ];
 function go(view){
   currentView = VIEWS.some(v=>v.id===view) ? view : "resumo";
+  if(currentView === "empresas" && empresasState.status === "error"){
+    empresasState.status = "idle"; empresasState.attempted = false;
+  }
+  if(currentView === "trafego" && trafficState.status === "error"){
+    trafficState.status = "idle"; trafficState.attemptedPeriod = "";
+  }
   if(location.hash !== "#"+currentView) location.hash = currentView;
   renderAll();
   window.scrollTo({top:0});
@@ -1213,25 +1411,42 @@ window.addEventListener("hashchange", ()=>{
 });
 function renderNav(){
   const nAlert = alertas().filter(s=>daysUntil(s.proximoVencimento)<0).length;
+  const nFin = finContasVencidas().length;
   const html = VIEWS.map(v=>`
     <button class="${currentView===v.id?"active":""}" onclick="go('${v.id}')">
       <span class="ic">${v.icon}</span>${v.label}
       ${v.id==="vendas" && nAlert ? `<span class="badge">${nAlert}</span>` : ""}
+      ${v.id==="financeiro" && nFin ? `<span class="badge">${nFin}</span>` : ""}
     </button>`).join("");
   document.getElementById("side-nav").innerHTML = html;
   document.getElementById("bottom-nav").innerHTML = VIEWS.map(v=>`
     <button class="${currentView===v.id?"active":""}" onclick="go('${v.id}')">
       <span class="ic">${v.icon}</span>${v.label}
       ${v.id==="vendas" && nAlert ? `<span class="badge">${nAlert}</span>` : ""}
+      ${v.id==="financeiro" && nFin ? `<span class="badge">${nFin}</span>` : ""}
     </button>`).join("");
 }
-function renderAll(){
+function renderAll(preservarFormulario){
   normalizarDados(db.data);
   if(!VIEWS.some(v=>v.id===currentView)) currentView = "resumo";
+  // Sincronização/carregamento em segundo plano não pode apagar o que a
+  // pessoa está digitando: guarda valores dos campos e devolve depois.
+  let guardados = null, focoId = null, selInicio = null, selFim = null;
+  if(preservarFormulario){
+    guardados = {};
+    document.querySelectorAll("#views input[id], #views select[id], #views textarea[id]")
+      .forEach(el => { guardados[el.id] = { valor: el.value, marcado: el.checked, tipo: el.type }; });
+    const ativo = document.activeElement;
+    if(ativo && ativo.id && guardados[ativo.id]){
+      focoId = ativo.id;
+      try{ selInicio = ativo.selectionStart; selFim = ativo.selectionEnd; }catch(e){}
+    }
+  }
   // Monta só a aba aberta (antes montava as 6 a cada tela; o Tráfego/Umami
   // só carrega quando a aba Tráfego é aberta).
   const builders = { resumo:viewResumo, vendas:viewVendas, liberacoes:viewLiberacoes,
-    empresas:viewEmpresas, relatorio:viewRelatorio, trafego:viewTrafego, ajustes:viewAjustes };
+    empresas:viewEmpresas, financeiro:viewFinanceiro, relatorio:viewRelatorio,
+    trafego:viewTrafego, ajustes:viewAjustes };
   // Monta o conteúdo ANTES de destacar o menu: se uma aba quebrar, menu e
   // conteúdo nunca dessincronizam (bug 19/12/2026: Liberações destacada com
   // a tela de Vendas por baixo). Em erro, a aba abre com aviso honesto.
@@ -1253,9 +1468,24 @@ function renderAll(){
   try{
     if(currentView === "vendas"){ onFormaChange(); onProdutoChange(true); }
   }catch(e){ console.error("Erro ao preparar a aba Vendas", e); }
+  if(guardados){
+    Object.entries(guardados).forEach(([id, g]) => {
+      const el = document.getElementById(id);
+      if(!el || g.tipo === "file") return;
+      if(g.tipo === "checkbox" || g.tipo === "radio") el.checked = g.marcado;
+      else if(el.value !== g.valor) el.value = g.valor;
+    });
+    if(currentView === "vendas"){ try{ onFormaChange(); }catch(e){} }
+    if(focoId){
+      const el = document.getElementById(focoId);
+      if(el){ el.focus({ preventScroll:true });
+        try{ if(selInicio != null) el.setSelectionRange(selInicio, selFim); }catch(e){} }
+    }
+  }
   if(currentView === "trafego") queueMicrotask(()=>loadTraffic(false));
   if(currentView === "empresas") queueMicrotask(()=>loadEmpresas(false));
 }
+
 function topbar(titulo, sub){
   return `<div class="topbar"><h1>${esc(titulo)}</h1><div class="sub">${esc(sub)}</div></div>`;
 }
@@ -1280,7 +1510,7 @@ function viewResumo(){
     ${topbar("Resumo", "Suas vendas Tá ConferidoPro de relance — "+fmtDate(t))}
     ${exemploBanner()}
     <div class="grid kpis">
-      <div class="card kpi g"><small>Recebido no mês</small><div class="val in">${fmtMoney(recebidoMes)}</div><div class="hint">confirmado por você</div></div>
+      <div class="card kpi g"><small>Recebido no mês</small><div class="val in">${fmtMoney(recebidoMes)}</div><div class="hint">confirmado (manual ou webhook)</div></div>
       <div class="card kpi a"><small>A receber</small><div class="val warn">${fmtMoney(aReceber)}</div><div class="hint">${vencidas.length} vencido(s)</div></div>
       <div class="card kpi"><small>Receita recorrente</small><div class="val">${fmtMoney(receitaRecorrente())}<span style="font-size:15px;color:var(--muted)">/mês</span></div><div class="hint">assinaturas ativas</div></div>
       <div class="card kpi g"><small>Clientes ativos</small><div class="val">${clientesAtivos()}</div><div class="hint">com acesso liberado</div></div>
@@ -1295,6 +1525,11 @@ function viewResumo(){
     ${!vencidas.length && !aVencer.length ? `
       <div class="notice green" style="margin-top:20px"><b>Nada vencido nem vencendo nesta semana.</b>
       Cadastre uma venda em Vendas quando fechar com um cliente.</div>` : ""}
+    ${finContasVencidas().length ? `
+      <div class="notice amber" style="margin-top:16px"><b>Financeiro:</b>
+      ${finContasVencidas().length} conta(s) vencida(s) —
+      a pagar ${fmtMoney(finContasVencidas().filter(c=>c.tipo==="pagar").reduce((a,c)=>a+c.valor,0))}.
+      <button style="font-weight:800;text-decoration:underline;color:inherit" onclick="go('financeiro')">Abrir o Financeiro</button></div>` : ""}
 
     <div class="section-title">Últimas vendas <span class="spacer"></span>
       <button class="btn green small" onclick="go('vendas');setTimeout(()=>document.getElementById('sale-cliente')?.focus(),80)">+ Nova venda</button></div>
@@ -1366,7 +1601,7 @@ function viewVendas(){
   else if(saleFilter === "cancelado") list = list.filter(s=>s.status==="cancelado");
 
   return `
-    ${topbar("Vendas e financeiro", "Só dinheiro: gerar link, cadastrar venda manual, confirmar recebimento e cobrar. Acesso fica em Liberações.")}
+    ${topbar("Vendas", "Só dinheiro das vendas: gerar link, cadastrar venda manual, confirmar recebimento e cobrar. Acesso fica em Liberações; conciliação e contas da empresa, no Financeiro.")}
     ${exemploBanner()}
 
     <div class="card">
@@ -1410,7 +1645,7 @@ function viewVendas(){
       ${checkoutTest.status==="error" ? `
       <div class="notice amber" style="margin-top:12px"><b>Não consegui gerar o link.</b><br>${esc(checkoutTest.error)}</div>` : ""}
     </div>
-    <div class="card">
+    <div class="card" id="sale-form-card">
       <div class="section-title" style="margin-top:0">${editing ? "Editar venda" : "2 · Cadastrar venda manual"}</div>
       <div class="form-grid">
         <div class="field"><label>Produto</label>
@@ -1462,8 +1697,8 @@ async function gerarLinkPagamentoTeste(){
   const email = document.getElementById("checkout-email").value.trim();
   const contato = document.getElementById("checkout-contato").value.trim();
   const aceiteTermos = document.getElementById("checkout-termos").checked;
-  if(!cloudConfigured()){ checkoutTest = { ...checkoutTest, plano, empresa, email, contato, termos:aceiteTermos, status:"error", url:"", vendaId:"",
-    error:"A nuvem não está configurada neste aparelho (config.js). Entre no painel publicado com email." }; renderAll(); return; }
+  if(!cloudConfigured() || !cloudMode){ checkoutTest = { ...checkoutTest, plano, empresa, email, contato, termos:aceiteTermos, status:"error", url:"", vendaId:"",
+    error:"Entre no painel com email (nuvem) para gerar o link. No modo local ele não gera." }; renderAll(true); return; }
   if(empresa.length < 2){ toast("Informe a empresa/cliente de teste."); document.getElementById("checkout-empresa").focus(); return; }
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){ toast("Informe um email válido do comprador de teste."); document.getElementById("checkout-email").focus(); return; }
   if(!aceiteTermos){ toast("Marque o aceite dos termos para gerar o link."); return; }
@@ -1494,6 +1729,7 @@ async function gerarLinkPagamentoTeste(){
           remote.settings && remote.settings.excluidos);
         db.data.sales = mergeById(remote.sales, db.data.sales, excluidos.sales);
         db.data.releases = mergeById(remote.releases, db.data.releases, excluidos.releases);
+        db.data.financeiro = juntarFinanceiro(remote.financeiro, db.data.financeiro, excluidos);
         saveDb();
       }catch(e){ /* link continua válido; sincronizar depois */ }
     }
@@ -1503,7 +1739,7 @@ async function gerarLinkPagamentoTeste(){
       error: (e && e.message && !/failed to fetch/i.test(e.message)) ? e.message
         : "Falha de conexão com a função criar-pagamento. Confira se ela foi publicada (e republicada com o CORS do painel) e tente de novo." };
   }
-  renderAll();
+  renderAll(true);
 }
 function onProdutoChange(keep){
   const sel = document.getElementById("sale-produto");
@@ -1530,7 +1766,7 @@ function saveSale(){
   const contato = document.getElementById("sale-contato").value.trim();
   const valor = parseFloat(document.getElementById("sale-valor").value) || 0;
   const forma = document.getElementById("sale-forma").value;
-  const parcelas = forma==="parcelado" ? Math.max(2, parseInt(document.getElementById("sale-parcelas").value)||2) : 1;
+  const parcelas = forma==="parcelado" ? Math.min(24, Math.max(2, parseInt(document.getElementById("sale-parcelas").value)||2)) : 1;
   const dia = Math.min(28, Math.max(1, parseInt(document.getElementById("sale-dia").value)||10));
   const dataVenda = document.getElementById("sale-data").value || todayISO();
   let vencimento = document.getElementById("sale-vencimento").value || todayISO();
@@ -1548,26 +1784,29 @@ function saveSale(){
     Object.assign(s, { produto, cliente, contato, valor, forma, parcelas, diaVencimento:dia,
       dataVenda, obs, exemplo:false,
       proximoVencimento: s.status==="pago" ? s.proximoVencimento : vencimento });
+    tocar(s);
     editingSaleId = null;
     toast("Venda atualizada.");
   } else {
-    db.data.sales.unshift({ id:uid(), exemplo:false, produto, cliente, contato, valor, forma,
+    db.data.sales.unshift(tocar({ id:uid(), exemplo:false, produto, cliente, contato, valor, forma,
       parcelas, parcelasPagas:0, diaVencimento:dia, dataVenda, proximoVencimento:vencimento,
-      status:"pendente", obs, historico:[] });
+      status:"pendente", obs, historico:[] }));
     toast("Venda cadastrada. Quando o cliente pagar, confirme o recebimento.");
   }
   saveDb(); renderAll();
 }
 function editSale(id){
   editingSaleId = id; go("vendas");
-  window.scrollTo({top:0, behavior:"smooth"});
+  setTimeout(()=>document.getElementById("sale-form-card")
+    ?.scrollIntoView({behavior:"smooth", block:"start"}), 80);
 }
 function deleteSale(id){
   const s = db.data.sales.find(x=>x.id===id);
   if(!s) return;
   confirmModal("Excluir venda?",
-    `A venda de <b>${esc(s.cliente)}</b> (${fmtMoney(s.valor)}) e o histórico dela serão apagados do painel e da nuvem. A liberação vinculada, se houver, continua existindo.`,
+    `A venda de <b>${esc(s.cliente)}</b> (${fmtMoney(s.valor)}) e o histórico dela serão apagados do painel e da nuvem. A liberação vinculada, se houver, continua existindo. Ela também sai da conciliação do Financeiro: item do extrato conferido com ela volta a pendente.`,
     "Excluir venda", ()=>{
+      finDesvincularExtrato(ref => ref.startsWith("venda:" + id + ":"));
       registrarExclusao("sales", id);
       db.data.sales = db.data.sales.filter(x=>x.id!==id);
       if(editingSaleId===id) editingSaleId=null;
@@ -1577,12 +1816,21 @@ function deleteSale(id){
 }
 function cancelSale(id){
   const s = db.data.sales.find(x=>x.id===id);
+  if(!s) return;
+  const rel = db.data.releases.find(r=>r.vendaId===id);
   confirmModal("Cancelar venda?",
-    `A venda de <b>${esc(s.cliente)}</b> fica registrada como cancelada, sem apagar o histórico.`,
+    `A venda de <b>${esc(s.cliente)}</b> fica registrada como cancelada, sem apagar o histórico.` +
+    (rel ? " A liberação de acesso continua como está — bloqueie em Liberações se for o caso." : "") +
+    " Recebimentos dela saem da conciliação do Financeiro e o item do extrato conferido volta a pendente.",
     "Cancelar venda", ()=>{
-      s.status = "cancelado"; saveDb(); renderAll(); toast("Venda cancelada e registrada.");
+      const atual = db.data.sales.find(x=>x.id===id);
+      if(!atual) return;
+      finDesvincularExtrato(ref => ref.startsWith("venda:" + id + ":"));
+      atual.status = "cancelado"; tocar(atual);
+      saveDb(); renderAll(); toast("Venda cancelada e registrada.");
     });
 }
+
 function confirmPayment(id){
   const s = db.data.sales.find(x=>x.id===id);
   const prod = PRODUTOS[s.produto];
@@ -1603,6 +1851,10 @@ function confirmPayment(id){
       <button class="btn ghost" onclick="closeModal()">Voltar</button>
     </div>`);
   document.getElementById("pay-confirm").onclick = ()=>{
+    // Rebusca a venda: uma sincronização com o modal aberto troca os objetos
+    // e confirmar no objeto antigo perderia o recebimento.
+    const s = db.data.sales.find(x=>x.id===id);
+    if(!s){ closeModal(); toast("Esta venda não está mais no painel."); return; }
     const valor = parseFloat(document.getElementById("pay-valor").value) || 0;
     const data = document.getElementById("pay-data").value || todayISO();
     if(valor <= 0){ toast("Informe o valor recebido."); return; }
@@ -1619,6 +1871,7 @@ function confirmPayment(id){
         if(rel.status === "bloqueado"){
           rel.status = "liberado";
           rel.bloqueios.push({ data:todayISO(), acao:"reativado", motivo:"Pagamento confirmado" });
+          tocar(rel);
           msg += " Acesso reativado.";
         }
       }
@@ -1629,6 +1882,7 @@ function confirmPayment(id){
     } else {
       s.status = "pago"; s.proximoVencimento = "";
     }
+    tocar(s);
     saveDb(); closeModal(); renderAll(); toast(msg);
     const rel = db.data.releases.find(r=>r.vendaId===s.id);
     if(!rel && s.status !== "cancelado"){
@@ -1674,11 +1928,11 @@ function criarLiberacao(saleId){
   if(!s) return;
   if(db.data.releases.some(r=>r.vendaId===saleId)){ toast("Esta venda já tem liberação."); return; }
   const validade = s.forma==="recorrencia" && s.proximoVencimento ? s.proximoVencimento : "";
-  db.data.releases.unshift({
+  db.data.releases.unshift(tocar({
     id:uid(), exemplo:false, vendaId:s.id, produto:s.produto, empresa:s.cliente, contato:s.contato,
     usuario:slugify(s.cliente), senhaProvisoria:randomToken(4).toLowerCase()+Math.floor(1000+Math.random()*9000),
     validade, status:"liberado", criadoEm:todayISO(), bloqueios:[], obs:""
-  });
+  }));
   pendingReleaseSaleId = null;
   saveDb(); renderAll();
   toast("Acesso liberado. Envie a credencial ao cliente.");
@@ -1819,6 +2073,7 @@ function saveRelease(){
   r.validade = document.getElementById("rel-validade").value || "";
   r.obs = document.getElementById("rel-obs").value.trim();
   r.exemplo = false;
+  tocar(r);
   editingReleaseId = null;
   saveDb(); renderAll(); toast("Liberação atualizada.");
 }
@@ -1853,20 +2108,1037 @@ function blockRelease(id){
       <button class="btn ghost" onclick="closeModal()">Voltar</button>
     </div>`);
   document.getElementById("block-confirm").onclick = ()=>{
+    const r = db.data.releases.find(x=>x.id===id);
+    if(!r){ closeModal(); return; }
     r.status = "bloqueado";
     r.bloqueios = r.bloqueios || [];
     r.bloqueios.push({ data:todayISO(), acao:"bloqueado",
       motivo:document.getElementById("block-motivo").value.trim() || "Bloqueio manual" });
+    tocar(r);
     saveDb(); closeModal(); renderAll();
     toast("Bloqueio registrado. Avise o cliente no WhatsApp.");
   };
 }
 function unblockRelease(id){
   const r = db.data.releases.find(x=>x.id===id);
+  if(!r) return;
   r.status = "liberado";
   r.bloqueios = r.bloqueios || [];
   r.bloqueios.push({ data:todayISO(), acao:"reativado", motivo:"Reativação manual" });
+  tocar(r);
   saveDb(); renderAll(); toast("Acesso reativado.");
+}
+
+/* ================= financeiro da empresa (aba única) =================
+   Conciliação bancária, contas a pagar/receber e cadastro de bancos numa
+   aba só, no padrão Gestão Pro/ContemplaPro Caixa: Lançamento Bancário e
+   Cadastro de bancos sempre abertos com título em negrito, extrato x
+   lançamentos do sistema, só botão Conferido, ver conferidos/desfazer,
+   editar/excluir os dois lados, OFX, relatório PDF/Excel.
+   Venda só entra na conciliação depois de PAGA: cada recebimento do
+   histórico da venda vira um lançamento de entrada do sistema, com
+   cliente, produto, forma e data. Venda pendente não aparece aqui.
+   Excluir a venda tira o lançamento e o item do extrato conferido com
+   ela volta a pendente. */
+const FIN_CATS_PAGAR = ["Fornecedores","Impostos e taxas","Aluguel","Energia, água e internet",
+  "Telefone","Salários e encargos","Marketing","Sistemas e assinaturas","Transporte","Outras despesas"];
+const FIN_CATS_RECEBER = ["Vendas de sistemas","Serviços","Assinaturas","Outras receitas"];
+function fin(){ return normalizarFinanceiro(db.data.financeiro); }
+function finBancoNome(id){
+  const b = fin().bancos.find(x => x.id === id);
+  return b ? b.nome : "";
+}
+function finParseMoney(texto){
+  let s = String(texto ?? "").trim().replace(/\s/g,"").replace(/^R\$/i,"");
+  if(!s) return 0;
+  let neg = false;
+  if(s.startsWith("-")){ neg = true; s = s.slice(1); }
+  const lastDot = s.lastIndexOf("."), lastComma = s.lastIndexOf(",");
+  if(lastDot >= 0 && lastComma >= 0){
+    if(lastComma > lastDot) s = s.replace(/\./g,"").replace(",",".");
+    else s = s.replace(/,/g,"");
+  } else if(lastComma >= 0) s = s.replace(",",".");
+  const v = parseFloat(s);
+  return Number.isFinite(v) ? Math.round((neg ? -v : v) * 100) / 100 : 0;
+}
+function finValorInput(v){
+  return Math.abs(Number(v) || 0).toLocaleString("pt-BR",
+    { minimumFractionDigits:2, maximumFractionDigits:2 });
+}
+function finContaStatus(c){
+  if(c.pagoEm) return { key:"baixada", label:(c.tipo === "pagar" ? "Paga em " : "Recebida em ") + fmtDate(c.pagoEm), cls:"ok" };
+  const d = daysUntil(c.vencimento);
+  if(c.vencimento && d < 0) return { key:"vencida", label:"Vencida há " + Math.abs(d) + " dia(s)", cls:"late" };
+  if(c.vencimento && d === 0) return { key:"hoje", label:"Vence hoje", cls:"soon" };
+  if(c.vencimento && d <= 7) return { key:"avencer", label:"Vence em " + d + " dia(s)", cls:"soon" };
+  return { key:"aberta", label:"Aberta", cls:"info" };
+}
+function finContasVencidas(){
+  return fin().contas.filter(c => !c.pagoEm && c.vencimento && daysUntil(c.vencimento) < 0);
+}
+/* Lançamentos do sistema que podem conferir com o extrato:
+   contas baixadas + recebimentos de vendas pagas (pendente não entra). */
+function finLancamentosSistema(){
+  const itens = [];
+  fin().contas.filter(c => c.pagoEm).forEach(c => {
+    itens.push({
+      ref:"conta:" + c.id, origem:"conta", contaId:c.id,
+      valor:(c.tipo === "receber" ? 1 : -1) * (c.valorPago != null ? c.valorPago : c.valor),
+      data:c.pagoEm, bancoId:c.bancoId || "",
+      titulo:(c.quem || "Sem nome") + (c.descricao ? " — " + c.descricao : ""),
+      detalhe:"Conta a " + (c.tipo === "receber" ? "receber" : "pagar") +
+        " · categoria " + (c.categoria || "—") + " · vencimento " + fmtDate(c.vencimento) +
+        " · baixa em " + fmtDate(c.pagoEm) + (c.bancoId ? " · banco " + finBancoNome(c.bancoId) : "")
+    });
+  });
+  db.data.sales.filter(s => s.status !== "cancelado").forEach(s => {
+    const prod = PRODUTOS[s.produto] || { nome:s.produto };
+    const vistos = {};
+    (s.historico || []).forEach(h => {
+      if(!h.data || !(Number(h.valor) > 0)) return;
+      const base = h.refMp ? "mp-" + idSeguro(h.refMp)
+        : [h.data, Math.round(Number(h.valor) * 100), h.forma || ""].join("-");
+      vistos[base] = (vistos[base] || 0) + 1;
+      const chave = base + (vistos[base] > 1 ? "-" + vistos[base] : "");
+      itens.push({
+        ref:"venda:" + s.id + ":" + chave, origem:"venda", vendaId:s.id,
+        valor:Number(h.valor), data:h.data, bancoId:"",
+        titulo:s.cliente + " — " + prod.nome,
+        detalhe:"Venda paga · cliente/empresa " + s.cliente + " · produto " + prod.nome +
+          " · forma " + (FORMAS[h.forma] || h.forma || "—") +
+          " · recebido em " + fmtDate(h.data) + " · venda de " + fmtDate(s.dataVenda) +
+          (s.checkout && s.checkout.valorCobrado != null &&
+            Math.round(Number(s.checkout.valorCobrado) * 100) !== Math.round(Number(h.valor) * 100)
+            ? " · cobrado no checkout " + fmtMoney(s.checkout.valorCobrado) + " (ambiente " +
+              (s.checkout.ambiente || "teste") + ")" : "")
+      });
+    });
+  });
+  return itens.sort((a,b) => String(a.data).localeCompare(String(b.data)));
+}
+function finSistemaRef(e){
+  if(e.sistemaRef) return String(e.sistemaRef);
+  return e.contaId ? "conta:" + e.contaId : "";
+}
+/* Conferido de verdade só se o lançamento do sistema ainda existe.
+   Venda excluída/cancelada ou conta excluída/reaberta: volta a pendente. */
+function finExtratoEfetivo(){
+  const sistema = finLancamentosSistema();
+  const refs = new Set(sistema.map(i => i.ref));
+  return fin().extrato.map(e => {
+    const ref = finSistemaRef(e);
+    const valido = e.conferido && (!ref || refs.has(ref));
+    return { ...e, sistemaRef:ref, conferidoEfetivo:valido };
+  });
+}
+function finSugestoes(pendentes, sistema){
+  const usados = new Set(finExtratoEfetivo()
+    .filter(e => e.conferidoEfetivo && e.sistemaRef).map(e => e.sistemaRef));
+  const mapa = new Map();
+  for(const e of pendentes){
+    const cents = Math.round(Math.abs(e.valor) * 100);
+    const cands = sistema.filter(i =>
+      Math.round(Math.abs(i.valor) * 100) === cents &&
+      (e.valor >= 0) === (i.valor >= 0) && !usados.has(i.ref) &&
+      (!e.bancoId || !i.bancoId || e.bancoId === i.bancoId));
+    if(!cands.length) continue;
+    const dist = i => Math.abs((Date.parse(i.data) || 0) - (Date.parse(e.data) || 0));
+    cands.sort((a,b) => dist(a) - dist(b));
+    mapa.set(e.id, cands[0]);
+    usados.add(cands[0].id || cands[0].ref);
+  }
+  return mapa;
+}
+function finDesvincularExtrato(predicado){
+  let mudou = false;
+  db.data.financeiro.extrato.forEach(e => {
+    if(e.conferido && predicado(finSistemaRef(e))){
+      e.conferido = false; e.contaId = ""; e.sistemaRef = "";
+      tocar(e); mudou = true;
+    }
+  });
+  return mudou;
+}
+
+/* ---------- OFX (mesmo parser do Gestão Pro) ---------- */
+function finOfxNormDesc(s){
+  return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g,"")
+    .toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
+}
+function finOfxDecodeEntities(s){
+  return String(s || "")
+    .replace(/&#(\d+);/g,(m,n) => String.fromCharCode(+n))
+    .replace(/&#x([0-9a-f]+);/gi,(m,n) => String.fromCharCode(parseInt(n,16)))
+    .replace(/&quot;/gi,'"').replace(/&apos;/gi,"'")
+    .replace(/&lt;/gi,"<").replace(/&gt;/gi,">").replace(/&amp;/gi,"&");
+}
+function finOfxField(block,tag){
+  const m = block.match(new RegExp("<" + tag + ">\\s*([^<\\r\\n]*)","i"));
+  return m ? finOfxDecodeEntities(m[1]).trim() : "";
+}
+function finOfxParseDate(raw){
+  const m = String(raw || "").match(/(\d{4})(\d{2})(\d{2})/);
+  if(!m) return null;
+  const dt = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  if(dt.getUTCFullYear() !== +m[1] || dt.getUTCMonth() !== +m[2] - 1 || dt.getUTCDate() !== +m[3]) return null;
+  return m[1] + "-" + m[2] + "-" + m[3];
+}
+function finOfxParseAmount(raw){
+  let s = String(raw || "").trim().replace(/\s/g,"").replace(/^R\$/i,"");
+  if(!s) return null;
+  let neg = false;
+  if(s.startsWith("(") && s.endsWith(")")){ neg = true; s = s.slice(1,-1); }
+  if(s.startsWith("-")){ neg = true; s = s.slice(1); }
+  else if(s.startsWith("+")) s = s.slice(1);
+  const lastDot = s.lastIndexOf("."), lastComma = s.lastIndexOf(",");
+  if(lastDot >= 0 && lastComma >= 0){
+    if(lastComma > lastDot) s = s.replace(/\./g,"").replace(",",".");
+    else s = s.replace(/,/g,"");
+  } else if(lastComma >= 0) s = s.replace(",",".");
+  if(!/^\d+(\.\d+)?$/.test(s)) return null;
+  return Math.round((neg ? -parseFloat(s) : parseFloat(s)) * 100) / 100;
+}
+const FIN_OFX_DEBIT = ["DEBIT","PAYMENT","FEE","SRVCHG","CHECK","ATM","POS","DIRECTDEBIT","REPEATPMT","CASH"];
+function finParseOFX(text){
+  const src = String(text || "");
+  if(!/<OFX[\s>]/i.test(src) && !/<STMTTRN>/i.test(src))
+    throw new Error("Esse arquivo não parece um extrato OFX do banco.");
+  const blocks = src.split(/<STMTTRN>/i).slice(1);
+  if(!blocks.length) throw new Error("Não encontrei lançamentos (STMTTRN) nesse arquivo OFX.");
+  const items = []; let skipped = 0;
+  for(const rawBlock of blocks){
+    const block = rawBlock.split(/<\/STMTTRN>|<\/BANKTRANLIST>/i)[0];
+    const date = finOfxParseDate(finOfxField(block,"DTPOSTED") || finOfxField(block,"DTUSER") || finOfxField(block,"DTAVAIL"));
+    let value = finOfxParseAmount(finOfxField(block,"TRNAMT"));
+    const type = (finOfxField(block,"TRNTYPE") || "").toUpperCase();
+    if(!date || value === null){ skipped++; continue; }
+    if(value > 0 && FIN_OFX_DEBIT.includes(type)) value = -value;
+    const memo = finOfxField(block,"MEMO"), name = finOfxField(block,"NAME");
+    let desc;
+    if(memo && name && finOfxNormDesc(memo) !== finOfxNormDesc(name) &&
+       !finOfxNormDesc(memo).includes(finOfxNormDesc(name)) &&
+       !finOfxNormDesc(name).includes(finOfxNormDesc(memo))) desc = memo + " — " + name;
+    else desc = memo || name;
+    if(!desc){
+      const chk = finOfxField(block,"CHECKNUM");
+      desc = chk ? "Documento " + chk : "Lançamento do extrato";
+    }
+    items.push({ date, desc:desc.replace(/\s+/g," ").trim(), value,
+      type:type || (value >= 0 ? "CREDIT" : "DEBIT"), fitid:finOfxField(block,"FITID") || "" });
+  }
+  if(!items.length)
+    throw new Error("Encontrei o arquivo OFX, mas nenhum lançamento válido (com data e valor) para importar.");
+  items.sort((a,b) => a.date.localeCompare(b.date));
+  return { items, skipped };
+}
+function finDecodeOfxBytes(buf){
+  const bytes = new Uint8Array(buf);
+  if(bytes[0] === 0xFF && bytes[1] === 0xFE) return new TextDecoder("utf-16le").decode(bytes);
+  if(bytes[0] === 0xFE && bytes[1] === 0xFF) return new TextDecoder("utf-16be").decode(bytes);
+  const head = new TextDecoder("windows-1252").decode(bytes.slice(0,2048));
+  if(/CHARSET:\s*(1252|ISO-8859)/i.test(head)) return new TextDecoder("windows-1252").decode(bytes);
+  try{ return new TextDecoder("utf-8",{ fatal:true }).decode(bytes); }
+  catch(e){ return new TextDecoder("windows-1252").decode(bytes); }
+}
+async function finHandleOfxFile(input){
+  const file = input.files && input.files[0];
+  input.value = "";
+  if(!file) return;
+  finOfxError = "";
+  try{
+    if(file.size > 10 * 1024 * 1024)
+      throw new Error("Arquivo muito grande para um extrato OFX (acima de 10 MB). Confira se escolheu o arquivo certo.");
+    const { items, skipped } = finParseOFX(finDecodeOfxBytes(await file.arrayBuffer()));
+    const keyOf = e => e.data + "|" + Math.round(e.valor * 100) + "|" + finOfxNormDesc(e.descricao);
+    const existentes = new Set(fin().extrato.map(keyOf));
+    const fitExistentes = new Set(fin().extrato.map(e => e.fitid).filter(Boolean));
+    const vistos = new Set(), fitVistos = new Set();
+    const marcados = items.map(it => {
+      const chave = it.date + "|" + Math.round(it.value * 100) + "|" + finOfxNormDesc(it.desc);
+      let dupReason = "";
+      if(it.fitid && fitExistentes.has(it.fitid)) dupReason = "Já importado antes";
+      else if(existentes.has(chave)) dupReason = "Já existe no extrato";
+      else if((it.fitid && fitVistos.has(it.fitid)) || vistos.has(chave)) dupReason = "Repetido neste arquivo";
+      vistos.add(chave); if(it.fitid) fitVistos.add(it.fitid);
+      return { ...it, dup:!!dupReason, dupReason, selected:!dupReason };
+    });
+    finOfxPreview = { fileName:file.name, skipped, items:marcados };
+  }catch(err){
+    finOfxPreview = null;
+    finOfxError = (err && err.message) || "Não consegui ler esse arquivo.";
+  }
+  renderAll();
+  const alvo = document.getElementById("fin-ofx-preview") || document.getElementById("fin-ofx-erro");
+  if(alvo) alvo.scrollIntoView({ behavior:"smooth", block:"start" });
+  if(finOfxError) toast("Não consegui importar esse arquivo. Veja o aviso na tela.");
+}
+function finOfxToggle(idx, checked){
+  if(finOfxPreview && finOfxPreview.items[idx]) finOfxPreview.items[idx].selected = checked;
+  const sel = finOfxPreview ? finOfxPreview.items.filter(i => i.selected) : [];
+  const sum = document.getElementById("fin-ofx-summary");
+  const btn = document.getElementById("fin-ofx-confirm");
+  if(sum) sum.innerHTML = "<b>" + sel.length + " de " + finOfxPreview.items.length + " selecionados</b>";
+  if(btn){ btn.disabled = !sel.length;
+    btn.textContent = sel.length ? "Importar " + sel.length + " lançamento(s)" : "Selecione ao menos um lançamento"; }
+}
+function finOfxSetAll(on){
+  if(!finOfxPreview) return;
+  finOfxPreview.items.forEach(i => { i.selected = on && !i.dup; });
+  renderAll(true);
+}
+function finConfirmOfxImport(){
+  if(!finOfxPreview) return;
+  const sel = finOfxPreview.items.filter(i => i.selected);
+  if(!sel.length) return;
+  const banco = fin().bancos.find(b => b.id === finOfxBancoId) || fin().bancos[0] || null;
+  sel.forEach(i => {
+    db.data.financeiro.extrato.push(tocar({
+      id:uid(), bancoId:banco ? banco.id : "", bancoNome:banco ? banco.nome : "",
+      descricao:i.desc, valor:i.value, data:i.date, conferido:false,
+      contaId:"", sistemaRef:"", fitid:i.fitid || "", origem:"ofx",
+      criadoEm:todayISO()
+    }));
+  });
+  finOfxPreview = null; finOfxError = "";
+  saveDb(); renderAll();
+  toast("Extrato importado: " + sel.length + " lançamento(s). Confira com os lançamentos do sistema.");
+  const alvo = document.getElementById("fin-conciliacao");
+  if(alvo) alvo.scrollIntoView({ behavior:"smooth", block:"start" });
+}
+
+/* ---------- ações do financeiro ---------- */
+function finSetOrigem(o){ finOrigem = o; renderAll(true); }
+function finSalvarLancamento(){
+  const valor = Math.abs(finParseMoney(document.getElementById("fin-valor").value));
+  const descricao = document.getElementById("fin-descricao").value.trim();
+  const data = document.getElementById("fin-data").value || todayISO();
+  if(!descricao){ toast("Informe a descrição."); document.getElementById("fin-descricao").focus(); return; }
+  if(!(valor > 0)){ toast("Informe o valor."); document.getElementById("fin-valor").focus(); return; }
+  if(editingExtratoId){
+    const e = db.data.financeiro.extrato.find(x => x.id === editingExtratoId);
+    if(!e){ editingExtratoId = null; renderAll(); return; }
+    const entrada = document.getElementById("fin-tipo").value === "entrada";
+    const novoValor = entrada ? valor : -valor;
+    const mudou = Math.round(e.valor * 100) !== Math.round(novoValor * 100);
+    const aplicar = () => {
+      e.descricao = descricao; e.valor = novoValor; e.data = data;
+      e.bancoId = document.getElementById("fin-banco").value || "";
+      e.bancoNome = finBancoNome(e.bancoId);
+      if(e.conferido && mudou){ e.conferido = false; e.contaId = ""; e.sistemaRef = ""; }
+      tocar(e); editingExtratoId = null;
+      saveDb(); renderAll();
+      toast(mudou ? "Item do extrato atualizado. Confira de novo nos pendentes." : "Item do extrato atualizado.");
+    };
+    if(e.conferido && mudou)
+      confirmModal("Editar item conferido?",
+        "Mudar o valor/tipo de um item <b>conferido</b> desfaz a conferência e ele volta para os pendentes.",
+        "Editar e desfazer conferência", aplicar);
+    else aplicar();
+    return;
+  }
+  if(editingContaId){
+    const c = db.data.financeiro.contas.find(x => x.id === editingContaId);
+    if(!c){ editingContaId = null; renderAll(); return; }
+    const novoTipo = document.getElementById("fin-tipo").value === "receber" ? "receber" : "pagar";
+    const mudouValor = Math.round(c.valor * 100) !== Math.round(valor * 100) || c.tipo !== novoTipo;
+    const aplicar = () => {
+      c.tipo = novoTipo;
+      c.quem = document.getElementById("fin-quem").value.trim() || descricao;
+      c.descricao = descricao;
+      c.categoria = document.getElementById("fin-categoria").value;
+      c.valor = valor; c.vencimento = data;
+      c.bancoId = document.getElementById("fin-banco").value || "";
+      const baixa = document.getElementById("fin-baixa").checked;
+      c.pagoEm = baixa ? (c.pagoEm || todayISO()) : "";
+      if(!baixa) c.valorPago = null;
+      if(mudouValor || !baixa) finDesvincularExtrato(ref => ref === "conta:" + c.id);
+      tocar(c); editingContaId = null;
+      saveDb(); renderAll(); toast("Conta atualizada.");
+    };
+    if(mudouValor && finExtratoEfetivo().some(e => e.conferidoEfetivo && e.sistemaRef === "conta:" + c.id))
+      confirmModal("Editar conta conferida?",
+        "Mudar valor/tipo de uma conta <b>conferida</b> desfaz a conferência e o item do extrato volta para os pendentes.",
+        "Editar e desfazer conferência", aplicar);
+    else aplicar();
+    return;
+  }
+  if(finOrigem === "extrato"){
+    const entrada = document.getElementById("fin-tipo").value === "entrada";
+    const bancoId = document.getElementById("fin-banco").value || "";
+    db.data.financeiro.extrato.push(tocar({
+      id:uid(), bancoId, bancoNome:finBancoNome(bancoId), descricao,
+      valor:entrada ? valor : -valor, data, conferido:false,
+      contaId:"", sistemaRef:"", fitid:"", origem:"manual", criadoEm:todayISO()
+    }));
+    saveDb(); renderAll();
+    toast("Item do extrato lançado.");
+  } else {
+    const tipo = document.getElementById("fin-tipo").value === "receber" ? "receber" : "pagar";
+    const baixa = document.getElementById("fin-baixa").checked;
+    db.data.financeiro.contas.push(tocar({
+      id:uid(), tipo,
+      quem:document.getElementById("fin-quem").value.trim() || descricao,
+      descricao, categoria:document.getElementById("fin-categoria").value,
+      valor, vencimento:data, pagoEm:baixa ? todayISO() : "", valorPago:null,
+      bancoId:document.getElementById("fin-banco").value || "",
+      obs:"", origem:"manual", criadoEm:todayISO()
+    }));
+    saveDb(); renderAll();
+    toast(baixa ? "Conta lançada e baixada — já está nos lançamentos do sistema."
+      : "Conta lançada. Ao dar baixa, aparece nos lançamentos do sistema.");
+  }
+}
+function finEditarExtrato(id){
+  editingExtratoId = id; editingContaId = null; finOrigem = "extrato";
+  go("financeiro");
+  setTimeout(() => document.getElementById("fin-painel-lancamento")
+    ?.scrollIntoView({ behavior:"smooth", block:"start" }), 80);
+}
+function finExcluirExtrato(id){
+  const e = db.data.financeiro.extrato.find(x => x.id === id);
+  if(!e) return;
+  confirmModal("Excluir item do extrato?",
+    "O item <b>" + esc(e.descricao) + "</b> (" + fmtMoney(Math.abs(e.valor)) + ") sai da conciliação." +
+    (e.conferido ? " Ele está <b>conferido</b>: a conferência acaba junto e o lançamento do sistema volta a esperar extrato." : "") +
+    (e.origem === "ofx" ? " Se importar o mesmo OFX de novo, ele volta (a prévia avisa o que já existe)." : ""),
+    "Excluir item", () => {
+      registrarExclusao("extrato", id);
+      db.data.financeiro.extrato = db.data.financeiro.extrato.filter(x => x.id !== id);
+      if(editingExtratoId === id) editingExtratoId = null;
+      saveDb(); renderAll(); toast("Item do extrato excluído.");
+    });
+}
+function finConferir(extratoId, sistemaRef){
+  const e = db.data.financeiro.extrato.find(x => x.id === extratoId);
+  if(!e) return;
+  e.conferido = true;
+  e.sistemaRef = sistemaRef || "";
+  e.contaId = sistemaRef && sistemaRef.startsWith("conta:") ? sistemaRef.slice(6) : "";
+  tocar(e);
+  saveDb(); renderAll();
+  toast("Conferido. O par saiu dos pendentes. ✓");
+}
+function finCriarEConferir(extratoId){
+  const e = db.data.financeiro.extrato.find(x => x.id === extratoId);
+  if(!e) return;
+  confirmModal("Criar lançamento e conferir?",
+    "Cria uma conta a " + (e.valor >= 0 ? "receber" : "pagar") + " baixada a partir de <b>" +
+    esc(e.descricao) + "</b> (" + fmtMoney(Math.abs(e.valor)) + ", " + fmtDate(e.data) + ") e já confere com este item do extrato.",
+    "Criar e conferir", () => {
+      const c = tocar({
+        id:uid(), tipo:e.valor >= 0 ? "receber" : "pagar", quem:e.descricao,
+        descricao:"Lançamento criado do extrato",
+        categoria:e.valor >= 0 ? "Outras receitas" : "Outras despesas",
+        valor:Math.abs(e.valor), vencimento:e.data, pagoEm:e.data, valorPago:null,
+        bancoId:e.bancoId || "", obs:"", origem:"extrato", criadoEm:todayISO()
+      });
+      db.data.financeiro.contas.push(c);
+      e.conferido = true; e.sistemaRef = "conta:" + c.id; e.contaId = c.id;
+      tocar(e);
+      saveDb(); renderAll(); toast("Lançamento criado e conferido. ✓");
+    });
+}
+function finDesfazerConferencia(extratoId){
+  const e = db.data.financeiro.extrato.find(x => x.id === extratoId);
+  if(!e) return;
+  confirmModal("Desfazer conferência?",
+    "O item <b>" + esc(e.descricao) + "</b> volta para os pendentes. O lançamento do sistema continua baixado.",
+    "Desfazer conferência", () => {
+      e.conferido = false; e.contaId = ""; e.sistemaRef = "";
+      tocar(e); saveDb(); renderAll();
+      toast("Conferência desfeita. Voltou para os pendentes.");
+    });
+}
+function finEditarConta(id){
+  editingContaId = id; editingExtratoId = null; finOrigem = "manual";
+  go("financeiro");
+  setTimeout(() => document.getElementById("fin-painel-lancamento")
+    ?.scrollIntoView({ behavior:"smooth", block:"start" }), 80);
+}
+function finExcluirConta(id){
+  const c = db.data.financeiro.contas.find(x => x.id === id);
+  if(!c) return;
+  const conferida = finExtratoEfetivo().some(e => e.conferidoEfetivo && e.sistemaRef === "conta:" + id);
+  confirmModal("Excluir conta?",
+    "A conta de <b>" + esc(c.quem) + "</b> (" + fmtMoney(c.valor) + ") será apagada." +
+    (conferida ? " Ela está <b>conferida</b>: o item do extrato volta para os pendentes." : ""),
+    "Excluir conta", () => {
+      finDesvincularExtrato(ref => ref === "conta:" + id);
+      registrarExclusao("contas", id);
+      db.data.financeiro.contas = db.data.financeiro.contas.filter(x => x.id !== id);
+      if(editingContaId === id) editingContaId = null;
+      saveDb(); renderAll(); toast("Conta excluída.");
+    });
+}
+function finBaixarConta(id){
+  const c = db.data.financeiro.contas.find(x => x.id === id);
+  if(!c) return;
+  openModal(`
+    <h3>Dar baixa — ${c.tipo === "pagar" ? "pagamento" : "recebimento"}</h3>
+    <p><b>${esc(c.quem)}</b> · ${esc(c.descricao)} · vencimento ${fmtDate(c.vencimento)}</p>
+    <div class="form-grid" style="grid-template-columns:1fr;margin-top:14px">
+      <div class="field"><label>Valor ${c.tipo === "pagar" ? "pago" : "recebido"} (R$)</label>
+        <input id="fin-baixa-valor" inputmode="decimal" value="${finValorInput(c.valor)}"></div>
+      <div class="field"><label>Data da baixa</label>
+        <input id="fin-baixa-data" type="date" value="${todayISO()}"></div>
+      <div class="field"><label>Banco / conta</label>
+        <select id="fin-baixa-banco">
+          <option value="">Sem banco informado</option>
+          ${fin().bancos.map(b => `<option value="${b.id}" ${c.bancoId === b.id ? "selected" : ""}>${esc(b.nome)} · Conta ${esc(b.conta || "—")}${b.ativo ? "" : " (inativa)"}</option>`).join("")}
+        </select></div>
+    </div>
+    <div class="form-actions">
+      <button class="btn green" id="fin-baixa-confirm">✓ Confirmar baixa</button>
+      <button class="btn ghost" onclick="closeModal()">Voltar</button>
+    </div>`);
+  document.getElementById("fin-baixa-confirm").onclick = () => {
+    const atual = db.data.financeiro.contas.find(x => x.id === id);
+    if(!atual){ closeModal(); return; }
+    const valor = Math.abs(finParseMoney(document.getElementById("fin-baixa-valor").value));
+    if(!(valor > 0)){ toast("Informe o valor da baixa."); return; }
+    atual.valorPago = Math.round(valor * 100) === Math.round(atual.valor * 100) ? null : valor;
+    atual.pagoEm = document.getElementById("fin-baixa-data").value || todayISO();
+    atual.bancoId = document.getElementById("fin-baixa-banco").value || "";
+    tocar(atual);
+    saveDb(); closeModal(); renderAll();
+    toast("Baixa registrada. Já está nos lançamentos do sistema para conferir com o extrato.");
+  };
+}
+function finReabrirConta(id){
+  const c = db.data.financeiro.contas.find(x => x.id === id);
+  if(!c) return;
+  const conferida = finExtratoEfetivo().some(e => e.conferidoEfetivo && e.sistemaRef === "conta:" + id);
+  confirmModal("Reabrir conta?",
+    "A baixa de <b>" + esc(c.quem) + "</b> será desfeita e a conta volta a ficar aberta." +
+    (conferida ? " O item do extrato conferido com ela volta para os pendentes." : ""),
+    "Reabrir conta", () => {
+      finDesvincularExtrato(ref => ref === "conta:" + id);
+      c.pagoEm = ""; c.valorPago = null; tocar(c);
+      saveDb(); renderAll(); toast("Conta reaberta.");
+    });
+}
+function finSalvarBanco(){
+  const nome = document.getElementById("fin-banco-nome").value.trim();
+  if(!nome){ toast("Informe o nome do banco."); document.getElementById("fin-banco-nome").focus(); return; }
+  const dados = {
+    nome,
+    agencia:document.getElementById("fin-banco-agencia").value.trim(),
+    conta:document.getElementById("fin-banco-conta").value.trim(),
+    saldo:finParseMoney(document.getElementById("fin-banco-saldo").value),
+    ativo:document.getElementById("fin-banco-ativo").checked
+  };
+  if(editingBancoId){
+    const b = db.data.financeiro.bancos.find(x => x.id === editingBancoId);
+    if(b){ Object.assign(b, dados); tocar(b); }
+    editingBancoId = null;
+    toast("Conta bancária atualizada.");
+  } else {
+    db.data.financeiro.bancos.push(tocar({ id:uid(), ...dados, criadoEm:todayISO() }));
+    toast("Banco/conta cadastrado.");
+  }
+  saveDb(); renderAll();
+}
+function finEditarBanco(id){
+  editingBancoId = id;
+  renderAll();
+  setTimeout(() => document.getElementById("fin-painel-bancos")
+    ?.scrollIntoView({ behavior:"smooth", block:"start" }), 80);
+}
+function finExcluirBanco(id){
+  const b = db.data.financeiro.bancos.find(x => x.id === id);
+  if(!b) return;
+  const ligados = fin().extrato.filter(e => e.bancoId === id).length +
+    fin().contas.filter(c => c.bancoId === id).length;
+  confirmModal("Excluir banco/conta?",
+    "O cadastro <b>" + esc(b.nome) + "</b> (Ag. " + esc(b.agencia || "—") + " · Conta " + esc(b.conta || "—") + ") será apagado." +
+    (ligados ? " " + ligados + " lançamento(s) ligados a ele ficam, só perdem o vínculo com o cadastro." : ""),
+    "Excluir banco", () => {
+      db.data.financeiro.extrato.forEach(e => {
+        if(e.bancoId === id){ e.bancoNome = b.nome; e.bancoId = ""; tocar(e); }
+      });
+      db.data.financeiro.contas.forEach(c => {
+        if(c.bancoId === id){ c.bancoId = ""; tocar(c); }
+      });
+      registrarExclusao("bancos", id);
+      db.data.financeiro.bancos = db.data.financeiro.bancos.filter(x => x.id !== id);
+      if(editingBancoId === id) editingBancoId = null;
+      if(finBancoFilter === id) finBancoFilter = "";
+      if(finOfxBancoId === id) finOfxBancoId = "";
+      saveDb(); renderAll(); toast("Banco/conta excluído.");
+    });
+}
+
+/* ---------- relatório financeiro ---------- */
+function finReportRange(){
+  const t = todayISO();
+  if(finReportPeriod === "mes") return { inicio:t.slice(0,8) + "01", fim:t, label:"Este mês" };
+  if(finReportPeriod === "30d"){
+    const d = new Date(); d.setDate(d.getDate() - 29);
+    const iso = d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+    return { inicio:iso, fim:t, label:"Últimos 30 dias" };
+  }
+  if(finReportPeriod === "ano") return { inicio:t.slice(0,4) + "-01-01", fim:t, label:"Este ano" };
+  return { inicio:"0000-01-01", fim:"9999-12-31", label:"Todo o período" };
+}
+function finReportData(){
+  const { inicio, fim, label } = finReportRange();
+  const noPeriodo = d => d && d >= inicio && d <= fim;
+  const sistema = finLancamentosSistema();
+  const baixadas = sistema.filter(i => noPeriodo(i.data));
+  const entrou = baixadas.filter(i => i.valor >= 0).reduce((a,i) => a + i.valor, 0);
+  const saiu = baixadas.filter(i => i.valor < 0).reduce((a,i) => a - i.valor, 0);
+  const vendasRecebidas = baixadas.filter(i => i.origem === "venda");
+  const contas = fin().contas;
+  const aPagar = contas.filter(c => !c.pagoEm && c.tipo === "pagar").reduce((a,c) => a + c.valor, 0);
+  const aReceberContas = contas.filter(c => !c.pagoEm && c.tipo === "receber").reduce((a,c) => a + c.valor, 0);
+  const aReceberVendas = db.data.sales.reduce((a,s) => a + aReceberDaVenda(s), 0);
+  const vencidoPagar = contas.filter(c => !c.pagoEm && c.tipo === "pagar" && c.vencimento && daysUntil(c.vencimento) < 0)
+    .reduce((a,c) => a + c.valor, 0);
+  const extrato = finExtratoEfetivo();
+  const conferidos = extrato.filter(e => e.conferidoEfetivo && noPeriodo(e.data))
+    .sort((a,b) => String(a.data).localeCompare(String(b.data)));
+  const pendentes = extrato.filter(e => !e.conferidoEfetivo).length;
+  const porCategoria = {};
+  contas.filter(c => c.pagoEm && noPeriodo(c.pagoEm)).forEach(c => {
+    const chave = (c.tipo === "pagar" ? "Saída · " : "Entrada · ") + (c.categoria || "Sem categoria");
+    porCategoria[chave] = (porCategoria[chave] || 0) + (c.valorPago != null ? c.valorPago : c.valor);
+  });
+  if(vendasRecebidas.length)
+    porCategoria["Entrada · Vendas pagas"] = vendasRecebidas.reduce((a,i) => a + i.valor, 0);
+  return { inicio, fim, label, entrou, saiu, sobrou:entrou - saiu, baixadas,
+    vendasRecebidas, aPagar, aReceberContas, aReceberVendas,
+    aReceber:aReceberContas + aReceberVendas, vencidoPagar,
+    conferidos, pendentes, porCategoria,
+    saldos:fin().bancos.reduce((a,b) => a + (Number(b.saldo) || 0), 0) };
+}
+function finCsvCell(v){
+  let s = String(v ?? "");
+  if(/^[=+\-@\t\r]/.test(s) && !/^-?\d+,\d{2}$/.test(s)) s = "'" + s;
+  return '"' + s.replace(/"/g,'""') + '"';
+}
+function finExportCsv(){
+  const r = finReportData();
+  const num = v => (Math.round(v * 100) / 100).toFixed(2).replace(".",",");
+  const sistemaPorRef = new Map(finLancamentosSistema().map(i => [i.ref, i]));
+  const linhas = [
+    ["Tá ConferidoPro — Relatório financeiro", r.label, "gerado em " + fmtDate(todayISO())],
+    [],
+    ["Entrou no período", num(r.entrou)],
+    ["Saiu no período", num(r.saiu)],
+    ["Sobrou no período", num(r.sobrou)],
+    ["A pagar (aberto hoje)", num(r.aPagar)],
+    ["A receber contas (aberto hoje)", num(r.aReceberContas)],
+    ["A receber vendas pendentes (hoje)", num(r.aReceberVendas)],
+    ["Saldo informado dos bancos", num(r.saldos)],
+    [],
+    ["Vendas pagas recebidas no período"],
+    ["Data","Cliente/empresa","Produto","Forma","Valor","Conferido com extrato"],
+    ...r.vendasRecebidas.map(i => {
+      const venda = db.data.sales.find(s => s.id === i.vendaId);
+      const prod = venda ? (PRODUTOS[venda.produto] || { nome:venda.produto }).nome : "";
+      const forma = i.detalhe.match(/forma ([^·]+)/);
+      const conf = finExtratoEfetivo().some(e => e.conferidoEfetivo && e.sistemaRef === i.ref);
+      return [fmtDate(i.data), venda ? venda.cliente : i.titulo, prod,
+        forma ? forma[1].trim() : "", num(i.valor), conf ? "Sim" : "Não"];
+    }),
+    [],
+    ["Lançamentos baixados no período"],
+    ["Data","Lançamento","Detalhe","Valor"],
+    ...r.baixadas.map(i => [fmtDate(i.data), i.titulo, i.detalhe, num(i.valor)]),
+    [],
+    ["Extrato conferido no período (pela data do extrato)"],
+    ["Data","Item do extrato","Banco","Valor","Conferido com"],
+    ...r.conferidos.map(e => [fmtDate(e.data), e.descricao,
+      finBancoNome(e.bancoId) || e.bancoNome || "", num(e.valor),
+      (sistemaPorRef.get(e.sistemaRef) || {}).titulo || "Conferido avulso"]),
+    [],
+    ["Por categoria (baixado no período)","Valor"],
+    ...Object.entries(r.porCategoria).sort((a,b) => b[1] - a[1]).map(([k,v]) => [k, num(v)])
+  ];
+  const csv = "﻿" + linhas.map(l => l.map(finCsvCell).join(";")).join("\r\n");
+  downloadFile("relatorio-financeiro-taconferidopro.csv", csv, "text/csv;charset=utf-8");
+  toast("Relatório financeiro exportado em CSV (abre no Excel).");
+}
+function finPrintReport(){
+  document.body.classList.add("print-financeiro");
+  const limpar = () => { document.body.classList.remove("print-financeiro");
+    window.removeEventListener("afterprint", limpar); };
+  window.addEventListener("afterprint", limpar);
+  setTimeout(() => window.print(), 60);
+  setTimeout(limpar, 4000);
+}
+
+/* ---------- tela Financeiro (aba única) ---------- */
+function viewFinanceiro(){
+  const f = fin();
+  const editandoExtrato = editingExtratoId ? f.extrato.find(e => e.id === editingExtratoId) : null;
+  const editandoConta = editingContaId ? f.contas.find(c => c.id === editingContaId) : null;
+  const editandoBanco = editingBancoId ? f.bancos.find(b => b.id === editingBancoId) : null;
+  if(editingExtratoId && !editandoExtrato) editingExtratoId = null;
+  if(editingContaId && !editandoConta) editingContaId = null;
+  if(editingBancoId && !editandoBanco) editingBancoId = null;
+  if(!finOfxBancoId || !f.bancos.some(b => b.id === finOfxBancoId))
+    finOfxBancoId = f.bancos.length ? f.bancos[0].id : "";
+  const manual = finOrigem === "manual" || !!editandoConta;
+  const tipoAtual = editandoExtrato ? (editandoExtrato.valor >= 0 ? "entrada" : "saida")
+    : editandoConta ? editandoConta.tipo : (manual ? "pagar" : "saida");
+  const categorias = [...FIN_CATS_PAGAR, ...FIN_CATS_RECEBER];
+  const categoriaAtual = editandoConta ? editandoConta.categoria : "";
+  const bancoOpcoes = atual => `<option value="">Sem banco informado</option>` +
+    f.bancos.map(b => `<option value="${b.id}" ${atual === b.id ? "selected" : ""}>${esc(b.nome)} · Ag. ${esc(b.agencia || "—")} · Conta ${esc(b.conta || "—")}${b.ativo ? "" : " (inativa)"}</option>`).join("");
+  const bancoAtual = editandoExtrato ? editandoExtrato.bancoId
+    : editandoConta ? editandoConta.bancoId : finOfxBancoId;
+
+  const aPagar = f.contas.filter(c => !c.pagoEm && c.tipo === "pagar").reduce((a,c) => a + c.valor, 0);
+  const aReceberContas = f.contas.filter(c => !c.pagoEm && c.tipo === "receber").reduce((a,c) => a + c.valor, 0);
+  const aReceberVendas = db.data.sales.reduce((a,s) => a + aReceberDaVenda(s), 0);
+  const vencidas = finContasVencidas();
+  const vencidoPagar = vencidas.filter(c => c.tipo === "pagar").reduce((a,c) => a + c.valor, 0);
+  const saldos = f.bancos.reduce((a,b) => a + (Number(b.saldo) || 0), 0);
+
+  let contasLista = [...f.contas].sort((a,b) =>
+    String(a.pagoEm ? "9999" : (a.vencimento || "9999")).localeCompare(String(b.pagoEm ? "9999" : (b.vencimento || "9999"))) ||
+    String(a.quem).localeCompare(String(b.quem)));
+  if(finContaFilter === "pagar") contasLista = contasLista.filter(c => c.tipo === "pagar" && !c.pagoEm);
+  else if(finContaFilter === "receber") contasLista = contasLista.filter(c => c.tipo === "receber" && !c.pagoEm);
+  else if(finContaFilter === "vencidas") contasLista = contasLista.filter(c => !c.pagoEm && c.vencimento && daysUntil(c.vencimento) < 0);
+  else if(finContaFilter === "baixadas") contasLista = contasLista.filter(c => c.pagoEm);
+
+  const sistemaTodos = finLancamentosSistema();
+  const extratoTodos = finExtratoEfetivo();
+  const confRefs = new Set(extratoTodos.filter(e => e.conferidoEfetivo && e.sistemaRef).map(e => e.sistemaRef));
+  const filtroBanco = id => !finBancoFilter || id === finBancoFilter || !id;
+  const pendentes = extratoTodos.filter(e => !e.conferidoEfetivo && filtroBanco(e.bancoId))
+    .sort((a,b) => String(a.data).localeCompare(String(b.data)));
+  const conferidos = extratoTodos.filter(e => e.conferidoEfetivo && filtroBanco(e.bancoId))
+    .sort((a,b) => String(b.data).localeCompare(String(a.data)));
+  const sistema = sistemaTodos.filter(i => !confRefs.has(i.ref) && filtroBanco(i.bancoId));
+  const sugestoes = finSugestoes(pendentes, sistemaTodos);
+  const totalExtrato = extratoTodos.length;
+  const totalConf = extratoTodos.filter(e => e.conferidoEfetivo).length;
+  const pct = totalExtrato ? Math.round(totalConf / totalExtrato * 100) : 100;
+  const sistemaPorRef = new Map(sistemaTodos.map(i => [i.ref, i]));
+  const r = finReportData();
+  const sinal = v => v >= 0 ? "+" : "−";
+  const cor = v => v >= 0 ? "var(--green-d)" : "var(--red)";
+
+  const cartaoExtrato = e => {
+    const sug = sugestoes.get(e.id);
+    return `<div class="compact pend" id="extrato-${e.id}">
+      <div class="compact-line"><span class="v" style="color:${cor(e.valor)}">${sinal(e.valor)}${fmtMoney(Math.abs(e.valor))}</span>
+        <span class="d">${fmtDate(e.data)}</span>
+        <span class="desc" title="${esc(e.descricao)}">${esc(e.descricao)}</span>
+        ${e.origem === "ofx" ? '<span class="tag ofx">OFX</span>' : ""}
+        <span class="tag ${sug ? "soon" : "sem"}">${sug ? "A conferir" : "Sem lançamento"}</span></div>
+      <div class="row-actions">
+        <button class="btn green small" onclick="finConferir('${e.id}','${sug ? esc(sug.ref) : ""}')">✓ Conferido</button>
+        ${sug ? "" : `<button class="btn ghost small" onclick="finCriarEConferir('${e.id}')">+ Criar lançamento e conferir</button>`}
+        <button class="btn ghost small" onclick="finEditarExtrato('${e.id}')">Editar</button>
+        <button class="btn danger-ghost small" onclick="finExcluirExtrato('${e.id}')">Excluir</button>
+        <button class="btn ghost small" onclick="toggleDetail('ext-${e.id}')">${openDetails.has("ext-" + e.id) ? "Fechar detalhes" : "Ver detalhes"}</button>
+      </div>
+      ${openDetails.has("ext-" + e.id) ? `<div class="detail">
+        ${sug ? "Par sugerido: <b>" + esc(sug.titulo) + "</b> — " + esc(sug.detalhe) + ". Toque em <b>Conferido</b> e o par sai dos pendentes.<br>"
+          : "Sem lançamento do sistema com esse valor. Crie o lançamento a partir do extrato ou confira avulso.<br>"}
+        Banco: ${esc(finBancoNome(e.bancoId) || e.bancoNome || "não informado")} ·
+        Origem: ${e.origem === "ofx" ? "importado do OFX do banco" : "lançado na mão"}.</div>` : ""}
+    </div>`;
+  };
+  const cartaoSistema = i => `<div class="compact ${[...sugestoes.values()].some(s => s.ref === i.ref) ? "pend" : ""}">
+      <div class="compact-line"><span class="v" style="color:${cor(i.valor)}">${sinal(i.valor)}${fmtMoney(Math.abs(i.valor))}</span>
+        <span class="d">${fmtDate(i.data)}</span>
+        <span class="desc" title="${esc(i.titulo)}">${esc(i.titulo)}</span>
+        <span class="tag ${i.origem === "venda" ? "ok" : "info"}">${i.origem === "venda" ? "Venda paga" : "Conta baixada"}</span></div>
+      <div class="row-actions">
+        ${i.origem === "conta" ? `
+          <button class="btn ghost small" onclick="finEditarConta('${i.contaId}')">Editar</button>
+          <button class="btn danger-ghost small" onclick="finExcluirConta('${i.contaId}')">Excluir</button>`
+        : `
+          <button class="btn ghost small" onclick="verVenda('${i.vendaId}')">Ver venda</button>
+          <button class="btn ghost small" onclick="editSale('${i.vendaId}')">Editar venda</button>
+          <button class="btn danger-ghost small" onclick="deleteSale('${i.vendaId}')">Excluir venda</button>`}
+        <button class="btn ghost small" onclick="toggleDetail('sis-${esc(i.ref)}')">${openDetails.has("sis-" + i.ref) ? "Fechar detalhes" : "Ver detalhes"}</button>
+      </div>
+      ${openDetails.has("sis-" + i.ref) ? `<div class="detail">${esc(i.detalhe)}</div>` : ""}
+    </div>`;
+
+  const ofxSel = finOfxPreview ? finOfxPreview.items.filter(i => i.selected) : [];
+  return `
+    ${topbar("Financeiro da empresa", "Conciliação bancária, contas a pagar e receber e cadastro de bancos — tudo nesta aba.")}
+    ${cloudMode && !financeiroCloudOk ? `<div class="notice amber fin-no-print"><b>Financeiro ainda só neste aparelho.</b>
+      A tabela da nuvem ainda não foi criada. Rode o arquivo <b>supabase-financeiro.sql</b> do pacote no
+      SQL Editor do Supabase (uma vez, pode rodar de novo) e depois toque em Sincronizar agora em Ajustes.
+      Vendas e liberações continuam sincronizando normalmente.</div>` : ""}
+    ${!cloudMode ? `<div class="notice amber fin-no-print"><b>Modo local (reserva):</b> o financeiro fica só neste aparelho.
+      Entre com email na nuvem para sincronizar.</div>` : ""}
+
+    <div class="grid kpis fin-no-print">
+      <div class="card kpi a"><small>A pagar (aberto)</small><div class="val warn">${fmtMoney(aPagar)}</div>
+        <div class="hint">${fmtMoney(vencidoPagar)} vencido</div></div>
+      <div class="card kpi g"><small>A receber (aberto)</small><div class="val in">${fmtMoney(aReceberContas + aReceberVendas)}</div>
+        <div class="hint">contas ${fmtMoney(aReceberContas)} · vendas pendentes ${fmtMoney(aReceberVendas)}</div></div>
+      <div class="card kpi"><small>Saldo dos bancos</small><div class="val">${fmtMoney(saldos)}</div>
+        <div class="hint">saldo informado no cadastro</div></div>
+      <div class="card kpi g"><small>Conciliação</small><div class="val">${pct}%</div>
+        <div class="hint">${totalConf} de ${totalExtrato} itens do extrato conferidos</div></div>
+    </div>
+
+    <div class="fin-panels fin-no-print" style="margin-top:16px">
+      <div class="fin-panel" id="fin-painel-lancamento">
+        <h3>Lançamento Bancário</h3>
+        ${editandoExtrato || editandoConta
+          ? `<p style="color:var(--muted);font-size:13.5px;margin-bottom:12px"><b style="color:var(--ink)">Editando:</b>
+             ${esc(editandoExtrato ? editandoExtrato.descricao : editandoConta.quem + " — " + editandoConta.descricao)}
+             — salve ou cancele; o formulário continua aberto.</p>`
+          : `<div class="fin-seg" role="group" aria-label="Origem do lançamento">
+              <button type="button" class="${!manual ? "on" : ""}" onclick="finSetOrigem('extrato')">Item do extrato</button>
+              <button type="button" class="${manual ? "on" : ""}" onclick="finSetOrigem('manual')">Manual (a pagar / receber)</button>
+            </div>
+            <p style="color:var(--muted);font-size:13.5px;margin-bottom:12px">${manual
+              ? "O que você sabe que vai pagar ou receber. Entra em Contas abaixo e, baixado, aparece nos lançamentos do sistema."
+              : "O que o banco mostrou: tarifa, taxa, crédito. Entra no extrato para conferir."}</p>`}
+        <div class="form-grid">
+          <div class="field"><label>Tipo</label>
+            <select id="fin-tipo">
+              ${manual
+                ? `<option value="pagar" ${tipoAtual === "pagar" ? "selected" : ""}>A pagar (saída)</option>
+                   <option value="receber" ${tipoAtual === "receber" ? "selected" : ""}>A receber (entrada)</option>`
+                : `<option value="entrada" ${tipoAtual === "entrada" ? "selected" : ""}>Entrada</option>
+                   <option value="saida" ${tipoAtual === "saida" ? "selected" : ""}>Saída</option>`}
+            </select></div>
+          <div class="field"><label>${manual ? "Vencimento" : "Data no extrato"}</label>
+            <input id="fin-data" type="date" value="${editandoExtrato ? editandoExtrato.data : editandoConta ? editandoConta.vencimento : todayISO()}"></div>
+          ${manual ? `<div class="field full"><label>Cliente / fornecedor</label>
+            <input id="fin-quem" placeholder="Nome" value="${editandoConta ? esc(editandoConta.quem) : ""}"></div>` : ""}
+          <div class="field full"><label>Descrição</label>
+            <input id="fin-descricao" placeholder="${manual ? "Ex.: Aluguel do escritório, mensalidade cliente" : "Ex.: Tarifa bancária, PIX cliente"}"
+              value="${editandoExtrato ? esc(editandoExtrato.descricao) : editandoConta ? esc(editandoConta.descricao) : ""}"></div>
+          <div class="field"><label>Valor (R$)</label>
+            <input id="fin-valor" inputmode="decimal" placeholder="0,00"
+              value="${editandoExtrato ? finValorInput(editandoExtrato.valor) : editandoConta ? finValorInput(editandoConta.valor) : ""}"></div>
+          <div class="field"><label>Banco / conta</label>
+            <select id="fin-banco">${bancoOpcoes(bancoAtual)}</select></div>
+          ${manual ? `<div class="field"><label>Categoria</label>
+            <select id="fin-categoria">
+              ${categorias.map(c => `<option ${categoriaAtual === c ? "selected" : ""}>${esc(c)}</option>`).join("")}
+            </select></div>
+          <div class="field"><label style="display:flex;gap:8px;align-items:center;font-weight:600;margin-top:24px">
+            <input id="fin-baixa" type="checkbox" style="width:auto" ${editandoConta && editandoConta.pagoEm ? "checked" : ""}>
+            Já ${editandoConta && editandoConta.tipo === "receber" ? "recebido" : "pago/recebido"} (dar baixa)</label></div>` : ""}
+        </div>
+        <div class="form-actions">
+          <button class="btn blue" onclick="finSalvarLancamento()">${editandoExtrato ? "Salvar item do extrato"
+            : editandoConta ? "Salvar conta" : manual ? "Lançar conta" : "Lançar item do extrato"}</button>
+          ${editandoExtrato || editandoConta
+            ? `<button class="btn ghost" onclick="editingExtratoId=null;editingContaId=null;renderAll()">Cancelar edição</button>` : ""}
+        </div>
+      </div>
+
+      <div class="fin-panel" id="fin-painel-bancos">
+        <h3>Cadastro de bancos</h3>
+        ${f.bancos.length ? `<div class="bank-grid">
+          ${f.bancos.map(b => `<div class="bank-card">
+            <small>${esc(b.nome)}${b.ativo ? "" : " (inativa)"}</small>
+            <div class="saldo">${fmtMoney(b.saldo)}</div>
+            <div class="meta">Ag. ${esc(b.agencia || "—")} · Conta ${esc(b.conta || "—")} · saldo informado</div>
+            <div class="row-actions">
+              <button class="btn ghost small" onclick="finEditarBanco('${b.id}')">Editar</button>
+              <button class="btn danger-ghost small" onclick="finExcluirBanco('${b.id}')">Excluir</button>
+            </div></div>`).join("")}
+        </div>` : `<p style="color:var(--muted);font-size:14px;margin-bottom:12px">Nenhum banco cadastrado. Cadastre no formulário abaixo.</p>`}
+        <div class="form-grid">
+          <div class="field"><label>Nome do banco</label>
+            <input id="fin-banco-nome" placeholder="Ex.: Bradesco" value="${editandoBanco ? esc(editandoBanco.nome) : ""}"></div>
+          <div class="field"><label>Saldo informado (R$)</label>
+            <input id="fin-banco-saldo" inputmode="decimal" placeholder="0,00" value="${editandoBanco ? finValorInput(editandoBanco.saldo) : ""}">
+            <span class="hint">Você informa; ele não muda sozinho ao conferir.</span></div>
+          <div class="field"><label>Agência</label>
+            <input id="fin-banco-agencia" placeholder="Ex.: 1234-5" value="${editandoBanco ? esc(editandoBanco.agencia) : ""}"></div>
+          <div class="field"><label>Conta</label>
+            <input id="fin-banco-conta" placeholder="Ex.: 12345-6" value="${editandoBanco ? esc(editandoBanco.conta) : ""}"></div>
+          <div class="field"><label style="display:flex;gap:8px;align-items:center;font-weight:600">
+            <input id="fin-banco-ativo" type="checkbox" style="width:auto" ${!editandoBanco || editandoBanco.ativo ? "checked" : ""}> Conta ativa</label></div>
+        </div>
+        <div class="form-actions">
+          <button class="btn blue" onclick="finSalvarBanco()">${editandoBanco ? "Salvar conta" : "Cadastrar banco/conta"}</button>
+          ${editandoBanco ? `<button class="btn ghost" onclick="editingBancoId=null;renderAll()">Cancelar edição</button>` : ""}
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title fin-no-print">Contas a pagar e receber</div>
+    <div class="chips fin-no-print">
+      ${[["todas","Todas"],["pagar","A pagar"],["receber","A receber"],["vencidas","Vencidas"],["baixadas","Baixadas"]]
+        .map(([k,v]) => `<button class="chip ${finContaFilter === k ? "active" : ""}" onclick="finContaFilter='${k}';renderAll()">${v}</button>`).join("")}
+    </div>
+    <div class="fin-no-print">
+    ${contasLista.length ? `<div class="rows">${contasLista.map(c => {
+      const st = finContaStatus(c);
+      return `<div class="row ${st.key === "vencida" ? "late" : st.key === "hoje" || st.key === "avencer" ? "soon" : ""} ${c.pagoEm ? "done" : ""}" id="conta-${c.id}">
+        <div class="row-main">
+          <div class="who"><b>${esc(c.quem)} <span class="tag ${st.cls}">${st.label}</span>
+            <span class="tag ${c.tipo === "pagar" ? "late" : "ok"}">${c.tipo === "pagar" ? "A pagar" : "A receber"}</span></b>
+            <small>${esc(c.descricao)} · ${esc(c.categoria || "Sem categoria")} · vencimento ${fmtDate(c.vencimento)}${c.bancoId ? " · " + esc(finBancoNome(c.bancoId)) : ""}</small></div>
+          <div class="amount"><b style="color:${c.tipo === "pagar" ? "var(--red)" : "var(--green-d)"}">${c.tipo === "pagar" ? "−" : "+"}${fmtMoney(c.valorPago != null && c.pagoEm ? c.valorPago : c.valor)}</b>
+            ${c.valorPago != null && c.pagoEm ? `<small>valor da conta ${fmtMoney(c.valor)}</small>` : ""}</div>
+        </div>
+        <div class="row-actions">
+          ${!c.pagoEm ? `<button class="btn green small" onclick="finBaixarConta('${c.id}')">✓ Dar baixa</button>`
+            : `<button class="btn ghost small" onclick="finReabrirConta('${c.id}')">Reabrir</button>`}
+          <button class="btn ghost small" onclick="finEditarConta('${c.id}')">Editar</button>
+          <button class="btn danger-ghost small" onclick="finExcluirConta('${c.id}')">Excluir</button>
+        </div>
+      </div>`;
+    }).join("")}</div>`
+    : `<div class="empty"><b>Nenhuma conta aqui</b>Lance pelo Lançamento Bancário acima, em Manual (a pagar / receber).</div>`}
+    <p style="color:var(--muted);font-size:13px;margin-top:10px;line-height:1.55">
+      Venda paga entra sozinha nos lançamentos do sistema da conciliação — não lance a mesma venda aqui de novo.
+      Venda pendente não aparece na conciliação; ela fica em Vendas até pagar.</p>
+    </div>
+
+    <div class="section-title fin-no-print" id="fin-conciliacao">Conciliação bancária</div>
+    <div class="card fin-no-print">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap">
+        <b style="font-size:16px">Extrato x lançamentos do sistema</b>
+        <span style="color:var(--muted);font-size:14px">${totalConf} de ${totalExtrato} conferidos · ${pct}%</span>
+      </div>
+      <div class="progress"><i style="width:${pct}%"></i></div>
+      <small style="color:var(--muted);line-height:1.55">Quando bater, toque em <b>Conferido</b> e o par sai dos pendentes.
+        Nos lançamentos do sistema entram contas baixadas e <b>vendas pagas</b> (com cliente, produto, forma e data).
+        Venda pendente não aparece aqui.</small>
+      <div class="form-actions" style="align-items:center">
+        <label class="btn green" style="cursor:pointer">⤒ Importar extrato OFX
+          <input type="file" accept=".ofx" class="hidden" onchange="finHandleOfxFile(this)"></label>
+        <select id="fin-ofx-banco" aria-label="Conta bancária do extrato OFX"
+          onchange="finOfxBancoId=this.value" style="border:1.5px solid var(--line);border-radius:11px;padding:10px 12px;background:#fff">
+          <option value="">Sem banco informado</option>
+          ${f.bancos.map(b => `<option value="${b.id}" ${finOfxBancoId === b.id ? "selected" : ""}>${esc(b.nome)} · Conta ${esc(b.conta || "—")}</option>`).join("")}
+        </select>
+        <select aria-label="Filtrar conciliação por banco" onchange="finBancoFilter=this.value;renderAll()"
+          style="border:1.5px solid var(--line);border-radius:11px;padding:10px 12px;background:#fff">
+          <option value="">Todos os bancos</option>
+          ${f.bancos.map(b => `<option value="${b.id}" ${finBancoFilter === b.id ? "selected" : ""}>Só ${esc(b.nome)}</option>`).join("")}
+        </select>
+        <small style="color:var(--muted);flex:1;min-width:190px;line-height:1.5">Arquivo do banco lido aqui no aparelho, sem sair dele.</small>
+      </div>
+    </div>
+    ${finOfxError ? `<div class="notice amber fin-no-print" id="fin-ofx-erro" style="margin-top:14px">
+      <b>Não consegui ler esse arquivo.</b> ${esc(finOfxError)}<br>
+      <small>Exporte o extrato em formato OFX no app/site do banco (geralmente Extrato → Exportar → OFX). PDF e CSV não entram nesta importação.</small></div>` : ""}
+    ${finOfxPreview ? `<div class="card fin-no-print" id="fin-ofx-preview" style="margin-top:14px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap">
+        <b style="font-size:16px">Prévia da importação OFX</b>
+        <span style="color:var(--muted);font-size:13.5px;overflow-wrap:anywhere">${esc(finOfxPreview.fileName)} · ${finOfxPreview.items.length} lançamentos</span>
+      </div>
+      <p style="color:var(--muted);font-size:14px;line-height:1.55;margin-top:7px">Confira e desmarque o que não quer importar.
+        Nada entra antes de confirmar.${finOfxPreview.skipped ? " " + finOfxPreview.skipped + " lançamento(s) sem data/valor foram ignorados." : ""}</p>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:11px">
+        <span id="fin-ofx-summary" style="font-size:14px"><b>${ofxSel.length} de ${finOfxPreview.items.length} selecionados</b></span>
+        <span style="display:flex;gap:6px">
+          <button class="btn ghost small" onclick="finOfxSetAll(true)">Marcar todos</button>
+          <button class="btn ghost small" onclick="finOfxSetAll(false)">Desmarcar todos</button>
+        </span>
+      </div>
+      <div class="ofx-list">${finOfxPreview.items.map((i,idx) => `
+        <label class="ofx-row ${i.dup ? "dup" : ""}">
+          <input type="checkbox" ${i.selected ? "checked" : ""} onchange="finOfxToggle(${idx}, this.checked)"
+            aria-label="Importar ${esc(i.desc)}">
+          <span class="ofx-main"><b>${esc(i.desc)}</b>
+            <small>${fmtDate(i.date)} · ${i.value >= 0 ? "Entrada" : "Saída"}${i.type ? " · " + esc(i.type) : ""}
+            ${i.dup ? `<span class="tag sem">${esc(i.dupReason)} — não importar</span>` : ""}</small></span>
+          <b class="ofx-val" style="color:${cor(i.value)}">${sinal(i.value)}${fmtMoney(Math.abs(i.value))}</b>
+        </label>`).join("")}</div>
+      <div class="form-actions">
+        <button class="btn ghost" onclick="finOfxPreview=null;renderAll()">Cancelar</button>
+        <button class="btn green" id="fin-ofx-confirm" ${ofxSel.length ? "" : "disabled"} onclick="finConfirmOfxImport()">
+          ${ofxSel.length ? "Importar " + ofxSel.length + " lançamento(s)" : "Selecione ao menos um lançamento"}</button>
+      </div>
+    </div>` : ""}
+
+    <div class="conc-grid fin-no-print" style="margin-top:16px">
+      <div class="conc-col"><h3>Extrato do banco</h3>
+        ${pendentes.length ? pendentes.map(cartaoExtrato).join("")
+          : `<div class="empty"><b>✓ Extrato todo conferido</b>Importe o OFX ou lance um item do extrato acima.</div>`}
+      </div>
+      <div class="conc-col"><h3>Lançamentos do sistema</h3>
+        ${sistema.length ? sistema.map(cartaoSistema).join("")
+          : `<div class="empty"><b>✓ Nada esperando extrato</b>Contas baixadas e vendas pagas aparecem aqui.</div>`}
+      </div>
+    </div>
+    ${conferidos.length ? `<div class="fin-no-print" style="margin-top:16px">
+      <button class="btn ghost small" onclick="finShowConferidos=!finShowConferidos;renderAll()">
+        ${finShowConferidos ? "Ocultar conferidos" : "Ver conferidos (" + conferidos.length + ")"}</button>
+      ${finShowConferidos ? `<div style="margin-top:12px">${conferidos.map(e => {
+        const sis = sistemaPorRef.get(e.sistemaRef);
+        return `<div class="compact">
+          <div class="compact-line"><span class="v" style="color:${cor(e.valor)}">${sinal(e.valor)}${fmtMoney(Math.abs(e.valor))}</span>
+            <span class="d">${fmtDate(e.data)}</span>
+            <span class="desc" title="${esc(e.descricao)}">${esc(e.descricao)}${sis ? " ↔ " + esc(sis.titulo) : ""}</span>
+            <span class="tag ok">✓ Conferido</span></div>
+          <div class="row-actions">
+            <button class="btn ghost small" onclick="finDesfazerConferencia('${e.id}')">Desfazer conferência</button>
+            <button class="btn ghost small" onclick="finEditarExtrato('${e.id}')">Editar</button>
+            <button class="btn danger-ghost small" onclick="finExcluirExtrato('${e.id}')">Excluir</button>
+            ${sis && sis.origem === "conta" ? `<button class="btn ghost small" onclick="finEditarConta('${sis.contaId}')">Editar conta</button>
+              <button class="btn danger-ghost small" onclick="finExcluirConta('${sis.contaId}')">Excluir conta</button>` : ""}
+            ${sis && sis.origem === "venda" ? `<button class="btn ghost small" onclick="verVenda('${sis.vendaId}')">Ver venda</button>` : ""}
+          </div>
+          <div class="detail">${sis ? "Conferido com <b>" + esc(sis.titulo) + "</b> — " + esc(sis.detalhe) + "."
+            : "Conferido avulso, sem lançamento ligado."}
+            Banco: ${esc(finBancoNome(e.bancoId) || e.bancoNome || "não informado")}.</div>
+        </div>`;
+      }).join("")}</div>` : ""}
+    </div>` : ""}
+
+    <div class="section-title">Relatório financeiro</div>
+    <div class="print-only" style="margin-bottom:14px">
+      <h2 style="color:var(--navy)">✓ Tá ConferidoPro — Relatório financeiro</h2>
+      <p>${esc(r.label)} · gerado em ${fmtDate(todayISO())}</p>
+    </div>
+    <div class="chips fin-no-print">
+      ${[["mes","Este mês"],["30d","Últimos 30 dias"],["ano","Este ano"],["tudo","Todo o período"]]
+        .map(([k,v]) => `<button class="chip ${finReportPeriod === k ? "active" : ""}" onclick="finReportPeriod='${k}';renderAll()">${v}</button>`).join("")}
+      <span style="flex:1"></span>
+      <button class="btn ghost small" onclick="finPrintReport()">🖨️ PDF (imprimir)</button>
+      <button class="btn ghost small" onclick="finExportCsv()">⬇️ Excel (CSV)</button>
+    </div>
+    <div class="grid kpis">
+      <div class="card kpi g"><small>Entrou no período</small><div class="val in">${fmtMoney(r.entrou)}</div><div class="hint">${esc(r.label.toLowerCase())}</div></div>
+      <div class="card kpi r"><small>Saiu no período</small><div class="val out">${fmtMoney(r.saiu)}</div><div class="hint">${esc(r.label.toLowerCase())}</div></div>
+      <div class="card kpi"><small>Sobrou no período</small><div class="val">${fmtMoney(r.sobrou)}</div><div class="hint">entrou − saiu (baixado)</div></div>
+      <div class="card kpi a"><small>A pagar / a receber hoje</small><div class="val warn" style="font-size:20px">${fmtMoney(r.aPagar)} / ${fmtMoney(r.aReceber)}</div>
+        <div class="hint">a receber: contas ${fmtMoney(r.aReceberContas)} · vendas pendentes ${fmtMoney(r.aReceberVendas)}</div></div>
+    </div>
+    <div class="section-title">Vendas pagas recebidas no período</div>
+    <div class="card table-wrap">
+      ${r.vendasRecebidas.length ? `<table>
+        <thead><tr><th>Data</th><th>Cliente/empresa</th><th>Produto</th><th>Forma</th><th class="num">Valor</th><th>Extrato</th></tr></thead>
+        <tbody>${r.vendasRecebidas.map(i => {
+          const venda = db.data.sales.find(s => s.id === i.vendaId);
+          const prod = venda ? (PRODUTOS[venda.produto] || { nome:venda.produto }).nome : "";
+          const forma = (i.detalhe.match(/forma ([^·]+)/) || [])[1] || "";
+          const conf = extratoTodos.some(e => e.conferidoEfetivo && e.sistemaRef === i.ref);
+          return `<tr><td>${fmtDate(i.data)}</td><td><b>${esc(venda ? venda.cliente : i.titulo)}</b></td>
+            <td>${esc(prod)}</td><td>${esc(forma.trim())}</td>
+            <td class="num">${fmtMoney(i.valor)}</td><td>${conf ? "✓ Conferido" : "A conferir"}</td></tr>`;
+        }).join("")}</tbody></table>`
+      : `<p style="color:var(--muted)">Nenhuma venda paga recebida neste período. Venda pendente não entra aqui nem na conciliação.</p>`}
+    </div>
+    <div class="section-title">Extrato conferido no período</div>
+    <div class="card table-wrap">
+      ${r.conferidos.length ? `<table>
+        <thead><tr><th>Data</th><th>Item do extrato</th><th>Banco</th><th class="num">Valor</th><th>Conferido com</th></tr></thead>
+        <tbody>${r.conferidos.map(e => `<tr><td>${fmtDate(e.data)}</td><td>${esc(e.descricao)}</td>
+          <td>${esc(finBancoNome(e.bancoId) || e.bancoNome || "—")}</td>
+          <td class="num" style="color:${cor(e.valor)}">${sinal(e.valor)}${fmtMoney(Math.abs(e.valor))}</td>
+          <td>${esc((sistemaPorRef.get(e.sistemaRef) || {}).titulo || "Conferido avulso")}</td></tr>`).join("")}</tbody></table>`
+      : `<p style="color:var(--muted)">Nenhum item conferido neste período (pela data do extrato). ${r.pendentes} item(ns) do extrato aguardando conferência.</p>`}
+    </div>
+    <p style="color:var(--muted);font-size:13px;margin-top:14px;line-height:1.55">
+      Entrou/saiu conta o que foi baixado no período (contas baixadas + vendas pagas).
+      A pagar/a receber é a posição de hoje. O PDF sai pela impressão do navegador
+      (“Salvar como PDF”) e o Excel é CSV com ponto e vírgula.</p>
+  `;
 }
 
 /* ================= relatório ================= */
@@ -1985,7 +3257,7 @@ function exportReportCsv(){
     ["Receita recorrente mensal", r.recorrente.toFixed(2).replace(".",",")],
     ["Clientes ativos", r.ativos]
   ];
-  const csv = "\uFEFF" + linhas.map(l=>l.map(c=>`"${String(c??"").replace(/"/g,'""')}"`).join(";")).join("\r\n");
+  const csv = "\uFEFF" + linhas.map(l=>l.map(c=>finCsvCell(c)).join(";")).join("\r\n");
   downloadFile("relatorio-vendas-taconferidopro.csv", csv, "text/csv;charset=utf-8");
   toast("Relatório exportado em CSV (abre no Excel).");
 }
@@ -1999,6 +3271,7 @@ const TRAFFIC_PERIODS = [
   { id:"90d", label:"90 dias" }
 ];
 let trafficState = { period:"7d", status:"idle", data:null, error:"", code:"", attemptedPeriod:"" };
+let trafficSeq = 0;
 let trafficShowShare = false;
 
 function trafficNumber(value){
@@ -2015,38 +3288,52 @@ function setTrafficPeriod(period){
 }
 async function loadTraffic(force){
   if(currentView !== "trafego" || !cloudMode) return;
-  if(trafficState.status === "loading") return;
-  if(!force && trafficState.attemptedPeriod === trafficState.period) return;
+  if(trafficState.status === "loading" && !force) return;
+  if(!force && trafficState.status !== "idle") return;
+  const seq = ++trafficSeq;
+  const period = trafficState.period;
   trafficState.status = "loading";
-  trafficState.attemptedPeriod = trafficState.period;
+  trafficState.attemptedPeriod = period;
   trafficState.error = "";
   trafficState.code = "";
-  renderAll();
+  renderAll(true);
   try{
     await refreshCloudSessionIfNeeded();
     const session = loadCloudSession();
     if(!session || !session.access_token) throw new Error("Sessão expirada. Entre no painel de novo.");
-    const res = await fetch(CLOUD_URL + "/functions/v1/painel-umami?period=" + encodeURIComponent(trafficState.period), {
-      headers:{ "apikey":CLOUD_ANON, "Authorization":"Bearer " + session.access_token }
-    });
+    let res;
+    try{
+      res = await fetch(CLOUD_URL + "/functions/v1/painel-umami?period=" + encodeURIComponent(period), {
+        headers:{ "apikey":CLOUD_ANON, "Authorization":"Bearer " + session.access_token }
+      });
+    }catch(rede){
+      const err = new Error("Falha de conexão com a função painel-umami (rede ou CORS). " +
+        "Confira a internet e toque em Atualizar; se repetir, veja os Logs da função no Supabase.");
+      err.code = "network_error";
+      throw err;
+    }
     const data = await res.json().catch(()=>null);
     if(!res.ok || !data || data.ok !== true){
       const err = new Error((data && data.message) || (res.status === 404
         ? "A Edge Function painel-umami ainda não foi publicada no Supabase."
-        : "Não consegui ler os números do Umami agora."));
+        : "Não consegui ler os números do Umami agora (erro " + res.status + ")."));
       err.code = (data && data.code) || (res.status === 404 ? "not_configured" : "umami_error");
       throw err;
     }
+    if(seq !== trafficSeq || period !== trafficState.period) return; // período trocou no caminho
     trafficState.status = "ok";
     trafficState.data = data;
   }catch(e){
+    if(seq !== trafficSeq || period !== trafficState.period) return;
     trafficState.status = "error";
     trafficState.data = null;
     trafficState.error = e.message || "Não consegui ler os números do Umami agora.";
     trafficState.code = e.code || "umami_error";
+    trafficState.attemptedPeriod = ""; // reabrir a aba tenta de novo
   }
-  if(currentView === "trafego") renderAll();
+  if(currentView === "trafego") renderAll(true);
 }
+
 function trafficProductTable(title, rows){
   const list = Array.isArray(rows) ? rows : [];
   return `<div class="card">
@@ -2073,10 +3360,11 @@ function viewTrafego(){
   }else if(trafficState.status === "loading" || trafficState.status === "idle"){
     numbers = `<div class="empty"><b>Carregando números do Umami…</b>Visitantes, páginas vistas e cliques do período.</div>`;
   }else if(trafficState.status === "error"){
-    numbers = `<div class="notice amber"><b>Números ainda não ligados dentro do painel.</b><br>
+    numbers = `<div class="notice amber"><b>Não consegui ler os números agora.</b><br>
       ${esc(trafficState.error)}<br>
-      <span class="traffic-meta">A medição do site já está ativa. Falta concluir a Edge Function e os Secrets
-      seguindo o <b>PASSO-A-PASSO-TRAFEGO.md</b> do pacote. Não mande API key nem Share URL pelo chat.</span></div>`;
+      <span class="traffic-meta">${trafficState.code === "not_configured"
+        ? "Falta concluir a Edge Function e os Secrets seguindo o <b>PASSO-A-PASSO-TRAFEGO.md</b> do pacote. Não mande API key nem Share URL pelo chat."
+        : "A medição do site continua ativa no Umami. Toque em <b>Atualizar</b> para tentar de novo."}</span></div>`;
   }else if(data){
     numbers = `
       <div class="grid kpis">
@@ -2161,23 +3449,46 @@ function saveUmami(){
    painel-empresas no servidor, só para o dono logado, com as mesmas
    regras da matriz. Aqui no navegador não vai chave secreta nenhuma. */
 let empresasState = { status:"idle", empresas:null, error:"", code:"", attempted:false, busyId:"" };
+let empresasSeq = 0;
 let empresasFilter = "todas";
 
-async function empresasFetch(corpo){
-  await refreshCloudSessionIfNeeded();
+async function empresasFetch(corpo, tentarDeNovo){
+  try{
+    await refreshCloudSessionIfNeeded();
+  }catch(e){
+    if(e.status === 400 || e.status === 401)
+      throw new Error("Sessão expirada. Saia e entre no painel de novo com email e senha.");
+    throw new Error("Falha de conexão ao renovar a sessão. Confira a internet e toque em Atualizar.");
+  }
   const session = loadCloudSession();
   if(!session || !session.access_token) throw new Error("Sessão expirada. Entre no painel de novo.");
-  const res = await fetch(CLOUD_URL + "/functions/v1/painel-empresas", {
-    method:"POST",
-    headers:{ "apikey":CLOUD_ANON, "Authorization":"Bearer " + session.access_token,
-      "Content-Type":"application/json" },
-    body: JSON.stringify(corpo)
-  });
+  let res;
+  try{
+    res = await fetch(CLOUD_URL + "/functions/v1/painel-empresas", {
+      method:"POST",
+      headers:{ "apikey":CLOUD_ANON, "Authorization":"Bearer " + session.access_token,
+        "Content-Type":"application/json" },
+      body: JSON.stringify(corpo)
+    });
+  }catch(rede){
+    // "Failed to fetch" cru não diz nada: é rede/CORS/função fora do ar,
+    // NÃO é falta de publicação (404 cairia no ramo abaixo, com mensagem própria).
+    // Listar é seguro repetir uma vez (cold start/instabilidade passageira).
+    if(tentarDeNovo){
+      await new Promise(r => setTimeout(r, 1200));
+      return empresasFetch(corpo, false);
+    }
+    const err = new Error("Falha de conexão com a função painel-empresas (rede ou CORS). " +
+      "Ela já está publicada: confira a internet e toque em Atualizar. Se repetir, " +
+      "veja os Logs da função painel-empresas no Supabase e confira se o Verify JWT está ligado.");
+    err.code = "network_error";
+    throw err;
+  }
   const data = await res.json().catch(()=>null);
   if(!res.ok || !data || data.ok !== true){
     const err = new Error((data && data.message) || (res.status === 404
       ? "A Edge Function painel-empresas ainda não foi publicada no Supabase."
-      : "Não consegui falar com o ContemplaPro agora."));
+      : "Não consegui falar com o ContemplaPro agora (erro " + res.status + ")."));
     err.code = (data && data.code) || (res.status === 404 ? "not_configured" : "empresas_error");
     throw err;
   }
@@ -2186,24 +3497,29 @@ async function empresasFetch(corpo){
 async function loadEmpresas(force){
   if(currentView !== "empresas" || !cloudMode) return;
   if(empresasState.status === "loading") return;
-  if(!force && empresasState.attempted) return;
+  if(!force && empresasState.status !== "idle") return;
+  const seq = ++empresasSeq;
   empresasState.status = "loading";
   empresasState.attempted = true;
   empresasState.error = "";
   empresasState.code = "";
-  renderAll();
+  renderAll(true);
   try{
-    const data = await empresasFetch({ acao:"listar" });
+    const data = await empresasFetch({ acao:"listar" }, true);
+    if(seq !== empresasSeq) return;
     empresasState.status = "ok";
     empresasState.empresas = Array.isArray(data.empresas) ? data.empresas : [];
   }catch(e){
+    if(seq !== empresasSeq) return;
     empresasState.status = "error";
     empresasState.empresas = null;
     empresasState.error = e.message || "Não consegui carregar as empresas agora.";
     empresasState.code = e.code || "empresas_error";
+    empresasState.attempted = false; // reabrir a aba tenta de novo sozinho
   }
-  if(currentView === "empresas") renderAll();
+  if(currentView === "empresas") renderAll(true);
 }
+
 function setEmpresasFilter(f){
   empresasFilter = f;
   renderAll();
@@ -2262,7 +3578,7 @@ function confirmEmpresaStatus(id, status){
 async function mudarEmpresaStatus(id, status){
   if(empresasState.busyId) return;
   empresasState.busyId = id;
-  renderAll();
+  renderAll(true);
   try{
     const data = await empresasFetch({ acao:"status", companyId:id, status });
     const e = (empresasState.empresas || []).find(x=>x.id === id);
@@ -2272,12 +3588,12 @@ async function mudarEmpresaStatus(id, status){
   }catch(err){
     toast(err.message || "Não consegui mudar o acesso agora.");
     // Se foi parcial, a lista pode ter mudado no servidor: relê.
-    if(err.code === "partial") empresasState.attempted = false;
+    if(err.code === "partial"){ empresasState.attempted = false; empresasState.status = "idle"; }
   }
   empresasState.busyId = "";
   if(currentView === "empresas"){
     if(!empresasState.attempted) loadEmpresas(true);
-    else renderAll();
+    else renderAll(true);
   }
 }
 function viewEmpresas(){
@@ -2288,10 +3604,11 @@ function viewEmpresas(){
   }else if(empresasState.status === "loading" || empresasState.status === "idle"){
     body = `<div class="empty"><b>Carregando empresas do ContemplaPro…</b>Empresas, gerente e vendedores.</div>`;
   }else if(empresasState.status === "error"){
-    body = `<div class="notice amber"><b>Empresas ainda não ligadas dentro do painel.</b><br>
+    body = `<div class="notice amber"><b>Não consegui carregar as empresas agora.</b><br>
       ${esc(empresasState.error)}<br>
-      <span class="traffic-meta">Falta publicar a Edge Function <b>painel-empresas</b> seguindo o
-      <b>PASSO-A-PASSO-EMPRESAS.md</b> do pacote (Verify JWT ligado; os Secrets do dono já existem).</span></div>`;
+      <span class="traffic-meta">${empresasState.code === "not_configured"
+        ? "Falta publicar a Edge Function <b>painel-empresas</b> seguindo o <b>PASSO-A-PASSO-EMPRESAS.md</b> do pacote (Verify JWT ligado; os Secrets do dono já existem)."
+        : "Toque em <b>Atualizar</b> acima para tentar de novo."}</span></div>`;
   }else{
     const todas = empresasState.empresas || [];
     const ativas = todas.filter(e=>e.status !== "bloqueada").length;
@@ -2361,13 +3678,13 @@ function viewAjustes(){
       <p style="color:var(--muted);font-size:13.5px;line-height:1.55;margin-top:10px">
         Recuperação por email funciona na nuvem (link no seu email). Telefone/SMS é opção
         paga (provedor de SMS) e fica para depois, só se o email não bastar.
-        Checkout automático (Mercado Pago) é o próximo passo. O tráfego do Umami aparece na aba Tráfego depois da Edge Function configurada.</p>
+        Checkout automático (Mercado Pago) e tráfego do Umami já funcionam em teste.</p>
     </div>
 
     <div class="card">
       <div class="section-title" style="margin-top:0">Backup dos dados</div>
       <p style="color:var(--muted);font-size:14px;line-height:1.6">
-        O backup guarda vendas, liberações e ajustes em um arquivo JSON — <b>sem a sua senha
+        O backup guarda vendas, liberações, financeiro e ajustes em um arquivo JSON — <b>sem a sua senha
         e sem os contatos de recuperação</b>.
         Para restaurar em outro aparelho: abra o painel lá, crie a senha e os contatos, e importe o arquivo aqui.</p>
       <div class="form-actions">
@@ -2387,6 +3704,15 @@ function viewAjustes(){
       <div class="form-actions"><button class="btn green" onclick="saveSettings()">Salvar regras</button></div>
     </div>
 
+    ${cloudMode ? `
+    <div class="card" style="margin-top:16px">
+      <div class="section-title" style="margin-top:0">Senha da nuvem</div>
+      <p style="color:var(--muted);font-size:14px;line-height:1.6">
+        Você está na nuvem: a senha é a do email de acesso. Para trocar, saia do painel,
+        toque em <b>Esqueci a senha</b> e use o link que chega no seu email.
+        A senha local e o código de recuperação são do modo reserva e aparecem
+        quando você voltar ao modo local.</p>
+    </div>` : `
     <div class="card" style="margin-top:16px">
       <div class="section-title" style="margin-top:0">Recuperação de senha</div>
       <p style="color:var(--muted);font-size:14px;line-height:1.6">
@@ -2421,7 +3747,7 @@ function viewAjustes(){
       <p style="color:var(--muted);font-size:13.5px;line-height:1.55;margin-top:10px">
         Ao trocar, um <b>código de recuperação novo</b> é gerado e mostrado uma única vez.</p>
       <div class="form-actions"><button class="btn green" onclick="changePassword()">Trocar senha</button></div>
-    </div>
+    </div>`}
 
     <div class="card" style="margin-top:16px">
       <div class="section-title" style="margin-top:0">Limpeza</div>
@@ -2430,13 +3756,15 @@ function viewAjustes(){
         <button class="btn danger-ghost" onclick="wipeAll()">Apagar todos os dados do painel</button>
       </div>
       <p style="color:var(--muted);font-size:13.5px;line-height:1.55;margin-top:10px">
-        “Apagar todos” remove vendas, liberações e ajustes deste aparelho (a senha continua).
+        “Apagar todos” remove vendas, liberações, financeiro e ajustes (a senha continua).
         Faça backup antes se tiver venda real registrada.</p>
     </div>
   `;
 }
 function saveSettings(){
-  const dias = Math.min(30, Math.max(0, parseInt(document.getElementById("set-tolerancia").value)||0));
+  const bruto = parseInt(document.getElementById("set-tolerancia").value);
+  const dias = Number.isFinite(bruto) ? Math.min(30, Math.max(0, bruto))
+    : (db.data.settings.toleranciaDias ?? 5);
   db.data.settings.toleranciaDias = dias;
   saveDb(); renderAll(); toast("Regras salvas.");
 }
@@ -2486,28 +3814,53 @@ function importBackup(input){
     if(!data || !Array.isArray(data.sales) || !Array.isArray(data.releases)){
       toast("Arquivo inválido — não é um backup do painel."); return;
     }
+    const temFinanceiro = !!(data.financeiro && typeof data.financeiro === "object");
+    const finBackup = normalizarFinanceiro(data.financeiro);
+    const nFin = finBackup.bancos.length + finBackup.contas.length + finBackup.extrato.length;
     confirmModal("Importar backup?",
-      `O backup tem <b>${data.sales.length} venda(s)</b> e <b>${data.releases.length} liberação(ões)</b>.
-       Importar <b>substitui</b> os dados atuais deste aparelho. A senha do painel não muda.`,
+      `O backup tem <b>${data.sales.length} venda(s)</b>, <b>${data.releases.length} liberação(ões)</b>` +
+      (temFinanceiro ? ` e <b>${nFin} registro(s) do financeiro</b>` : "") +
+      `. Importar <b>substitui</b> os dados atuais deste aparelho` +
+      (temFinanceiro ? "" : " (backup antigo, sem financeiro: o financeiro atual é mantido)") +
+      `. A senha do painel não muda.`,
       "Importar e substituir", ()=>{
         // Substituir vale também na nuvem: o que não está no backup é
         // registrado como excluído; o que o backup traz de volta é restaurado.
         const settings = juntarSettings(data.settings, db.data.settings);
-        const idsBackup = { sales:new Set(data.sales.map(x=>String(x.id))),
-          releases:new Set(data.releases.map(x=>String(x.id))) };
+        const idsBackup = { sales:new Set(data.sales.map(x=>String(x && x.id))),
+          releases:new Set(data.releases.map(x=>String(x && x.id))),
+          bancos:new Set(finBackup.bancos.map(x=>String(x.id))),
+          contas:new Set(finBackup.contas.map(x=>String(x.id))),
+          extrato:new Set(finBackup.extrato.map(x=>String(x.id))) };
         (db.data.sales || []).forEach(x=>{ if(!idsBackup.sales.has(String(x.id)))
           settings.excluidos.sales[String(x.id)] = Date.now(); });
         (db.data.releases || []).forEach(x=>{ if(!idsBackup.releases.has(String(x.id)))
           settings.excluidos.releases[String(x.id)] = Date.now(); });
+        if(temFinanceiro){
+          const atual = normalizarFinanceiro(db.data.financeiro);
+          atual.bancos.forEach(x=>{ if(!idsBackup.bancos.has(String(x.id)))
+            settings.excluidos.bancos[String(x.id)] = Date.now(); });
+          atual.contas.forEach(x=>{ if(!idsBackup.contas.has(String(x.id)))
+            settings.excluidos.contas[String(x.id)] = Date.now(); });
+          atual.extrato.forEach(x=>{ if(!idsBackup.extrato.has(String(x.id)))
+            settings.excluidos.extrato[String(x.id)] = Date.now(); });
+          idsBackup.bancos.forEach(id=>delete settings.excluidos.bancos[id]);
+          idsBackup.contas.forEach(id=>delete settings.excluidos.contas[id]);
+          idsBackup.extrato.forEach(id=>delete settings.excluidos.extrato[id]);
+        }
         idsBackup.sales.forEach(id=>delete settings.excluidos.sales[id]);
         idsBackup.releases.forEach(id=>delete settings.excluidos.releases[id]);
-        db.data = { sales:data.sales, releases:data.releases, settings };
+        db.data = { sales:data.sales, releases:data.releases,
+          financeiro: temFinanceiro ? finBackup : normalizarFinanceiro(db.data.financeiro),
+          settings };
         editingSaleId = null; editingReleaseId = null; pendingReleaseSaleId = null;
+        editingExtratoId = null; editingContaId = null; editingBancoId = null;
         saveDb(); renderAll(); toast("Backup importado.");
       });
   }).catch(()=>toast("Não consegui ler o arquivo."));
   input.value = "";
 }
+
 function deleteExamples(){
   confirmModal("Apagar dados de exemplo?",
     "Só os registros marcados como <b>exemplo</b> serão apagados. Suas vendas reais ficam.",
@@ -2521,13 +3874,19 @@ function deleteExamples(){
 }
 function wipeAll(){
   confirmModal("Apagar todos os dados?",
-    "Todas as vendas, liberações e ajustes serão apagados do painel e da nuvem. <b>Não tem volta</b> sem backup.",
+    "Todas as vendas, liberações, financeiro e ajustes serão apagados do painel e da nuvem. <b>Não tem volta</b> sem backup.",
     "Apagar tudo", ()=>{
       (db.data.sales || []).forEach(s=>registrarExclusao("sales", s.id));
       (db.data.releases || []).forEach(r=>registrarExclusao("releases", r.id));
+      const atual = normalizarFinanceiro(db.data.financeiro);
+      atual.bancos.forEach(b=>registrarExclusao("bancos", b.id));
+      atual.contas.forEach(c=>registrarExclusao("contas", c.id));
+      atual.extrato.forEach(e=>registrarExclusao("extrato", e.id));
       const excluidos = normalizarExcluidos(db.data.settings && db.data.settings.excluidos);
-      db.data = { sales:[], releases:[], settings:Object.assign(settingsPadrao(), { excluidos }) };
+      db.data = { sales:[], releases:[], financeiro:financeiroVazio(),
+        settings:Object.assign(settingsPadrao(), { excluidos }) };
       editingSaleId = null; editingReleaseId = null; pendingReleaseSaleId = null;
+      editingExtratoId = null; editingContaId = null; editingBancoId = null;
       saveDb(); renderAll(); toast("Dados apagados.");
     });
 }

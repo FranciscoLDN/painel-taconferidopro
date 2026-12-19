@@ -100,6 +100,22 @@ Proposta original: `workspace/proactivity/painel-vendas-taconferidopro-2026-12-1
   `painel-empresas` ganhou CORS para prévias Vercel do painel e domínio da
   empresa — republicar só ela (Verify JWT ligado, Secrets iguais) é opcional
   e recomendado; sem republicar, o painel novo já trata o erro honestamente.
+- **Documentos** (19/12/2026, cache `painel-taconferidopro-v18-documentos`):
+  aba com proposta comercial e contrato de prestação de serviço editáveis.
+  Formulário cliente/responsável/CPF-CNPJ/contato/cidade/produto/valor/
+  implantação/prazo/início/vencimento/escopo/observações; **tipo de venda**
+  para qualquer produto: mensalidade, **venda única (pagamento uma vez)** ou
+  valor total do projeto. Gera o texto preenchido (preços de lançamento,
+  Pix/cartão até 6x, LGPD, atraso/bloqueio, cancelamento, assinaturas),
+  texto livremente editável com prévia na identidade Tá ConferidoPro✓,
+  imprimir/PDF (só o documento), copiar texto e lista de salvos com
+  abrir/editar, imprimir e excluir. Documentos salvos ficam em
+  `settings.documentos`: salvam no aparelho, sincronizam pela tabela
+  `painel_config` que já existe (sem SQL novo; merge por id, exclusão com
+  lápide) e entram no backup JSON. Modelo de referência, não aconselhamento
+  jurídico. **Correção junto**: a v17 tinha um erro de sintaxe na linha do
+  subtítulo do Resumo (aspas sem escapar) que quebrava o script inteiro do
+  painel; corrigido nesta v18.
 - **Relatório**: por produto e período, recebido × a receber, recebido por forma,
   receita recorrente mensal, clientes ativos, PDF (imprimir) e Excel (CSV `;`).
 - **Tráfego**: medição Umami já instalada no site (Website ID

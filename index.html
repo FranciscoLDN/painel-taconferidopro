@@ -193,6 +193,20 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
 .ofx-main small{color:var(--muted);font-size:12.5px}
 .ofx-val{font-variant-numeric:tabular-nums;white-space:nowrap}
 .traffic-meta{color:var(--muted);font-size:13px;line-height:1.55}
+/* ---------- documentos (proposta e contrato) ---------- */
+.doc-preview{background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+.doc-head{background:linear-gradient(90deg,var(--navy),var(--navy2));color:#fff;padding:18px 22px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.doc-head .brand-doc{font-size:19px;font-weight:800}
+.doc-head small{display:block;color:#9db4d4;font-size:11px;letter-spacing:.18em;margin-top:2px}
+.doc-head .contato-doc{margin-left:auto;text-align:right;font-size:12.5px;line-height:1.55;color:#dbe7f7}
+.doc-body{padding:24px 26px;font-size:14.5px;line-height:1.65;color:#232d3c}
+.doc-body h2{font-size:21px;color:var(--navy);margin:0 0 10px}
+.doc-body h3{font-size:15.5px;color:var(--navy);margin:18px 0 6px;border-left:4px solid var(--green);padding-left:9px}
+.doc-body p{margin:0 0 9px;white-space:pre-wrap;overflow-wrap:anywhere}
+.doc-body ul{margin:0 0 10px 20px}
+.doc-body li{margin-bottom:4px;overflow-wrap:anywhere}
+.doc-foot{border-top:1px solid var(--line);padding:13px 22px;color:var(--muted);font-size:12px;text-align:center;line-height:1.55}
+#doc-texto{min-height:300px;line-height:1.55;resize:vertical}
 @media(max-width:860px){.traffic-frame{height:640px}.fin-panels,.conc-grid{grid-template-columns:1fr}}
 
 @media (max-width:860px){
@@ -203,7 +217,7 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
   .form-grid{grid-template-columns:1fr}
   .kpi .val{font-size:22px}
   .bottom-nav{display:flex;position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);z-index:40;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
-  .bottom-nav button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 0;border-radius:10px;font-size:9px;letter-spacing:-.04em;font-weight:600;color:var(--muted);position:relative;white-space:nowrap;overflow:hidden}
+  .bottom-nav{overflow-x:auto}.bottom-nav button{flex:1 0 60px;min-width:60px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 0;border-radius:10px;font-size:9px;letter-spacing:-.04em;font-weight:600;color:var(--muted);position:relative;white-space:nowrap;overflow:hidden}
   .bottom-nav button .ic{font-size:17px}
   .bottom-nav button.active{color:var(--green-d);background:var(--green-bg)}
   .bottom-nav .badge{position:absolute;top:2px;right:calc(50% - 20px);background:var(--red);color:#fff;font-size:10px;font-weight:700;min-width:17px;height:17px;border-radius:9px;display:grid;place-items:center;padding:0 4px}
@@ -224,6 +238,11 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
   body.print-financeiro #view-relatorio{display:none!important}
   body.print-financeiro #view-financeiro{display:block!important}
   body.print-financeiro .fin-no-print{display:none!important}
+  body.print-documentos #view-relatorio{display:none!important}
+  body.print-documentos #view-documentos{display:block!important}
+  body.print-documentos .doc-no-print{display:none!important}
+  body.print-documentos .doc-preview{border:none;box-shadow:none;border-radius:0}
+  body.print-documentos .doc-body{padding:20px 4px}
   .card{box-shadow:none}
   .print-only{display:block}
 }
@@ -298,7 +317,7 @@ let financeiroCloudOk = true; // false quando a tabela painel_financeiro ainda n
 let financeiroCloudError = "";
 
 const PRODUTOS = {
-  contemplapro: { nome:"ContemplaPro", detalhe:"pagamento único", valorPadrao:297, formaPadrao:"pix", recorrente:false },
+  contemplapro: { nome:"ContemplaPro", detalhe:"R$ 297 único ou R$ 99/mês", valorPadrao:297, formaPadrao:"pix", recorrente:false },
   essencial:    { nome:"Gestão Essencial", detalhe:"R$ 79/mês", valorPadrao:79, formaPadrao:"recorrencia", recorrente:true },
   pro:          { nome:"Gestão Pro", detalhe:"R$ 197–297/mês", valorPadrao:197, formaPadrao:"recorrencia", recorrente:true },
   imobpro:      { nome:"ImobPro Imobiliária", detalhe:"R$ 149/mês até 3 usuários · R$ 249/mês até 10", valorPadrao:149, formaPadrao:"recorrencia", recorrente:true },
@@ -330,6 +349,10 @@ let finOfxBancoId = "";
 let finReportPeriod = "mes";
 let openDetails = new Set();
 let recoveryChannel = "";
+let docTipo = "proposta";
+let editingDocId = null;
+let docForm = null; // campos do formulário de Documentos (preserva ao trocar de aba)
+let docTexto = ""; // texto gerado/editado do documento aberto
 
 function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
 function todayISO(){ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
@@ -401,6 +424,24 @@ function normalizarFinanceiro(fin){
     }));
   return { bancos, contas, extrato };
 }
+function normalizarDocumentos(lista){
+  return (Array.isArray(lista) ? lista : [])
+    .filter(d => d && typeof d === "object")
+    .map(d => ({
+      id:idSeguro(d.id),
+      tipo:d.tipo === "contrato" ? "contrato" : "proposta",
+      cliente:String(d.cliente || ""), responsavel:String(d.responsavel || ""),
+      documento:String(d.documento || ""), contato:String(d.contato || ""),
+      cidade:String(d.cidade || ""), produto:String(d.produto || "essencial"),
+      valor:Number(d.valor) || 0, periodicidade:String(d.periodicidade || "mes"),
+      implantacao:Number(d.implantacao) || 0,
+      prazoDias:Math.max(0, parseInt(d.prazoDias) || 0),
+      inicio:String(d.inicio || ""), vencimentoDia:Math.min(28, Math.max(0, parseInt(d.vencimentoDia) || 0)),
+      escopo:String(d.escopo || ""), obs:String(d.obs || ""),
+      texto:String(d.texto || ""),
+      criadoEm:String(d.criadoEm || ""), atualizadoEm:String(d.atualizadoEm || "")
+    }));
+}
 function normalizarDados(data){
   if(!data || typeof data !== "object") return data;
   data.sales = (Array.isArray(data.sales) ? data.sales : [])
@@ -408,6 +449,7 @@ function normalizarDados(data){
   data.releases = (Array.isArray(data.releases) ? data.releases : [])
     .filter(r => r && typeof r === "object");
   if(!data.settings || typeof data.settings !== "object") data.settings = {};
+  data.settings.documentos = normalizarDocumentos(data.settings.documentos);
   data.financeiro = normalizarFinanceiro(data.financeiro);
   data.sales.forEach(s => {
     s.id = idSeguro(s.id);
@@ -479,7 +521,7 @@ function seedExamples(){
       criadoEm:s1.dataVenda, bloqueios:[], obs:"Liberação de exemplo." }],
     financeiro:financeiroVazio(),
     settings:{ umamiId:"edcd4a9d-54f7-4445-bad4-718b1d083bc0", umamiUrl:"", umamiShareUrl:"", toleranciaDias:5,
-      excluidos:{ sales:{}, releases:{}, bancos:{}, contas:{}, extrato:{} } }
+      excluidos:{ sales:{}, releases:{}, bancos:{}, contas:{}, extrato:{}, documentos:{} } }
   };
 }
 
@@ -788,8 +830,8 @@ function forcaDoItem(item){
    sincronizam: o merge ignora o id dos dois lados e o push apaga a linha
    da nuvem. Outro aparelho com cópia antiga também respeita a exclusão. */
 function normalizarExcluidos(excluidos){
-  const limpo = { sales:{}, releases:{}, bancos:{}, contas:{}, extrato:{} };
-  ["sales","releases","bancos","contas","extrato"].forEach(tipo => {
+  const limpo = { sales:{}, releases:{}, bancos:{}, contas:{}, extrato:{}, documentos:{} };
+  ["sales","releases","bancos","contas","extrato","documentos"].forEach(tipo => {
     const origem = excluidos && excluidos[tipo];
     if(origem && typeof origem === "object"){
       Object.keys(origem).forEach(id => {
@@ -803,7 +845,7 @@ function normalizarExcluidos(excluidos){
 function unirExcluidos(a, b){
   const uniao = normalizarExcluidos(a);
   const outro = normalizarExcluidos(b);
-  ["sales","releases","bancos","contas","extrato"].forEach(tipo => {
+  ["sales","releases","bancos","contas","extrato","documentos"].forEach(tipo => {
     Object.keys(outro[tipo]).forEach(id => {
       uniao[tipo][id] = Math.max(uniao[tipo][id] || 0, outro[tipo][id]);
     });
@@ -824,7 +866,8 @@ function limparExclusao(tipo, id){
 }
 function settingsPadrao(){
   return { umamiId:"edcd4a9d-54f7-4445-bad4-718b1d083bc0", umamiUrl:"", umamiShareUrl:"",
-    toleranciaDias:5, excluidos:{ sales:{}, releases:{}, bancos:{}, contas:{}, extrato:{} } };
+    toleranciaDias:5, documentos:[],
+    excluidos:{ sales:{}, releases:{}, bancos:{}, contas:{}, extrato:{}, documentos:{} } };
 }
 // Ajustes do lado principal vencem nos campos comuns, mas o registro de
 // exclusões é sempre a união dos dois lados (excluir num aparelho vale no outro).
@@ -832,6 +875,13 @@ function juntarSettings(principal, secundario){
   const settings = Object.assign(settingsPadrao(), secundario || {}, principal || {});
   settings.excluidos = unirExcluidos(principal && principal.excluidos,
     secundario && secundario.excluidos);
+  // Documentos (propostas/contratos) moram nos ajustes e sincronizam pela
+  // tabela painel_config que já existe — sem SQL novo. Junta por id, quem
+  // editou por último vence, exclusão respeitada dos dois lados.
+  settings.documentos = mergeById(
+    normalizarDocumentos(principal && principal.documentos),
+    normalizarDocumentos(secundario && secundario.documentos),
+    settings.excluidos.documentos);
   return settings;
 }
 function mergeById(remoteItems, localItems, excluidosDoTipo){
@@ -1387,6 +1437,7 @@ const VIEWS = [
   { id:"empresas",   label:"Empresas",   icon:"🏢" },
   { id:"financeiro", label:"Financeiro", icon:"🏦" },
   { id:"relatorio",  label:"Relatório",  icon:"📊" },
+  { id:"documentos", label:"Documentos", icon:"📄" },
   { id:"trafego",    label:"Tráfego",    icon:"📈" },
   { id:"ajustes",    label:"Ajustes",    icon:"⚙️" }
 ];
@@ -1450,7 +1501,7 @@ function renderAll(preservarFormulario){
   // só carrega quando a aba Tráfego é aberta).
   const builders = { resumo:viewResumo, vendas:viewVendas, liberacoes:viewLiberacoes,
     empresas:viewEmpresas, financeiro:viewFinanceiro, relatorio:viewRelatorio,
-    trafego:viewTrafego, ajustes:viewAjustes };
+    documentos:viewDocumentos, trafego:viewTrafego, ajustes:viewAjustes };
   // Monta o conteúdo ANTES de destacar o menu: se uma aba quebrar, menu e
   // conteúdo nunca dessincronizam (bug 19/12/2026: Liberações destacada com
   // a tela de Vendas por baixo). Em erro, a aba abre com aviso honesto.
@@ -1511,7 +1562,7 @@ function viewResumo(){
   const aVencer = alertas().filter(s=>daysUntil(s.proximoVencimento)>=0);
   const ultimas = [...db.data.sales].sort((a,b)=>String(b.dataVenda||"").localeCompare(String(a.dataVenda||""))).slice(0,5);
   return `
-    ${topbar("Resumo", "Suas vendas Tá Conferido<span class="tcp-pro">Pro</span><span class="tcp-check" aria-hidden="true">✓</span> de relance — "+fmtDate(t))}
+    ${topbar("Resumo", "Suas vendas Tá ConferidoPro✓ de relance — "+fmtDate(t))}
     ${exemploBanner()}
     <div class="grid kpis">
       <div class="card kpi g"><small>Recebido no mês</small><div class="val in">${fmtMoney(recebidoMes)}</div><div class="hint">confirmado (manual ou webhook)</div></div>
@@ -1616,7 +1667,8 @@ function viewVendas(){
       <div class="form-grid">
         <div class="field"><label>Produto / plano</label>
           <select id="checkout-plano">
-            <option value="contemplapro" ${checkoutTest.plano==="contemplapro"?"selected":""}>ContemplaPro — pagamento único (Pix/cartão/parcelado)</option>
+            <option value="contemplapro" ${checkoutTest.plano==="contemplapro"?"selected":""}>ContemplaPro — R$ 297 pagamento único (Pix/cartão/parcelado)</option>
+            <option value="contemplapro-99" ${checkoutTest.plano==="contemplapro-99"?"selected":""}>ContemplaPro — R$ 99/mês (assinatura)</option>
             <option value="essencial" ${checkoutTest.plano==="essencial"?"selected":""}>Gestão Essencial — R$ 79/mês (assinatura)</option>
             <option value="pro-197" ${checkoutTest.plano==="pro-197"?"selected":""}>Gestão Pro — R$ 197/mês (assinatura)</option>
             <option value="pro-297" ${checkoutTest.plano==="pro-297"?"selected":""}>Gestão Pro — R$ 297/mês (assinatura)</option>
@@ -3676,6 +3728,395 @@ function viewEmpresas(){
   `;
 }
 
+/* ================= documentos (proposta e contrato) =================
+   Modelos editáveis dentro do painel. Os documentos salvos ficam em
+   settings.documentos: salvam neste aparelho e sincronizam pela tabela
+   painel_config que já existe (sem SQL novo, sem quebrar o sync). */
+const DOC_PRODUTOS = {
+  essencial:{ nome:"Gestão Essencial", preco:"R$ 79/mês", valor:79, periodicidade:"mes",
+    desc:"Pequenos negócios e salões: agenda, clientes, caixa do dia e comissões" },
+  pro:{ nome:"Gestão Pro", preco:"R$ 197 a R$ 297/mês", valor:197, periodicidade:"mes",
+    desc:"Empresas médias: contas a pagar/receber, conciliação bancária (OFX), fluxo de caixa e relatórios" },
+  imobpro:{ nome:"ImobPro Imobiliária", preco:"R$ 149/mês (gerente + até 2 corretores) · R$ 249/mês (gerente + até 9 corretores)", valor:149, periodicidade:"mes",
+    desc:"Imobiliárias: imóveis, leads com rodízio, funil, comissões, locação e financeiro" },
+  contemplapro:{ nome:"ContemplaPro", preco:"R$ 297 pagamento único ou R$ 99/mês", valor:297, periodicidade:"unico",
+    desc:"Empresas de consórcio: simulador, propostas, clientes, funil e caixa — gerente + até 10 vendedores" },
+  implantacao:{ nome:"Implantação", preco:"R$ 297 a R$ 497 (uma vez)", valor:297, periodicidade:"unico",
+    desc:"Configuração inicial, cadastro e treinamento da equipe" },
+  sobmedida:{ nome:"Sistema sob medida", preco:"A partir de R$ 1.500, conforme escopo", valor:1500, periodicidade:"total",
+    desc:"Projeto feito para a rotina da sua empresa" }
+};
+function docPadrao(){
+  return { cliente:"", responsavel:"", documento:"", contato:"", cidade:"",
+    produto:"essencial", valor:79, periodicidade:"mes", implantacao:0,
+    prazoDias:15, inicio:todayISO(), vencimentoDia:10, escopo:"", obs:"" };
+}
+function docAtual(){
+  if(!docForm) docForm = docPadrao();
+  return docForm;
+}
+function docLerFormulario(){
+  const f = docAtual();
+  const v = id => { const el = document.getElementById(id); return el ? el.value : null; };
+  const mapa = { cliente:"doc-cliente", responsavel:"doc-responsavel", documento:"doc-documento",
+    contato:"doc-contato", cidade:"doc-cidade", produto:"doc-produto",
+    periodicidade:"doc-periodicidade", inicio:"doc-inicio", escopo:"doc-escopo", obs:"doc-obs" };
+  Object.entries(mapa).forEach(([campo,id])=>{ const val = v(id); if(val != null) f[campo] = val; });
+  const num = (id,campo)=>{ const val = v(id); if(val != null) f[campo] = Number(String(val).replace(",",".")) || 0; };
+  num("doc-valor","valor"); num("doc-implantacao","implantacao");
+  num("doc-prazo","prazoDias"); num("doc-vencimento","vencimentoDia");
+  const ta = document.getElementById("doc-texto");
+  if(ta) docTexto = ta.value;
+  return f;
+}
+function docValorTexto(f){
+  const sufixo = f.periodicidade === "mes" ? " por mês"
+    : f.periodicidade === "unico" ? " (pagamento único)" : " (valor total)";
+  return (f.valor > 0 ? fmtMoney(f.valor) : "R$ __________") + sufixo;
+}
+function docGerarTexto(tipo, f){
+  const prod = DOC_PRODUTOS[f.produto] || DOC_PRODUTOS.essencial;
+  const cliente = f.cliente || "[ Cliente / empresa ]";
+  const responsavel = f.responsavel || "[ responsável ]";
+  const documento = f.documento || "[ CPF/CNPJ ]";
+  const contato = f.contato || "[ WhatsApp / e-mail ]";
+  const cidade = f.cidade || "[ Cidade/UF ]";
+  const prazo = f.prazoDias > 0 ? String(Math.round(f.prazoDias)) : "___";
+  const inicio = f.inicio ? fmtDate(f.inicio) : "__/__/____";
+  const venc = f.vencimentoDia > 0 ? String(Math.round(f.vencimentoDia)) : "__";
+  const implantacao = f.implantacao > 0 ? fmtMoney(f.implantacao) : "";
+  if(tipo === "proposta"){
+    return [
+"# Proposta Comercial",
+"Proposta para " + cliente + " · validade de " + prazo + " dias a partir de " + inicio + ".",
+"## Para quem é esta proposta",
+"Cliente / empresa: " + cliente,
+"Responsável: " + responsavel,
+"WhatsApp / e-mail: " + contato,
+"Cidade/UF: " + cidade,
+"## O que você precisa organizar",
+f.escopo || "[ Descreva aqui, nas palavras do cliente, a dor principal: ex. contas a pagar e receber na planilha, cobrança esquecida, agenda no papel, comissões calculadas à mão. ]",
+"## Solução proposta",
+"Produto / serviço: " + prod.nome + " — " + prod.desc + ".",
+"- Sistema online, acessível pelo celular e pelo computador, com login por usuário.",
+"- Dados guardados na nuvem, com backup automático (nos planos pagos com login).",
+"- Cada usuário vê só o que é da função dele (gerente e equipe com permissões).",
+"- Suporte direto com quem construiu o sistema, pelo WhatsApp (11) 95231-6451, seg–sex, 8h–18h.",
+"- Demonstração aberta para testar antes, com dados de exemplo, em taconferidopro.com.br.",
+"## Investimento (preços de lançamento)",
+"- Gestão Essencial — R$ 79/mês",
+"- Gestão Pro — R$ 197 a R$ 297/mês",
+"- ImobPro Imobiliária — R$ 149/mês (gerente + até 2 corretores) · R$ 249/mês (gerente + até 9 corretores)",
+"- ContemplaPro — R$ 297 pagamento único ou R$ 99/mês",
+"- Implantação (quando aplicável) — R$ 297 a R$ 497 (uma vez)",
+"- Sistema sob medida — a partir de R$ 1.500, conforme escopo",
+"Valor desta proposta: " + docValorTexto(f) + " (" + prod.nome + ").",
+implantacao ? "Implantação: " + implantacao + " (uma vez)." : "Implantação: [ incluída / a combinar ].",
+"## Forma de pagamento",
+"- Pix ou cartão de crédito, em até 6x sem juros no cartão (quando o valor comporta o parcelamento).",
+f.periodicidade === "mes"
+  ? "- Mensalidade: cobrança recorrente no cartão ou Pix mensal, com vencimento no dia " + venc + "."
+  : "- Venda única: pagamento uma vez, sem mensalidade.", 
+"- O acesso é liberado após a confirmação do pagamento; você recebe usuário e senha provisória por e-mail.",
+"## Prazo e próximos passos",
+"Início: " + inicio + " · Prazo de implantação/entrega: " + prazo + " dias úteis.",
+"1) Você aprova esta proposta  2) Pagamento  3) Acesso liberado e configuração  4) Treinamento rápido da equipe.",
+"## Condições gerais",
+f.periodicidade === "mes"
+  ? "- Sem fidelidade na mensalidade: pode cancelar quando quiser; o acesso fica ativo até o fim do período já pago."
+  : "- Venda única, sem mensalidade: o acesso é liberado após a confirmação do pagamento.", 
+"- Atraso no pagamento pode suspender o acesso após aviso e prazo de tolerância; regularizando, o acesso volta como estava.",
+"- Seus dados são seus: em caso de cancelamento, você pode solicitar a exportação dos seus dados.",
+"- Esta proposta vale por " + prazo + " dias. Preços de lançamento podem ser reajustados para novos contratos.",
+f.obs ? "Observações: " + f.obs : "",
+"Aprovado por: ________________________________________   Data: ____/____/________",
+"Francisco Leite — Tá ConferidoPro - Sistemas de Gestão · contato@taconferidopro.com.br · WhatsApp (11) 95231-6451",
+"Modelo comercial. Não é aconselhamento jurídico. Antes de usar em contratos de maior valor, revise com um contador/advogado de confiança."
+    ].filter(Boolean).join("\n\n");
+  }
+  return [
+"# Contrato de Prestação de Serviços",
+"## Partes",
+"CONTRATADA: Tá ConferidoPro - Sistemas de Gestão, representada por Francisco Leite, com base em Jundiaí/SP, atendimento online para todo o Brasil. CNPJ/CPF: [ ____________________ ]. E-mail: contato@taconferidopro.com.br. WhatsApp: (11) 95231-6451.",
+"CONTRATANTE: " + cliente + ", CPF/CNPJ: " + documento + ", cidade/UF: " + cidade + ", representado(a) por " + responsavel + ", contato: " + contato + ".",
+"## 1. Objeto",
+"A CONTRATADA prestará ao CONTRATANTE o seguinte serviço/produto: " + prod.nome + " — " + prod.desc + ". Modalidade: " + (f.periodicidade === "mes" ? "mensalidade." : f.periodicidade === "unico" ? "venda única, pagamento uma vez, sem mensalidade." : "projeto com valor total fechado."),
+f.escopo ? "Escopo combinado: " + f.escopo : "Funcionalidades incluídas: [ listar o que está incluído ]. Não estão incluídos, salvo acordo escrito: [ ex. emissão de nota fiscal, boletos, integrações com terceiros ].",
+"## 2. Prazo",
+"Início em " + inicio + ". " + (f.periodicidade === "mes"
+  ? "Plano mensal: vigência mensal, renovação automática enquanto houver pagamento."
+  : f.periodicidade === "unico"
+    ? "Pagamento único: acesso por prazo indeterminado ao produto contratado, nas condições deste contrato."
+    : "Projeto sob medida: entrega em até " + prazo + " dias úteis após o pagamento da entrada e o envio das informações pelo CONTRATANTE."),
+"## 3. Valor e pagamento",
+"Valor: " + docValorTexto(f) + "." + (implantacao ? " Implantação: " + implantacao + " (uma vez)." : "") +
+" Forma de pagamento: Pix ou cartão de crédito em até 6x sem juros (quando o valor comporta o parcelamento)." +
+(f.periodicidade === "mes" ? " Vencimento: dia " + venc + " de cada mês." : ""),
+"O acesso é liberado após a confirmação do pagamento." +
+(f.periodicidade === "total" ? " Em projeto sob medida, [ ___% ] de entrada e o restante [ na entrega / em parcelas ]." : ""),
+"## 4. Obrigações da CONTRATADA",
+"- Manter o sistema disponível e funcionando, corrigindo falhas em prazo razoável.",
+"- Prestar suporte pelo WhatsApp (11) 95231-6451, de segunda a sexta, das 8h às 18h.",
+"- Guardar os dados do CONTRATANTE com sigilo e não usá-los para outra finalidade.",
+"- Manter backup dos dados nos planos pagos com login em nuvem.",
+"## 5. Obrigações do CONTRATANTE",
+"- Pagar os valores nas datas combinadas.",
+"- Usar o sistema de forma lícita e manter suas senhas em sigilo; cada acesso é pessoal e intransferível.",
+"- Informar dados verdadeiros e manter seu cadastro atualizado.",
+"- Não copiar, revender ou ceder o sistema a terceiros sem autorização escrita.",
+"## 6. Dados do cliente (LGPD)",
+"Os dados inseridos no sistema pertencem ao CONTRATANTE. A CONTRATADA trata esses dados apenas para prestar o serviço, conforme a Lei Geral de Proteção de Dados (Lei nº 13.709/2018), e não os compartilha com terceiros, exceto provedores de infraestrutura necessários ao funcionamento (ex.: hospedagem e banco de dados em nuvem). Em caso de encerramento, o CONTRATANTE pode solicitar a exportação dos seus dados em até 30 dias após o fim do contrato; depois desse prazo, os dados podem ser excluídos.",
+"## 7. Atraso, suspensão e bloqueio",
+"Em caso de atraso, a CONTRATADA avisará o CONTRATANTE e concederá prazo de tolerância de 5 dias. Persistindo o atraso, o acesso poderá ser suspenso/bloqueado até a regularização, sem exclusão dos dados nesse período. Regularizado o pagamento, o acesso é reativado como estava.",
+"## 8. Cancelamento e rescisão",
+"Planos mensais podem ser cancelados a qualquer tempo, sem multa, com efeito ao fim do período já pago; valores de períodos já utilizados não são devolvidos. Qualquer das partes pode rescindir por descumprimento da outra, após aviso escrito e prazo de 10 dias para correção. No produto de pagamento único, o cancelamento encerra suporte e atualizações, sem devolução após 7 dias da liberação do acesso, ressalvados os direitos do consumidor quando aplicáveis.",
+"## 9. Limitações",
+"O sistema é ferramenta de apoio à gestão; decisões financeiras e comerciais são do CONTRATANTE. A CONTRATADA não garante resultados de vendas ou lucro. Falhas de internet, equipamentos ou serviços de terceiros estão fora do controle da CONTRATADA.",
+"## 10. Disposições gerais",
+"Alterações neste contrato só valem por escrito (e-mail ou mensagem confirmada pelas partes). Fica eleito o foro de Jundiaí/SP para dirimir dúvidas, salvo disposição legal em contrário. Este contrato pode ser assinado eletronicamente.",
+f.obs ? "Observações: " + f.obs : "",
+"Jundiaí/SP, ____ de ____________________ de ________.",
+"CONTRATADA\n_________________________________\nFrancisco Leite\nTá ConferidoPro - Sistemas de Gestão\nCNPJ/CPF: [ ________________ ]",
+"CONTRATANTE\n_________________________________\n" + responsavel + "\n" + cliente + "\nCPF/CNPJ: " + documento,
+"Modelo de referência, não é aconselhamento jurídico. Antes do primeiro uso — e sempre que o valor ou o risco forem maiores — revise com um advogado e um contador (inclusive a forma de emissão de nota/recibo enquanto não houver CNPJ)."
+  ].filter(Boolean).join("\n\n");
+}
+function docPreviewHtml(texto){
+  const blocos = String(texto || "").split(/\n{2,}/).map(b=>b.trim()).filter(Boolean);
+  let html = "", lista = [];
+  const fecharLista = ()=>{ if(lista.length){ html += "<ul>" + lista.join("") + "</ul>"; lista = []; } };
+  blocos.forEach(b=>{
+    b.split("\n").forEach(linha=>{
+      const l = linha.trim();
+      if(!l) return;
+      if(l.startsWith("## ")){ fecharLista(); html += "<h3>" + esc(l.slice(3)) + "</h3>"; }
+      else if(l.startsWith("# ")){ fecharLista(); html += "<h2>" + esc(l.slice(2)) + "</h2>"; }
+      else if(l.startsWith("- ")){ lista.push("<li>" + esc(l.slice(2)) + "</li>"); }
+      else { fecharLista(); html += "<p>" + esc(l) + "</p>"; }
+    });
+  });
+  fecharLista();
+  return html || "<p>Preencha o formulário e toque em Gerar texto.</p>";
+}
+function docPreviewCompleto(){
+  return `<div class="doc-preview">
+    <div class="doc-head">
+      <div><span class="brand-doc">Tá Conferido<span class="tcp-pro">Pro</span><span class="tcp-check" aria-hidden="true">✓</span></span>
+      <small>SISTEMAS DE GESTÃO</small></div>
+      <div class="contato-doc">taconferidopro.com.br<br>contato@taconferidopro.com.br<br>WhatsApp (11) 95231-6451</div>
+    </div>
+    <div class="doc-body" id="doc-preview-body">${docPreviewHtml(docTexto)}</div>
+    <div class="doc-foot">Sistema não precisa ser complicado. Precisa ser eficiente.<br>
+    Tá ConferidoPro - Sistemas de Gestão · Jundiaí/SP · atendimento online para todo o Brasil</div>
+  </div>`;
+}
+function viewDocumentos(){
+  const f = docAtual();
+  if(!docTexto) docTexto = docGerarTexto(docTipo, f);
+  const salvos = normalizarDocumentos(db.data.settings && db.data.settings.documentos)
+    .slice().sort((a,b)=>String(b.atualizadoEm||b.criadoEm||"").localeCompare(String(a.atualizadoEm||a.criadoEm||"")));
+  const prodOpts = Object.entries(DOC_PRODUTOS).map(([id,p])=>
+    `<option value="${id}" ${f.produto===id?"selected":""}>${esc(p.nome)} — ${esc(p.preco)}</option>`).join("");
+  return `
+    ${topbar("Documentos", "Proposta comercial e contrato de prestação de serviço editáveis — gere, ajuste o texto, salve e imprima em PDF.")}
+    <div class="notice blue doc-no-print"><b>Salvos neste aparelho${cloudMode ? " e sincronizados na nuvem" : ""}.</b>
+      ${cloudMode ? "Os documentos salvos abrem no celular e no computador, junto com o resto do painel."
+        : "No modo local ficam só neste aparelho; entrando com email, sincronizam na nuvem. O backup em Ajustes também guarda os documentos."}
+      Modelo de referência, não aconselhamento jurídico.</div>
+
+    <div class="chips doc-no-print">
+      <button class="chip ${docTipo==="proposta"?"active":""}" onclick="docTrocarTipo('proposta')">📄 Proposta comercial</button>
+      <button class="chip ${docTipo==="contrato"?"active":""}" onclick="docTrocarTipo('contrato')">✍️ Contrato de prestação de serviço</button>
+      <button class="chip" onclick="docNovo()">+ Novo documento</button>
+    </div>
+
+    <div class="card doc-no-print">
+      <div class="section-title" style="margin-top:0">${editingDocId ? "Editar documento salvo" : "Dados do documento"}</div>
+      <div class="form-grid">
+        <div class="field"><label>Cliente / empresa</label>
+          <input id="doc-cliente" value="${esc(f.cliente)}" placeholder="Ex.: Salão Bela Vista"></div>
+        <div class="field"><label>Responsável</label>
+          <input id="doc-responsavel" value="${esc(f.responsavel)}" placeholder="Nome de quem assina/aprova"></div>
+        <div class="field"><label>CPF/CNPJ do cliente</label>
+          <input id="doc-documento" value="${esc(f.documento)}" placeholder="Só para o contrato"></div>
+        <div class="field"><label>WhatsApp / e-mail do cliente</label>
+          <input id="doc-contato" value="${esc(f.contato)}" placeholder="(11) 99999-9999"></div>
+        <div class="field"><label>Cidade/UF</label>
+          <input id="doc-cidade" value="${esc(f.cidade)}" placeholder="Jundiaí/SP"></div>
+        <div class="field"><label>Produto / serviço</label>
+          <select id="doc-produto" onchange="docProdutoChange()">${prodOpts}</select></div>
+        <div class="field"><label>Valor (R$)</label>
+          <input id="doc-valor" type="number" min="0" step="0.01" inputmode="decimal" value="${f.valor || ""}"></div>
+        <div class="field"><label>Tipo de venda</label>
+          <select id="doc-periodicidade">
+            <option value="mes" ${f.periodicidade==="mes"?"selected":""}>Mensalidade (por mês)</option>
+            <option value="unico" ${f.periodicidade==="unico"?"selected":""}>Venda única (pagamento uma vez)</option>
+            <option value="total" ${f.periodicidade==="total"?"selected":""}>Valor total do projeto</option>
+          </select></div>
+        <div class="field"><label>Implantação (R$, uma vez)</label>
+          <input id="doc-implantacao" type="number" min="0" step="0.01" inputmode="decimal" value="${f.implantacao || ""}" placeholder="0 = incluída/a combinar"></div>
+        <div class="field"><label>${docTipo==="proposta" ? "Validade / prazo (dias)" : "Prazo de entrega (dias úteis)"}</label>
+          <input id="doc-prazo" type="number" min="0" max="365" value="${f.prazoDias || ""}"></div>
+        <div class="field"><label>Data de início / proposta</label>
+          <input id="doc-inicio" type="date" value="${esc(f.inicio)}"></div>
+        <div class="field"><label>Vencimento mensal (dia)</label>
+          <input id="doc-vencimento" type="number" min="1" max="28" value="${f.vencimentoDia || ""}"></div>
+        <div class="field full"><label>${docTipo==="proposta" ? "Dor do cliente (nas palavras dele)" : "Escopo combinado"}</label>
+          <textarea id="doc-escopo" rows="3" placeholder="${docTipo==="proposta" ? "Ex.: contas a pagar e receber na planilha, cobrança esquecida" : "Ex.: sistema com agenda, caixa do dia e comissões para gerente + 3 profissionais"}">${esc(f.escopo)}</textarea></div>
+        <div class="field full"><label>Observações (opcional)</label>
+          <textarea id="doc-obs" rows="2">${esc(f.obs)}</textarea></div>
+      </div>
+      <div class="form-actions">
+        <button class="btn blue" onclick="docGerar()">↻ Gerar texto com estes dados</button>
+        <button class="btn green" onclick="docSalvar()">💾 ${editingDocId ? "Salvar alterações" : "Salvar documento"}</button>
+        <button class="btn" onclick="docImprimir()">🖨️ Imprimir / PDF</button>
+        <button class="btn ghost" onclick="docCopiar()">Copiar texto</button>
+      </div>
+      <p style="color:var(--muted);font-size:13px;line-height:1.55;margin-top:10px">
+        Gerar texto de novo substitui o texto abaixo pelos dados do formulário — edições manuais no texto se perdem.
+        Para guardar, toque em Salvar documento.</p>
+    </div>
+
+    <div class="section-title doc-no-print">Texto editável</div>
+    <div class="card doc-no-print">
+      <div class="field"><label>Edite livremente — a prévia abaixo acompanha</label>
+        <textarea id="doc-texto" oninput="docTextoEditado(this)">${esc(docTexto)}</textarea>
+        <span class="hint">Linha começando com ## vira título de seção; linha começando com - vira item de lista.</span></div>
+    </div>
+
+    <div class="section-title doc-no-print">Prévia (é assim que imprime)</div>
+    ${docPreviewCompleto()}
+
+    <div class="section-title doc-no-print">Documentos salvos (${salvos.length})</div>
+    ${salvos.length ? `<div class="rows doc-no-print">${salvos.map(d=>{
+      const prod = DOC_PRODUTOS[d.produto] || {nome:d.produto};
+      return `<div class="row">
+        <div class="row-main"><div class="who">
+          <b>${d.tipo==="contrato" ? "✍️ Contrato" : "📄 Proposta"} — ${esc(d.cliente || "sem cliente")}</b>
+          <small>${esc(prod.nome)} · ${esc(docValorTexto(d))}${d.atualizadoEm ? " · editado em " + fmtDate(String(d.atualizadoEm).slice(0,10)) : ""}</small>
+        </div></div>
+        <div class="row-actions">
+          <button class="btn ghost small" onclick="docAbrir('${d.id}')">Abrir / editar</button>
+          <button class="btn ghost small" onclick="docAbrirEImprimir('${d.id}')">🖨️ Imprimir / PDF</button>
+          <button class="btn danger-ghost small" onclick="docExcluir('${d.id}')">Excluir</button>
+        </div></div>`;
+    }).join("")}</div>`
+    : `<div class="empty doc-no-print"><b>Nenhum documento salvo ainda</b>Preencha o formulário, gere o texto e toque em Salvar documento.</div>`}
+  `;
+}
+function docTrocarTipo(tipo){
+  docLerFormulario();
+  docTipo = tipo === "contrato" ? "contrato" : "proposta";
+  editingDocId = null;
+  docTexto = docGerarTexto(docTipo, docAtual());
+  renderAll();
+}
+function docProdutoChange(){
+  const produtoAnterior = docAtual().produto;
+  const tipoAnterior = docAtual().periodicidade;
+  const f = docLerFormulario();
+  const prod = DOC_PRODUTOS[f.produto];
+  if(prod){
+    f.valor = prod.valor;
+    // Qualquer produto pode ser mensalidade ou venda única: se a pessoa já
+    // escolheu um tipo diferente do padrão do produto anterior, mantém a
+    // escolha dela; senão adota o padrão do produto novo.
+    const padraoAnterior = (DOC_PRODUTOS[produtoAnterior] || {}).periodicidade;
+    f.periodicidade = (tipoAnterior && tipoAnterior !== padraoAnterior)
+      ? tipoAnterior : prod.periodicidade;
+  }
+  docTexto = docGerarTexto(docTipo, f);
+  renderAll();
+}
+function docGerar(){
+  const f = docLerFormulario();
+  docTexto = docGerarTexto(docTipo, f);
+  renderAll();
+  toast("Texto gerado com os dados do formulário.");
+}
+function docTextoEditado(el){
+  docTexto = el.value;
+  const prev = document.getElementById("doc-preview-body");
+  if(prev) prev.innerHTML = docPreviewHtml(docTexto);
+}
+function docSalvar(){
+  const f = docLerFormulario();
+  if(!String(f.cliente || "").trim()){ toast("Preencha o cliente/empresa antes de salvar."); return; }
+  if(!String(docTexto || "").trim()) docTexto = docGerarTexto(docTipo, f);
+  if(!db.data.settings || typeof db.data.settings !== "object") db.data.settings = {};
+  const lista = normalizarDocumentos(db.data.settings.documentos);
+  const agora = new Date().toISOString();
+  if(editingDocId){
+    const item = lista.find(d=>d.id===editingDocId);
+    if(item){
+      Object.assign(item, f, { tipo:docTipo, texto:docTexto, atualizadoEm:agora });
+      db.data.settings.documentos = lista;
+      saveDb(); renderAll(); toast("Documento salvo ✓"); return;
+    }
+    editingDocId = null;
+  }
+  const novo = Object.assign({}, f, { id:uid(), tipo:docTipo, texto:docTexto,
+    criadoEm:agora, atualizadoEm:agora });
+  lista.push(novo);
+  db.data.settings.documentos = lista;
+  editingDocId = novo.id;
+  saveDb(); renderAll();
+  toast(cloudMode ? "Documento salvo e sincronizando ✓" : "Documento salvo neste aparelho ✓");
+}
+function docAbrir(id){
+  const item = normalizarDocumentos(db.data.settings && db.data.settings.documentos)
+    .find(d=>d.id===id);
+  if(!item){ toast("Documento não encontrado."); return; }
+  docTipo = item.tipo;
+  editingDocId = item.id;
+  docForm = { cliente:item.cliente, responsavel:item.responsavel, documento:item.documento,
+    contato:item.contato, cidade:item.cidade, produto:item.produto, valor:item.valor,
+    periodicidade:item.periodicidade, implantacao:item.implantacao, prazoDias:item.prazoDias,
+    inicio:item.inicio, vencimentoDia:item.vencimentoDia, escopo:item.escopo, obs:item.obs };
+  docTexto = item.texto || docGerarTexto(docTipo, docForm);
+  renderAll();
+  window.scrollTo({top:0});
+}
+function docAbrirEImprimir(id){
+  docAbrir(id);
+  setTimeout(docImprimir, 120);
+}
+function docExcluir(id){
+  const item = normalizarDocumentos(db.data.settings && db.data.settings.documentos)
+    .find(d=>d.id===id);
+  if(!item) return;
+  confirmModal("Excluir documento?",
+    `O documento <b>${item.tipo==="contrato" ? "Contrato" : "Proposta"} — ${esc(item.cliente || "sem cliente")}</b> será apagado do painel${cloudMode ? " e da nuvem" : ""}.`,
+    "Excluir", ()=>{
+      registrarExclusao("documentos", id);
+      db.data.settings.documentos = normalizarDocumentos(db.data.settings.documentos)
+        .filter(d=>d.id!==id);
+      if(editingDocId === id){ editingDocId = null; docForm = null; docTexto = ""; }
+      saveDb(); renderAll(); toast("Documento excluído.");
+    });
+}
+function docNovo(){
+  docForm = docPadrao();
+  editingDocId = null;
+  docTexto = docGerarTexto(docTipo, docForm);
+  renderAll();
+  window.scrollTo({top:0});
+}
+function docCopiar(){
+  docLerFormulario();
+  copyText(docTexto.replace(/^#{1,2} /gm,""), "Texto do documento copiado.");
+}
+function docImprimir(){
+  docLerFormulario();
+  if(!String(docTexto || "").trim()) docTexto = docGerarTexto(docTipo, docAtual());
+  const prev = document.getElementById("doc-preview-body");
+  if(prev) prev.innerHTML = docPreviewHtml(docTexto);
+  document.body.classList.add("print-documentos");
+  const limpar = ()=>document.body.classList.remove("print-documentos");
+  window.addEventListener("afterprint", limpar, { once:true });
+  setTimeout(()=>{ window.print(); setTimeout(limpar, 600); }, 60);
+}
+
 /* ================= ajustes ================= */
 function viewAjustes(){
   const st = db.data.settings;
@@ -3715,7 +4156,7 @@ function viewAjustes(){
     <div class="card">
       <div class="section-title" style="margin-top:0">Backup dos dados</div>
       <p style="color:var(--muted);font-size:14px;line-height:1.6">
-        O backup guarda vendas, liberações, financeiro e ajustes em um arquivo JSON — <b>sem a sua senha
+        O backup guarda vendas, liberações, financeiro, documentos e ajustes em um arquivo JSON — <b>sem a sua senha
         e sem os contatos de recuperação</b>.
         Para restaurar em outro aparelho: abra o painel lá, crie a senha e os contatos, e importe o arquivo aqui.</p>
       <div class="form-actions">
@@ -3787,7 +4228,7 @@ function viewAjustes(){
         <button class="btn danger-ghost" onclick="wipeAll()">Apagar todos os dados do painel</button>
       </div>
       <p style="color:var(--muted);font-size:13.5px;line-height:1.55;margin-top:10px">
-        “Apagar todos” remove vendas, liberações, financeiro e ajustes (a senha continua).
+        “Apagar todos” remove vendas, liberações, financeiro, documentos e ajustes (a senha continua).
         Faça backup antes se tiver venda real registrada.</p>
     </div>
   `;
@@ -3846,11 +4287,14 @@ function importBackup(input){
       toast("Arquivo inválido — não é um backup do painel."); return;
     }
     const temFinanceiro = !!(data.financeiro && typeof data.financeiro === "object");
+    const temDocumentos = !!(data.settings && Array.isArray(data.settings.documentos));
+    const docsBackup = normalizarDocumentos(data.settings && data.settings.documentos);
     const finBackup = normalizarFinanceiro(data.financeiro);
     const nFin = finBackup.bancos.length + finBackup.contas.length + finBackup.extrato.length;
     confirmModal("Importar backup?",
       `O backup tem <b>${data.sales.length} venda(s)</b>, <b>${data.releases.length} liberação(ões)</b>` +
       (temFinanceiro ? ` e <b>${nFin} registro(s) do financeiro</b>` : "") +
+      (temDocumentos ? ` e <b>${docsBackup.length} documento(s)</b>` : "") +
       `. Importar <b>substitui</b> os dados atuais deste aparelho` +
       (temFinanceiro ? "" : " (backup antigo, sem financeiro: o financeiro atual é mantido)") +
       `. A senha do painel não muda.`,
@@ -3881,6 +4325,15 @@ function importBackup(input){
         }
         idsBackup.sales.forEach(id=>delete settings.excluidos.sales[id]);
         idsBackup.releases.forEach(id=>delete settings.excluidos.releases[id]);
+        if(temDocumentos){
+          const idsDocs = new Set(docsBackup.map(x=>String(x.id)));
+          normalizarDocumentos(db.data.settings && db.data.settings.documentos)
+            .forEach(x=>{ if(!idsDocs.has(String(x.id)))
+              settings.excluidos.documentos[String(x.id)] = Date.now(); });
+          idsDocs.forEach(id=>delete settings.excluidos.documentos[id]);
+          settings.documentos = docsBackup;
+        }
+        editingDocId = null; docForm = null; docTexto = "";
         db.data = { sales:data.sales, releases:data.releases,
           financeiro: temFinanceiro ? finBackup : normalizarFinanceiro(db.data.financeiro),
           settings };
@@ -3905,7 +4358,7 @@ function deleteExamples(){
 }
 function wipeAll(){
   confirmModal("Apagar todos os dados?",
-    "Todas as vendas, liberações, financeiro e ajustes serão apagados do painel e da nuvem. <b>Não tem volta</b> sem backup.",
+    "Todas as vendas, liberações, financeiro, documentos e ajustes serão apagados do painel e da nuvem. <b>Não tem volta</b> sem backup.",
     "Apagar tudo", ()=>{
       (db.data.sales || []).forEach(s=>registrarExclusao("sales", s.id));
       (db.data.releases || []).forEach(r=>registrarExclusao("releases", r.id));
@@ -3913,6 +4366,9 @@ function wipeAll(){
       atual.bancos.forEach(b=>registrarExclusao("bancos", b.id));
       atual.contas.forEach(c=>registrarExclusao("contas", c.id));
       atual.extrato.forEach(e=>registrarExclusao("extrato", e.id));
+      normalizarDocumentos(db.data.settings && db.data.settings.documentos)
+        .forEach(d=>registrarExclusao("documentos", d.id));
+      editingDocId = null; docForm = null; docTexto = "";
       const excluidos = normalizarExcluidos(db.data.settings && db.data.settings.excluidos);
       db.data = { sales:[], releases:[], financeiro:financeiroVazio(),
         settings:Object.assign(settingsPadrao(), { excluidos }) };

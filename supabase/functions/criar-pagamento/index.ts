@@ -17,6 +17,7 @@
 // Desligado por padrão: exige CHECKOUT_ATIVO=true + ambiente explícito.
 const CATALOGO: Record<string, { nome: string; valor: number; recorrente: boolean }> = {
   contemplapro: { nome: "ContemplaPro — pagamento único", valor: 297, recorrente: false },
+  "contemplapro-99": { nome: "ContemplaPro — mensal", valor: 99, recorrente: true },
   essencial: { nome: "Gestão Essencial — mensal", valor: 79, recorrente: true },
   "pro-197": { nome: "Gestão Pro — mensal", valor: 197, recorrente: true },
   "pro-297": { nome: "Gestão Pro — mensal", valor: 297, recorrente: true },
@@ -25,7 +26,7 @@ const CATALOGO: Record<string, { nome: string; valor: number; recorrente: boolea
 };
 const MAX_PARCELAS_PRODUTO_UNICO = 6;
 const PRODUTO_PAINEL: Record<string, string> = {
-  contemplapro: "contemplapro", essencial: "essencial",
+  contemplapro: "contemplapro", "contemplapro-99": "contemplapro", essencial: "essencial",
   "pro-197": "pro", "pro-297": "pro", "imobpro-149": "imobpro", "imobpro-249": "imobpro",
 };
 

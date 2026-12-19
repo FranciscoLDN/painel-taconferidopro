@@ -1,4 +1,4 @@
-const CACHE = "painel-taconferidopro-v12-vendas-liberacoes-sem-duplicacao";
+const CACHE = "painel-taconferidopro-v13-troca-de-abas";
 const FILES = ["./", "index.html", "config.js", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

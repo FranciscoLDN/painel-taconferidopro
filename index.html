@@ -288,8 +288,9 @@ function addMonthsISO(iso, months, dia){
   return base.getFullYear()+"-"+String(base.getMonth()+1).padStart(2,"0")+"-"+String(day).padStart(2,"0");
 }
 function fmtDate(iso){
-  if(!iso) return "—";
-  const [y,m,d] = iso.split("-");
+  const s = String(iso || "");
+  const [y,m,d] = s.split("-");
+  if(!y || !m || !d) return "—";
   return d+"/"+m+"/"+y;
 }
 function fmtMoney(v){
@@ -299,8 +300,49 @@ function esc(s){
   return String(s??"").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
 function daysUntil(iso){
-  const a = new Date(todayISO()+"T12:00:00"), b = new Date(iso+"T12:00:00");
-  return Math.round((b-a)/86400000);
+  const a = new Date(todayISO()+"T12:00:00"), b = new Date(String(iso || "")+"T12:00:00");
+  const dias = Math.round((b-a)/86400000);
+  return Number.isFinite(dias) ? dias : 9999; // data ausente/estranha nunca vira "vencido"
+}
+/* Normaliza vendas/liberações vindas de qualquer origem (aparelho, nuvem,
+   backup e webhook do Mercado Pago). O webhook cria a liberação sem
+   "criadoEm" e sem "bloqueios" — sem esta normalização, ordenar a aba
+   Liberações quebrava (localeCompare de undefined) e a tela ficava presa
+   na aba anterior com o menu já destacado na nova (bug 19/12/2026).
+   Rodar antes de montar qualquer aba e antes de salvar/sincronizar:
+   assim o registro corrigido também sobe para a nuvem. */
+function normalizarDados(data){
+  if(!data || typeof data !== "object") return data;
+  if(!Array.isArray(data.sales)) data.sales = [];
+  if(!Array.isArray(data.releases)) data.releases = [];
+  if(!data.settings || typeof data.settings !== "object") data.settings = {};
+  data.sales.forEach(s => {
+    if(!s || typeof s !== "object") return;
+    s.cliente = String(s.cliente || "");
+    s.contato = String(s.contato || "");
+    s.valor = Number(s.valor) || 0;
+    s.dataVenda = String(s.dataVenda || "");
+    s.proximoVencimento = String(s.proximoVencimento || "");
+    if(!Array.isArray(s.historico)) s.historico = [];
+  });
+  data.releases.forEach(r => {
+    if(!r || typeof r !== "object") return;
+    r.empresa = String(r.empresa || "");
+    r.contato = String(r.contato || "");
+    r.usuario = String(r.usuario || "");
+    r.senhaProvisoria = String(r.senhaProvisoria || "");
+    r.validade = String(r.validade || "");
+    if(!Array.isArray(r.bloqueios)) r.bloqueios = [];
+    if(!Array.isArray(r.historico)) r.historico = [];
+    if(!r.criadoEm){
+      const doHistorico = r.historico.find(h => h && h.data);
+      const venda = data.sales.find(s => s && s.id === r.vendaId);
+      r.criadoEm = String((doHistorico && doHistorico.data) || (venda && venda.dataVenda) || "");
+    } else {
+      r.criadoEm = String(r.criadoEm);
+    }
+  });
+  return data;
 }
 
 function seedExamples(){
@@ -338,6 +380,7 @@ function loadDb(){
   return { auth:null, data:seedExamples() };
 }
 function saveDb(){
+  normalizarDados(db.data);
   localStorage.setItem(STORE_KEY, JSON.stringify(db));
   if(cloudMode) scheduleCloudSync();
 }
@@ -1101,13 +1144,13 @@ function receitaRecorrente(){
     .reduce((a,s)=>a+s.valor,0);
 }
 function clientesAtivos(){
-  const empresas = new Set(db.data.releases.filter(r=>r.status==="liberado").map(r=>r.empresa.toLowerCase()));
+  const empresas = new Set(db.data.releases.filter(r=>r.status==="liberado").map(r=>String(r.empresa||"").toLowerCase()));
   return empresas.size;
 }
 function alertas(){
   return db.data.sales
     .filter(s => s.status === "pendente" && s.proximoVencimento && daysUntil(s.proximoVencimento) <= 7)
-    .sort((a,b)=>a.proximoVencimento.localeCompare(b.proximoVencimento));
+    .sort((a,b)=>String(a.proximoVencimento||"").localeCompare(String(b.proximoVencimento||"")));
 }
 function waLink(contato, texto){
   const digits = String(contato||"").replace(/\D/g,"");
@@ -1152,11 +1195,22 @@ const VIEWS = [
   { id:"ajustes",    label:"Ajustes",    icon:"⚙️" }
 ];
 function go(view){
-  currentView = view;
-  location.hash = view;
+  currentView = VIEWS.some(v=>v.id===view) ? view : "resumo";
+  if(location.hash !== "#"+currentView) location.hash = currentView;
   renderAll();
   window.scrollTo({top:0});
 }
+// Botão voltar/avançar do navegador também troca a aba (hash válido e
+// diferente da aba atual). O go() acima já atualiza currentView antes de
+// mudar o hash, então este ouvinte não renderiza duas vezes.
+window.addEventListener("hashchange", ()=>{
+  const hash = (location.hash || "").replace(/^#/, "");
+  if(VIEWS.some(v=>v.id===hash) && hash !== currentView){
+    currentView = hash;
+    renderAll();
+    window.scrollTo({top:0});
+  }
+});
 function renderNav(){
   const nAlert = alertas().filter(s=>daysUntil(s.proximoVencimento)<0).length;
   const html = VIEWS.map(v=>`
@@ -1172,14 +1226,33 @@ function renderNav(){
     </button>`).join("");
 }
 function renderAll(){
-  renderNav();
-  const views = document.getElementById("views");
+  normalizarDados(db.data);
+  if(!VIEWS.some(v=>v.id===currentView)) currentView = "resumo";
   // Monta só a aba aberta (antes montava as 6 a cada tela; o Tráfego/Umami
   // só carrega quando a aba Tráfego é aberta).
   const builders = { resumo:viewResumo, vendas:viewVendas, liberacoes:viewLiberacoes,
     empresas:viewEmpresas, relatorio:viewRelatorio, trafego:viewTrafego, ajustes:viewAjustes };
-  views.innerHTML = `<section class="view active" id="view-${currentView}">${(builders[currentView]||viewResumo)()}</section>`;
-  if(currentView === "vendas"){ onFormaChange(); onProdutoChange(true); }
+  // Monta o conteúdo ANTES de destacar o menu: se uma aba quebrar, menu e
+  // conteúdo nunca dessincronizam (bug 19/12/2026: Liberações destacada com
+  // a tela de Vendas por baixo). Em erro, a aba abre com aviso honesto.
+  let conteudo;
+  try{
+    conteudo = (builders[currentView] || viewResumo)();
+  }catch(e){
+    console.error("Erro ao montar a aba " + currentView, e);
+    const rotulo = (VIEWS.find(v=>v.id===currentView) || {}).label || currentView;
+    conteudo = `${topbar(rotulo, "Algo nesta aba não carregou.")}
+      <div class="notice amber"><b>Não consegui montar esta aba.</b>
+      Seus dados continuam salvos — nada foi apagado. Volte para o Resumo e
+      tente de novo; se repetir, me avise com um print desta tela.
+      <div class="form-actions"><button class="btn blue" onclick="go('resumo')">Ir para o Resumo</button></div></div>`;
+  }
+  renderNav();
+  document.getElementById("views").innerHTML =
+    `<section class="view active" id="view-${currentView}">${conteudo}</section>`;
+  try{
+    if(currentView === "vendas"){ onFormaChange(); onProdutoChange(true); }
+  }catch(e){ console.error("Erro ao preparar a aba Vendas", e); }
   if(currentView === "trafego") queueMicrotask(()=>loadTraffic(false));
   if(currentView === "empresas") queueMicrotask(()=>loadEmpresas(false));
 }
@@ -1202,7 +1275,7 @@ function viewResumo(){
   const aReceber = db.data.sales.reduce((a,s)=>a+aReceberDaVenda(s),0);
   const vencidas = alertas().filter(s=>daysUntil(s.proximoVencimento)<0);
   const aVencer = alertas().filter(s=>daysUntil(s.proximoVencimento)>=0);
-  const ultimas = [...db.data.sales].sort((a,b)=>b.dataVenda.localeCompare(a.dataVenda)).slice(0,5);
+  const ultimas = [...db.data.sales].sort((a,b)=>String(b.dataVenda||"").localeCompare(String(a.dataVenda||""))).slice(0,5);
   return `
     ${topbar("Resumo", "Suas vendas Tá ConferidoPro de relance — "+fmtDate(t))}
     ${exemploBanner()}
@@ -1284,7 +1357,7 @@ function viewVendas(){
   ];
   let list = [...db.data.sales].sort((a,b)=>{
     const av = a.proximoVencimento||"9999", bv = b.proximoVencimento||"9999";
-    return av.localeCompare(bv) || b.dataVenda.localeCompare(a.dataVenda);
+    return av.localeCompare(bv) || String(b.dataVenda||"").localeCompare(String(a.dataVenda||""));
   });
   if(saleFilter === "pendente") list = list.filter(s=>s.status==="pendente");
   else if(saleFilter === "vencido") list = list.filter(s=>saleStatus(s).key==="vencido");
@@ -1486,7 +1559,7 @@ function saveSale(){
   saveDb(); renderAll();
 }
 function editSale(id){
-  editingSaleId = id; currentView = "vendas"; renderAll();
+  editingSaleId = id; go("vendas");
   window.scrollTo({top:0, behavior:"smooth"});
 }
 function deleteSale(id){
@@ -1663,12 +1736,12 @@ function releaseMessageById(id){
 }
 function viewLiberacoes(){
   const editing = editingReleaseId ? db.data.releases.find(r=>r.id===editingReleaseId) : null;
-  const list = [...db.data.releases].sort((a,b)=>b.criadoEm.localeCompare(a.criadoEm));
+  const list = [...db.data.releases].sort((a,b)=>String(b.criadoEm||"").localeCompare(String(a.criadoEm||"")));
   // Vendas já cadastradas (em Vendas) ainda sem acesso: aqui só se escolhe
   // qual delas ganha liberação. Nada de cadastrar venda ou gerar link aqui.
   const semLiberacao = db.data.sales
     .filter(v=>v.status!=="cancelado" && !db.data.releases.some(r=>r.vendaId===v.id))
-    .sort((a,b)=>(a.status==="pago"?0:1)-(b.status==="pago"?0:1) || b.dataVenda.localeCompare(a.dataVenda));
+    .sort((a,b)=>(a.status==="pago"?0:1)-(b.status==="pago"?0:1) || String(b.dataVenda||"").localeCompare(String(a.dataVenda||"")));
   if(pendingReleaseSaleId && !semLiberacao.some(v=>v.id===pendingReleaseSaleId)) pendingReleaseSaleId = null;
   const escolhida = pendingReleaseSaleId ? semLiberacao.find(v=>v.id===pendingReleaseSaleId) : null;
   const validadeEscolhida = escolhida && escolhida.forma==="recorrencia" && escolhida.proximoVencimento
@@ -1733,7 +1806,7 @@ function viewLiberacoes(){
   `;
 }
 function editRelease(id){
-  editingReleaseId = id; currentView = "liberacoes"; renderAll();
+  editingReleaseId = id; go("liberacoes");
   window.scrollTo({top:0, behavior:"smooth"});
 }
 function saveRelease(){

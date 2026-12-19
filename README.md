@@ -37,6 +37,18 @@ Proposta original: `workspace/proactivity/painel-vendas-taconferidopro-2026-12-1
   só acesso (nova liberação, credencial, validade, bloqueio/reativação, mensagem).
   Entre elas, só atalhos: na venda, "Liberar acesso em Liberações" / "Ver
   liberação"; na liberação, "Ver venda". Sincronização e exclusão v11 intactas.
+- **Troca de abas corrigida** (19/12/2026, cache
+  `painel-taconferidopro-v13-troca-de-abas`): clicar em Liberações destacava
+  o menu mas mantinha a tela de Vendas. Causa: a liberação criada pelo
+  webhook do Mercado Pago não tem `criadoEm`/`bloqueios`, e ordenar a aba
+  Liberações quebrava com 2+ liberações (`localeCompare` de undefined) —
+  o menu já tinha mudado e o conteúdo antigo ficava. Correção: dados são
+  normalizados antes de montar qualquer aba e antes de salvar/sincronizar
+  (`criadoEm` cai para a data do histórico/venda; o registro corrigido sobe
+  para a nuvem na próxima sincronização), ordenações defensivas em todas as
+  abas, conteúdo montado antes de destacar o menu (erro numa aba abre aviso
+  honesto nela, nunca dessincroniza) e botão voltar/avançar troca a aba.
+  Publicar só o painel; nenhuma função/webhook precisa ser republicada.
 - **Empresas**: empresas compradoras do ContemplaPro (mesmo Supabase) com
   status ativa/bloqueada, gerente, vendedores e bloquear/reativar acesso com
   as mesmas regras da matriz (status + bloqueio de login + histórico), sem

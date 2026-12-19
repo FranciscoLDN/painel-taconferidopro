@@ -273,6 +273,7 @@ let saleFilter = "todas";
 let checkoutTest = { status:"idle", url:"", error:"", vendaId:"", plano:"contemplapro", empresa:"", email:"", contato:"", termos:false };
 let editingSaleId = null;
 let editingReleaseId = null;
+let pendingReleaseSaleId = null; // venda escolhida para gerar liberação (aba Liberações)
 let reportPeriod = "mes";
 let openDetails = new Set();
 let recoveryChannel = "";
@@ -1239,21 +1240,20 @@ function saleRow(s, opts={}){
   const msgCobranca = `Olá, ${s.cliente}! Tudo bem? Passando para lembrar do vencimento do ${prod.nome} no valor de ${fmtMoney(valorParcela(s))}${s.proximoVencimento ? ", com vencimento em "+fmtDate(s.proximoVencimento) : ""}. Qualquer dúvida, é só chamar. Obrigado!`;
   const wa = waLink(s.contato, msgCobranca);
   return `
-  <div class="row ${st.key==="vencido"?"late":st.key==="avencer"?"soon":""} ${s.status!=="pendente"?"done":""}">
+  <div class="row ${st.key==="vencido"?"late":st.key==="avencer"?"soon":""} ${s.status!=="pendente"?"done":""}" id="sale-${s.id}">
     <div class="row-main">
       <div class="who">
         <b>${esc(s.cliente)} ${s.exemplo?'<span class="tag ex">exemplo</span>':""} <span class="tag ${st.cls}">${st.label}</span></b>
         <small>${esc(prod.nome)} · ${esc(FORMAS[s.forma]||s.forma)}${s.forma==="parcelado"&&s.parcelas>1?` ${s.parcelasPagas}/${s.parcelas}x`:""}
-          · venda em ${fmtDate(s.dataVenda)}${s.proximoVencimento?` · próximo vencimento ${fmtDate(s.proximoVencimento)}`:""}
-          ${release?` · acesso <b>${release.status==="liberado"?"liberado":"bloqueado"}</b>`:""}</small>
+          · venda em ${fmtDate(s.dataVenda)}${s.proximoVencimento?` · próximo vencimento ${fmtDate(s.proximoVencimento)}`:""}</small>
       </div>
       <div class="amount"><b>${fmtMoney(s.valor)}</b>
         <small>${s.forma==="recorrencia"?"/mês":s.forma==="parcelado"&&s.parcelas>1?fmtMoney(valorParcela(s))+" por parcela":""}</small></div>
     </div>
     <div class="row-actions">
       ${s.status==="pendente" ? `<button class="btn green small" onclick="confirmPayment('${s.id}')">✓ Confirmar recebimento</button>` : ""}
-      ${s.status!=="cancelado" && !release ? `<button class="btn blue small" onclick="releaseAccess('${s.id}')">🔑 Liberar acesso</button>` : ""}
-      ${release ? `<button class="btn ghost small" onclick="go('liberacoes')">Ver liberação</button>` : ""}
+      ${s.status!=="cancelado" && !release ? `<button class="btn blue small" onclick="releaseAccess('${s.id}')">🔑 Liberar acesso em Liberações</button>` : ""}
+      ${release ? `<button class="btn ghost small" onclick="verLiberacao('${release.id}')">Ver liberação</button>` : ""}
       ${s.status==="pendente" && wa ? `<a class="btn wa small" href="${wa}" target="_blank" rel="noopener">Cobrar no WhatsApp</a>` : ""}
       <button class="btn ghost small" onclick="toggleDetail('${s.id}')">${detailOpen?"Fechar detalhes":"Ver detalhes"}</button>
       <button class="btn ghost small" onclick="editSale('${s.id}')">Editar</button>
@@ -1293,11 +1293,11 @@ function viewVendas(){
   else if(saleFilter === "cancelado") list = list.filter(s=>s.status==="cancelado");
 
   return `
-    ${topbar("Vendas e financeiro", "Cadastre a venda, confirme o recebimento e libere o acesso")}
+    ${topbar("Vendas e financeiro", "Só dinheiro: gerar link, cadastrar venda manual, confirmar recebimento e cobrar. Acesso fica em Liberações.")}
     ${exemploBanner()}
 
     <div class="card">
-      <div class="section-title" style="margin-top:0">Checkout Mercado Pago — teste</div>
+      <div class="section-title" style="margin-top:0">1 · Gerar link de pagamento — Checkout Mercado Pago (teste)</div>
       <div class="notice amber"><b>Ambiente de teste:</b> o link cobra o valor simbólico configurado
         (R$ 1) com comprador de teste do Mercado Pago. Nenhum dinheiro real é movimentado.
         A venda nasce <b>pendente</b> aqui no painel e o webhook confirma o pagamento.</div>
@@ -1338,7 +1338,7 @@ function viewVendas(){
       <div class="notice amber" style="margin-top:12px"><b>Não consegui gerar o link.</b><br>${esc(checkoutTest.error)}</div>` : ""}
     </div>
     <div class="card">
-      <div class="section-title" style="margin-top:0">${editing ? "Editar venda" : "Nova venda"}</div>
+      <div class="section-title" style="margin-top:0">${editing ? "Editar venda" : "2 · Cadastrar venda manual"}</div>
       <div class="form-grid">
         <div class="field"><label>Produto</label>
           <select id="sale-produto" onchange="onProdutoChange()">
@@ -1348,14 +1348,14 @@ function viewVendas(){
           <input id="sale-cliente" value="${esc(f.cliente)}" placeholder="Ex.: Salão Bela Vista"></div>
         <div class="field"><label>WhatsApp do cliente</label>
           <input id="sale-contato" value="${esc(f.contato)}" inputmode="tel" placeholder="Ex.: 11 99999-9999">
-          <span class="hint">Usado no botão de cobrança e na mensagem de liberação.</span></div>
+          <span class="hint">Usado no botão de cobrança no WhatsApp.</span></div>
         <div class="field"><label>Valor (R$) <span id="sale-valor-hint" style="color:var(--muted);font-weight:600"></span></label>
           <input id="sale-valor" type="number" min="0" step="0.01" value="${f.valor}"></div>
         <div class="field"><label>Forma de pagamento</label>
           <select id="sale-forma" onchange="onFormaChange()">
             ${Object.entries(FORMAS).map(([k,v])=>`<option value="${k}" ${f.forma===k?"selected":""}>${esc(v)}</option>`).join("")}
           </select>
-          <span class="hint">Pix, cartão, parcelado e recorrência ficam registrados; a cobrança automática (Mercado Pago) é o próximo passo.</span></div>
+          <span class="hint">Venda manual: registre aqui quando o pagamento vier por fora do link (ex.: Pix direto).</span></div>
         <div class="field" id="field-parcelas"><label>Número de parcelas</label>
           <input id="sale-parcelas" type="number" min="2" max="24" value="${Math.max(2,f.parcelas||2)}"></div>
         <div class="field"><label>Data da venda</label>
@@ -1374,7 +1374,7 @@ function viewVendas(){
       </div>
     </div>
 
-    <div class="section-title">Vendas cadastradas</div>
+    <div class="section-title">3 · Vendas cadastradas</div>
     <div class="chips">
       ${filters.map(([k,v])=>`<button class="chip ${saleFilter===k?"active":""}" onclick="saleFilter='${k}';renderAll()">${v}</button>`).join("")}
     </div>
@@ -1498,6 +1498,7 @@ function deleteSale(id){
       registrarExclusao("sales", id);
       db.data.sales = db.data.sales.filter(x=>x.id!==id);
       if(editingSaleId===id) editingSaleId=null;
+      if(pendingReleaseSaleId===id) pendingReleaseSaleId=null;
       saveDb(); renderAll(); toast("Venda excluída.");
     });
 }
@@ -1559,8 +1560,8 @@ function confirmPayment(id){
     const rel = db.data.releases.find(r=>r.vendaId===s.id);
     if(!rel && s.status !== "cancelado"){
       setTimeout(()=>confirmModal("Liberar o acesso agora?",
-        `O pagamento de <b>${esc(s.cliente)}</b> foi confirmado. Quer gerar a liberação do ${esc(prod.nome)} com a credencial provisória para enviar ao cliente?`,
-        "Liberar acesso", ()=>releaseAccess(s.id)), 350);
+        `O pagamento de <b>${esc(s.cliente)}</b> foi confirmado. A liberação do ${esc(prod.nome)} é gerada na aba Liberações, com a credencial provisória para enviar ao cliente.`,
+        "Ir para Liberações", ()=>releaseAccess(s.id)), 350);
     }
   };
 }
@@ -1571,35 +1572,43 @@ function slugify(texto){
     .replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,32) || "cliente";
 }
 function releaseAccess(saleId){
+  // Atalho vindo de Vendas/Resumo: a liberação em si é criada na aba
+  // Liberações (card "Nova liberação de acesso"), não em Vendas.
   const s = db.data.sales.find(x=>x.id===saleId);
   if(!s) return;
   const existing = db.data.releases.find(r=>r.vendaId===saleId);
-  if(existing){ go("liberacoes"); toast("Esta venda já tem liberação."); return; }
-  const prod = PRODUTOS[s.produto];
+  if(existing){ verLiberacao(existing.id); toast("Esta venda já tem liberação."); return; }
+  pendingReleaseSaleId = saleId;
+  editingReleaseId = null;
+  go("liberacoes");
+}
+function verLiberacao(releaseId){
+  openDetails.add(releaseId);
+  go("liberacoes");
+  setTimeout(()=>document.getElementById("release-"+releaseId)?.scrollIntoView({behavior:"smooth", block:"center"}), 80);
+}
+function verVenda(saleId){
+  saleFilter = "todas";
+  go("vendas");
+  setTimeout(()=>document.getElementById("sale-"+saleId)?.scrollIntoView({behavior:"smooth", block:"center"}), 80);
+}
+function selecionarVendaLiberacao(sel){
+  pendingReleaseSaleId = sel.value || null;
+  renderAll();
+}
+function criarLiberacao(saleId){
+  const s = db.data.sales.find(x=>x.id===saleId);
+  if(!s) return;
+  if(db.data.releases.some(r=>r.vendaId===saleId)){ toast("Esta venda já tem liberação."); return; }
   const validade = s.forma==="recorrencia" && s.proximoVencimento ? s.proximoVencimento : "";
-  const aviso = s.status==="pendente"
-    ? `<div class="notice amber" style="margin:12px 0 0"><b>Atenção:</b> o pagamento ainda está pendente.
-       Você pode liberar mesmo assim (ex.: teste combinado), mas o normal é confirmar o recebimento antes.</div>` : "";
-  openModal(`
-    <h3>Liberar acesso — ${esc(prod.nome)}</h3>
-    <p>Empresa: <b>${esc(s.cliente)}</b>${validade?` · validade até <b>${fmtDate(validade)}</b> (próximo vencimento)`:" · sem mensalidade"}</p>
-    ${aviso}
-    <p style="margin-top:12px">Nesta fase o painel <b>registra a liberação e gera a credencial provisória</b>
-    para você enviar ao cliente e criar o acesso no sistema. A criação automática da conta em cada sistema é um próximo passo.</p>
-    <div class="form-actions">
-      <button class="btn green" id="release-confirm">🔑 Gerar liberação</button>
-      <button class="btn ghost" onclick="closeModal()">Voltar</button>
-    </div>`);
-  document.getElementById("release-confirm").onclick = ()=>{
-    const rel = {
-      id:uid(), exemplo:false, vendaId:s.id, produto:s.produto, empresa:s.cliente, contato:s.contato,
-      usuario:slugify(s.cliente), senhaProvisoria:randomToken(4).toLowerCase()+Math.floor(1000+Math.random()*9000),
-      validade, status:"liberado", criadoEm:todayISO(), bloqueios:[], obs:""
-    };
-    db.data.releases.unshift(rel);
-    saveDb(); closeModal(); go("liberacoes");
-    toast("Acesso liberado. Envie a credencial ao cliente.");
-  };
+  db.data.releases.unshift({
+    id:uid(), exemplo:false, vendaId:s.id, produto:s.produto, empresa:s.cliente, contato:s.contato,
+    usuario:slugify(s.cliente), senhaProvisoria:randomToken(4).toLowerCase()+Math.floor(1000+Math.random()*9000),
+    validade, status:"liberado", criadoEm:todayISO(), bloqueios:[], obs:""
+  });
+  pendingReleaseSaleId = null;
+  saveDb(); renderAll();
+  toast("Acesso liberado. Envie a credencial ao cliente.");
 }
 function releaseMessage(r){
   const prod = PRODUTOS[r.produto] || {nome:r.produto};
@@ -1616,15 +1625,14 @@ function releaseRow(r){
   const wa = waLink(r.contato, releaseMessage(r));
   const vencida = r.validade && daysUntil(r.validade) < 0;
   return `
-  <div class="row ${r.status==="bloqueado"?"late":vencida?"soon":""} ${r.status==="bloqueado"?"done":""}">
+  <div class="row ${r.status==="bloqueado"?"late":vencida?"soon":""} ${r.status==="bloqueado"?"done":""}" id="release-${r.id}">
     <div class="row-main">
       <div class="who">
         <b>${esc(r.empresa)} ${r.exemplo?'<span class="tag ex">exemplo</span>':""}
           <span class="tag ${r.status==="liberado"?"ok":"late"}">${r.status==="liberado"?"Liberado":"Bloqueado"}</span>
           ${vencida && r.status==="liberado"?'<span class="tag soon">validade vencida</span>':""}</b>
         <small>${esc(prod.nome)} · liberado em ${fmtDate(r.criadoEm)}
-          ${r.validade?` · validade até ${fmtDate(r.validade)}`:" · sem mensalidade"}
-          ${sale?` · venda ${saleStatus(sale).label.toLowerCase()}`:" · sem venda vinculada"}</small>
+          ${r.validade?` · validade até ${fmtDate(r.validade)}`:" · sem mensalidade"}</small>
       </div>
     </div>
     <div class="cred" style="margin-top:12px">usuário: <b>${esc(r.usuario)}</b> &nbsp;·&nbsp; senha provisória: <b>${esc(r.senhaProvisoria)}</b></div>
@@ -1634,6 +1642,7 @@ function releaseRow(r){
       ${r.status==="liberado"
         ? `<button class="btn danger-ghost small" onclick="blockRelease('${r.id}')">Bloquear (suave)</button>`
         : `<button class="btn green small" onclick="unblockRelease('${r.id}')">Reativar acesso</button>`}
+      ${sale?`<button class="btn ghost small" onclick="verVenda('${sale.id}')">Ver venda</button>`:""}
       <button class="btn ghost small" onclick="toggleDetail('${r.id}')">${detailOpen?"Fechar detalhes":"Ver detalhes"}</button>
       <button class="btn ghost small" onclick="editRelease('${r.id}')">Editar</button>
       <button class="btn danger-ghost small" onclick="deleteRelease('${r.id}')">Excluir</button>
@@ -1655,13 +1664,22 @@ function releaseMessageById(id){
 function viewLiberacoes(){
   const editing = editingReleaseId ? db.data.releases.find(r=>r.id===editingReleaseId) : null;
   const list = [...db.data.releases].sort((a,b)=>b.criadoEm.localeCompare(a.criadoEm));
+  // Vendas já cadastradas (em Vendas) ainda sem acesso: aqui só se escolhe
+  // qual delas ganha liberação. Nada de cadastrar venda ou gerar link aqui.
+  const semLiberacao = db.data.sales
+    .filter(v=>v.status!=="cancelado" && !db.data.releases.some(r=>r.vendaId===v.id))
+    .sort((a,b)=>(a.status==="pago"?0:1)-(b.status==="pago"?0:1) || b.dataVenda.localeCompare(a.dataVenda));
+  if(pendingReleaseSaleId && !semLiberacao.some(v=>v.id===pendingReleaseSaleId)) pendingReleaseSaleId = null;
+  const escolhida = pendingReleaseSaleId ? semLiberacao.find(v=>v.id===pendingReleaseSaleId) : null;
+  const validadeEscolhida = escolhida && escolhida.forma==="recorrencia" && escolhida.proximoVencimento
+    ? escolhida.proximoVencimento : "";
   return `
-    ${topbar("Liberações de acesso", "Quem está liberado, quem está bloqueado e a credencial de cada cliente")}
+    ${topbar("Liberações de acesso", "Só acesso: usuário, senha provisória, validade, bloqueio e mensagem para o cliente. Dinheiro fica em Vendas.")}
     ${exemploBanner()}
-    <div class="notice blue"><b>Como funciona nesta fase:</b> ao confirmar o pagamento em Vendas, você gera a
-      liberação aqui e envia a credencial provisória ao cliente. O registro fica neste painel;
-      a criação automática da conta dentro de cada sistema é um próximo passo.
-      Bloqueio suave = registrado e avisado, sem corte de surpresa.</div>
+    <div class="notice blue"><b>Aqui não se cadastra venda nem se gera link de pagamento</b> — isso fica em
+      <b>Vendas</b>. Aqui você gera a liberação de uma venda já cadastrada, envia a credencial provisória
+      ao cliente e bloqueia/reativa o acesso. Bloqueio suave = registrado e avisado, sem corte de surpresa.</div>
+
     ${editing ? `
     <div class="card" style="margin-bottom:16px">
       <div class="section-title" style="margin-top:0">Editar liberação — ${esc(editing.empresa)}</div>
@@ -1678,9 +1696,40 @@ function viewLiberacoes(){
         <button class="btn green" onclick="saveRelease()">Salvar alterações</button>
         <button class="btn ghost" onclick="editingReleaseId=null;renderAll()">Cancelar edição</button>
       </div>
-    </div>` : ""}
+    </div>` : `
+    <div class="card" style="margin-bottom:16px">
+      <div class="section-title" style="margin-top:0">Nova liberação de acesso</div>
+      ${semLiberacao.length ? `
+      <div class="form-grid">
+        <div class="field full"><label>Venda já cadastrada (em Vendas) ainda sem acesso</label>
+          <select id="rel-venda" onchange="selecionarVendaLiberacao(this)">
+            <option value="" ${!escolhida?"selected":""}>Escolha a venda…</option>
+            ${semLiberacao.map(v=>`<option value="${v.id}" ${escolhida && escolhida.id===v.id?"selected":""}>${esc(v.cliente)} — ${esc((PRODUTOS[v.produto]||{}).nome||v.produto)} — ${esc(saleStatus(v).label.toLowerCase())}</option>`).join("")}
+          </select>
+          <span class="hint">A venda nasce em Vendas (link ou cadastro manual); aqui só nasce o acesso.</span></div>
+      </div>
+      ${escolhida ? `
+      ${escolhida.status==="pendente" ? `<div class="notice amber" style="margin-top:12px"><b>Atenção:</b> o pagamento
+        desta venda ainda está pendente. Você pode liberar mesmo assim (ex.: teste combinado), mas o normal é
+        confirmar o recebimento em Vendas antes.</div>` : ""}
+      <p style="margin-top:12px">Empresa: <b>${esc(escolhida.cliente)}</b> ·
+        ${esc((PRODUTOS[escolhida.produto]||{}).nome||escolhida.produto)}${validadeEscolhida?` · validade até <b>${fmtDate(validadeEscolhida)}</b> (próximo vencimento)`:" · sem mensalidade"}</p>
+      <p style="margin-top:8px">Ao gerar, o painel cria o <b>usuário e a senha provisória</b> para você enviar
+        ao cliente e criar o acesso no sistema. A criação automática da conta em cada sistema é um próximo passo.</p>
+      <div class="form-actions">
+        <button class="btn green" onclick="criarLiberacao('${escolhida.id}')">🔑 Gerar liberação</button>
+        <button class="btn ghost" onclick="pendingReleaseSaleId=null;renderAll()">Cancelar</button>
+      </div>` : ""}` : `
+      <p>Nenhuma venda esperando liberação. Cadastre a venda ou gere o link em <b>Vendas</b> primeiro;
+        depois o acesso é liberado aqui.</p>
+      <div class="form-actions">
+        <button class="btn blue" onclick="go('vendas')">Ir para Vendas</button>
+      </div>`}
+    </div>`}
+
+    <div class="section-title">Acessos liberados e bloqueados</div>
     ${list.length ? `<div class="rows">${list.map(releaseRow).join("")}</div>`
-      : `<div class="empty"><b>Nenhuma liberação ainda</b>Confirme um pagamento em Vendas e toque em “Liberar acesso”.</div>`}
+      : `<div class="empty"><b>Nenhuma liberação ainda</b>Escolha acima uma venda já cadastrada em Vendas para gerar o primeiro acesso.</div>`}
   `;
 }
 function editRelease(id){
@@ -2380,7 +2429,7 @@ function importBackup(input){
         idsBackup.sales.forEach(id=>delete settings.excluidos.sales[id]);
         idsBackup.releases.forEach(id=>delete settings.excluidos.releases[id]);
         db.data = { sales:data.sales, releases:data.releases, settings };
-        editingSaleId = null; editingReleaseId = null;
+        editingSaleId = null; editingReleaseId = null; pendingReleaseSaleId = null;
         saveDb(); renderAll(); toast("Backup importado.");
       });
   }).catch(()=>toast("Não consegui ler o arquivo."));
@@ -2405,7 +2454,7 @@ function wipeAll(){
       (db.data.releases || []).forEach(r=>registrarExclusao("releases", r.id));
       const excluidos = normalizarExcluidos(db.data.settings && db.data.settings.excluidos);
       db.data = { sales:[], releases:[], settings:Object.assign(settingsPadrao(), { excluidos }) };
-      editingSaleId = null; editingReleaseId = null;
+      editingSaleId = null; editingReleaseId = null; pendingReleaseSaleId = null;
       saveDb(); renderAll(); toast("Dados apagados.");
     });
 }

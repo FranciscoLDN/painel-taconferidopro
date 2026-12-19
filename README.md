@@ -25,10 +25,18 @@ Proposta original: `workspace/proactivity/painel-vendas-taconferidopro-2026-12-1
   cancelado. Confirmar recebimento (recorrência avança o vencimento e reativa acesso
   bloqueado; parcelado conta parcelas), cobrar no WhatsApp um a um, editar/excluir,
   cancelar sem apagar histórico.
-- **Liberações**: gerar liberação com credencial provisória e mensagem pronta para o
-  cliente (copiar ou WhatsApp), validade, bloqueio suave registrado com motivo e
-  tolerância configurável, reativação, editar/excluir. Nesta fase registra e gera a
-  credencial — a criação automática da conta nos sistemas é fase 2.
+- **Liberações**: só acesso — gerar liberação (card "Nova liberação de acesso", a
+  partir de venda já cadastrada em Vendas) com credencial provisória e mensagem
+  pronta para o cliente (copiar ou WhatsApp), validade, bloqueio suave registrado
+  com motivo e tolerância configurável, reativação, editar/excluir. Nesta fase
+  registra e gera a credencial — a criação automática da conta nos sistemas é fase 2.
+- **Vendas × Liberações sem duplicação** (19/12/2026, cache
+  `painel-taconferidopro-v12-vendas-liberacoes-sem-duplicacao`): Vendas é só
+  dinheiro (1 · gerar link de pagamento, 2 · cadastrar venda manual, 3 · vendas
+  cadastradas, confirmar recebimento, cobrar no WhatsApp, status); Liberações é
+  só acesso (nova liberação, credencial, validade, bloqueio/reativação, mensagem).
+  Entre elas, só atalhos: na venda, "Liberar acesso em Liberações" / "Ver
+  liberação"; na liberação, "Ver venda". Sincronização e exclusão v11 intactas.
 - **Empresas**: empresas compradoras do ContemplaPro (mesmo Supabase) com
   status ativa/bloqueada, gerente, vendedores e bloquear/reativar acesso com
   as mesmas regras da matriz (status + bloqueio de login + histórico), sem

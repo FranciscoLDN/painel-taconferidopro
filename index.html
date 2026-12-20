@@ -60,6 +60,8 @@ a{color:inherit}
 .nav button:hover{background:rgba(255,255,255,.07)}
 .nav button.active{background:rgba(34,197,94,.18);color:#fff;font-weight:650}
 .nav button .badge{margin-left:auto;background:var(--red);color:#fff;font-size:11px;font-weight:700;min-width:20px;height:20px;border-radius:10px;display:grid;place-items:center;padding:0 6px}
+.site-link{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:14px;padding:12px 13px;border-radius:11px;background:var(--green);color:#052e16;font-size:15px;font-weight:800;text-decoration:none}
+.site-link:hover{background:#4ade80}
 .side-foot{margin-top:auto;font-size:12px;color:#8fa8c9;padding:12px 6px 0;border-top:1px solid rgba(255,255,255,.12);line-height:1.55}
 .side-foot b{color:#dbe7f7}
 .main{flex:1;min-width:0;padding:26px 30px 70px;max-width:1060px;margin:0 auto;width:100%}
@@ -227,7 +229,8 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
 .mobile-head .check{width:34px;height:34px;flex-basis:34px;font-size:19px;border-radius:9px}
 .mobile-head b{font-size:15px;display:block;line-height:1.15}
 .mobile-head small{font-size:11px;color:#9db4d4}
-.mobile-head button{margin-left:auto;color:#fff;font-weight:650;font-size:13.5px;border:1px solid rgba(255,255,255,.35);padding:8px 13px;border-radius:9px}
+.mobile-head button{color:#fff;font-weight:650;font-size:13.5px;border:1px solid rgba(255,255,255,.35);padding:8px 13px;border-radius:9px}
+.mobile-head .site-link-mobile{margin-left:auto;background:var(--green);color:#052e16;font-weight:800;font-size:13.5px;padding:8px 13px;border-radius:9px;text-decoration:none;white-space:nowrap}
 
 @media print{
   body{background:#fff}
@@ -274,6 +277,7 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
       <div><b>Painel Tá Conferido<span class="tcp-pro">Pro</span><span class="tcp-check" aria-hidden="true">✓</span></b><small>Vendas, financeiro e tráfego</small></div>
     </div>
     <nav class="nav" id="side-nav"></nav>
+    <a class="site-link" href="https://taconferidopro.com.br" target="_blank" rel="noopener">🌐 Site da empresa ↗</a>
     <div class="side-foot">
       <span id="cloud-status"></span><br><br>
       <button class="btn ghost small" id="lock-btn" onclick="lockApp()" style="width:100%;justify-content:center">🔒 Bloquear painel</button>
@@ -284,6 +288,7 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
     <div class="mobile-head">
       <div class="check">✓</div>
       <div><b>Painel Tá Conferido<span class="tcp-pro">Pro</span><span class="tcp-check" aria-hidden="true">✓</span></b><small>Vendas, financeiro e tráfego</small></div>
+      <a class="site-link-mobile" href="https://taconferidopro.com.br" target="_blank" rel="noopener">🌐 Site ↗</a>
       <button onclick="lockApp()">🔒 Sair</button>
     </div>
     <div id="views"></div>

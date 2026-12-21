@@ -168,7 +168,7 @@ tr.total td{font-weight:800;color:var(--navy);border-top:2px solid var(--line)}
 .step p{font-size:14.5px;line-height:1.6;color:var(--ink)}
 .step p small{color:var(--muted)}
 code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12px;padding:14px;font-size:12.5px;overflow-x:auto;white-space:pre;margin:10px 0;line-height:1.6}
-.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(20px);background:var(--navy);color:#fff;padding:13px 20px;border-radius:12px;font-weight:650;font-size:14.5px;box-shadow:0 12px 34px rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:.25s;z-index:60;max-width:92vw;text-align:center}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(20px);background:var(--navy);color:#fff;padding:13px 20px;border-radius:12px;font-weight:650;font-size:14.5px;box-shadow:0 12px 34px rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:.25s;z-index:90;max-width:92vw;text-align:center}
 .toast.show{opacity:1;transform:translateX(-50%)}
 
 /* ---------- assistente IA (v22) ---------- */
@@ -230,6 +230,23 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
 .ia-auto .ia-auto-aviso{background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:10px;padding:9px 11px}
 .ia-auto .ia-input{margin-top:0}
 @media(max-width:760px){.ia-fab{bottom:calc(84px + env(safe-area-inset-bottom))}}
+/* ---------- pop-up IA do primeiro acesso do dia (v31) ---------- */
+.ia-popup-bg{position:fixed;inset:0;background:rgba(11,31,58,.62);backdrop-filter:blur(3px);display:none;place-items:center;padding:16px;z-index:80}
+.ia-popup-bg.open{display:grid}
+.ia-popup{background:linear-gradient(180deg,#eff6ff,#fff 34%);width:100%;max-width:480px;max-height:92dvh;overflow:auto;border-radius:22px;box-shadow:0 18px 54px rgba(11,31,58,.45);animation:fade .18s ease}
+.ia-popup-head{position:relative;background:linear-gradient(135deg,var(--navy),var(--navy2) 70%,#14532d);color:#fff;padding:18px 20px 15px;border-bottom:3px solid #1CC75C}
+.ia-popup-marca{display:block;color:#c6d6ee;font-size:11.5px;font-weight:700;margin-right:70px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ia-popup-head .tcp-pro,.ia-popup-head .tcp-check{color:#1CC75C !important}
+.ia-popup-head h3{font-size:21px;letter-spacing:-.02em;margin-top:5px}
+.ia-popup-head p{color:#dbe7f7;font-size:14.5px;margin-top:4px;line-height:1.45}
+.ia-popup-body{padding:6px 16px 18px}
+.ia-popup-item b{overflow-wrap:anywhere}
+.ia-popup-mais{color:var(--muted);font-size:13.5px;font-weight:650;margin-top:11px;text-align:center}
+.ia-popup-vazio{background:var(--green-bg);border:1px solid #bbf7d0;color:#14532d;border-radius:13px;padding:14px;margin-top:11px;font-weight:700;font-size:14.5px;text-align:center}
+.ia-popup-acoes{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.ia-popup-abrir{flex:1 1 200px;background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;font-weight:800;font-size:15.5px;padding:14px 16px;border-radius:14px;border-bottom:3px solid #1CC75C;min-height:50px}
+.ia-popup-entendi{flex:0 1 auto;background:#fff;color:var(--navy);border:1.5px solid var(--line);font-weight:800;font-size:15.5px;padding:14px 20px;border-radius:14px;min-height:50px}
+.ia-popup-nota{display:block;color:var(--muted);font-size:12.5px;line-height:1.5;margin-top:12px;text-align:center}
 .modal-bg{position:fixed;inset:0;background:rgba(11,31,58,.55);display:none;place-items:center;padding:18px;z-index:50}
 .modal-bg.open{display:grid}
 .modal{background:#fff;border-radius:18px;padding:24px;width:100%;max-width:440px;max-height:92dvh;overflow-y:auto}
@@ -378,6 +395,7 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
 
 <button class="ia-fab hidden" id="ia-fab" onclick="abrirIA()" aria-label="Abrir assistente IA"><span class="ia-spark">✨</span> IA <span class="ia-badge hidden" id="ia-badge"></span></button>
 <div class="ia-bg" id="ia-bg"><div class="ia-panel" id="ia-panel"></div></div>
+<div class="ia-popup-bg" id="ia-popup-bg" role="dialog" aria-modal="true" aria-labelledby="ia-popup-titulo"><div class="ia-popup" id="ia-popup"></div></div>
 
 <div class="modal-bg" id="modal-bg"><div class="modal" id="modal-box"></div></div>
 <div class="toast" id="toast"></div>
@@ -530,6 +548,21 @@ function normalizarIaAcoesExecutadas(lista){
   return [...porChave.values()]
     .sort((a,b)=>String(b.feitoEm).localeCompare(String(a.feitoEm))).slice(0, 200);
 }
+/* Pop-up IA do primeiro acesso do dia (v31): settings.iaPopupVisto
+   { data:"AAAA-MM-DD" (data local), vistoEm } sincroniza pela
+   painel_config que já existe — fechou no celular, não repete no
+   computador. O localStorage guarda a mesma data neste aparelho
+   (vale mesmo se a sincronização ainda não subiu). */
+function normalizarIaPopupVisto(v){
+  const base = (v && typeof v === "object") ? v : {};
+  const data = /^\d{4}-\d{2}-\d{2}$/.test(String(base.data || "")) ? String(base.data) : "";
+  return { data, vistoEm: data ? String(base.vistoEm || "") : "" };
+}
+function unirIaPopupVisto(a, b){
+  const x = normalizarIaPopupVisto(a), y = normalizarIaPopupVisto(b);
+  if(x.data !== y.data) return x.data > y.data ? x : y; // o dia mais recente vence
+  return x.vistoEm >= y.vistoEm ? x : y;
+}
 function unirIaAcoesExecutadas(a, b){
   return normalizarIaAcoesExecutadas([]
     .concat(Array.isArray(a) ? a : [], Array.isArray(b) ? b : []));
@@ -595,6 +628,7 @@ function normalizarDados(data){
   data.settings.lembretes = normalizarLembretes(data.settings.lembretes);
   data.settings.lembreteAutomatico = normalizarLembreteAutomatico(data.settings.lembreteAutomatico);
   data.settings.iaAcoesExecutadas = normalizarIaAcoesExecutadas(data.settings.iaAcoesExecutadas);
+  data.settings.iaPopupVisto = normalizarIaPopupVisto(data.settings.iaPopupVisto);
   data.financeiro = normalizarFinanceiro(data.financeiro);
   data.sales.forEach(s => {
     s.id = idSeguro(s.id);
@@ -1017,7 +1051,7 @@ function settingsPadrao(){
   return { umamiId:"edcd4a9d-54f7-4445-bad4-718b1d083bc0", umamiUrl:"", umamiShareUrl:"",
     toleranciaDias:5, documentos:[], lembretes:[],
     lembreteAutomatico:{ email:true, whatsapp:false, telefone:"", consentimento:false, atualizadoEm:"" },
-    iaAcoesExecutadas:[],
+    iaAcoesExecutadas:[], iaPopupVisto:{ data:"", vistoEm:"" },
     excluidos:{ sales:{}, releases:{}, bancos:{}, contas:{}, extrato:{}, documentos:{}, lembretes:{} } };
 }
 // Ajustes do lado principal vencem nos campos comuns, mas o registro de
@@ -1042,6 +1076,8 @@ function juntarSettings(principal, secundario){
     settings.lembreteAutomatico = { ...settings.lembreteAutomatico, telefone:autoSecundario.telefone };
   settings.iaAcoesExecutadas = unirIaAcoesExecutadas(
     principal && principal.iaAcoesExecutadas, secundario && secundario.iaAcoesExecutadas);
+  settings.iaPopupVisto = unirIaPopupVisto(
+    principal && principal.iaPopupVisto, secundario && secundario.iaPopupVisto);
   settings.documentos = mergeById(
     normalizarDocumentos(principal && principal.documentos),
     normalizarDocumentos(secundario && secundario.documentos),
@@ -1182,12 +1218,16 @@ async function enterCloud(session){
     cloudSyncError = "";
     updateCloudStatus(financeiroCloudOk ? "Dados sincronizados ✓"
       : "Vendas sincronizadas ✓ Financeiro só neste aparelho até rodar o SQL (aba Financeiro).");
+    // Pop-up IA (v31) só depois de juntar nuvem + aparelho: antes disso a
+    // lista podia estar incompleta e o aviso do dia se perderia.
+    talvezMostrarPopupIA();
     return true;
   }catch(e){
     if(e.status === 400 || e.status === 401){
       // Sessão realmente expirada/revogada: volta para o login.
       saveCloudSession(null);
       cloudMode = false; cloudUser = null;
+      fecharPopupIA(); // nunca deixar dado do painel sobre a tela de login
       document.getElementById("app").classList.add("hidden");
       document.getElementById("login-screen").classList.remove("hidden");
       renderLogin("cloud-login");
@@ -1198,6 +1238,9 @@ async function enterCloud(session){
     cloudSyncError = e.message;
     updateCloudStatus("Você entrou, mas a sincronização ficou pendente: " + e.message +
       " Os dados deste aparelho estão salvos aqui. Se for \"permission denied\", rode o SQL de correção (supabase-correcao-permissoes.sql) no Supabase e toque em Sincronizar agora em Ajustes.");
+    // Logado, mas sem sincronizar: o pop-up usa os dados deste aparelho
+    // (exemplos ficam de fora da lista do pop-up).
+    talvezMostrarPopupIA();
     return false;
   }finally{
     cloudSyncing = false;
@@ -1506,6 +1549,7 @@ function enterApp(){
   updateCloudStatus();
 }
 function lockApp(){
+  fecharPopupIA(); // pop-up com pendências nunca fica sobre o login
   if(cloudMode){ cloudMode = false; cloudUser = null; cloudSyncBlocked = false; cloudSyncError = ""; saveCloudSession(null); }
   sessionStorage.removeItem(SESSION_KEY);
   document.getElementById("app").classList.add("hidden");
@@ -1753,7 +1797,7 @@ function diaCard(){
   return `<div class="dia-card">
     <div class="dia-top">
       <div><div class="dia-saud">${saudacaoAgora()}, Francisco 👋</div>
-      <div class="dia-data">${esc(data)} · Painel v30</div></div>
+      <div class="dia-data">${esc(data)}</div></div>
       <div class="dia-clima">${clima}</div>
     </div>
     <div class="dia-noticias"><h4>Notícias do ramo — sistemas de gestão, consórcio e pequenas empresas</h4>
@@ -4743,7 +4787,7 @@ function wipeAll(){
     });
 }
 
-/* ================= assistente IA + agentes (v22) =================
+/* ================= assistente IA + agentes (v22, pop-up v31) =================
    Mesmo padrão do ContemplaPro: botão flutuante ✨ IA (verde do Pro),
    focos + pergunta livre, IA de verdade pela Edge Function painel-ia
    (chave só nos Secrets, limite mensal, só o dono logado na nuvem).
@@ -4842,10 +4886,12 @@ function iaProdutoNome(id){ return (PRODUTOS[id] && PRODUTOS[id].nome) || id || 
 
 /* Alertas dos agentes: vencidos e de hoje/7 dias, com WhatsApp pronto
    quando há contato. Calculado no aparelho, sem custo de IA. */
-function iaAlertas(){
+function iaAlertas(limite){
   const lista = [];
   const hoje = todayISO();
-  iaLembretes().filter(l => !l.concluido && daysUntil(l.data) <= 0).forEach(l => {
+  iaLembretes().filter(l => !l.concluido && daysUntil(l.data) <= 0)
+    .sort((a,b)=>String(a.data + (a.hora || "")).localeCompare(String(b.data + (b.hora || ""))))
+    .forEach(l => {
     lista.push({ tipo:"lembrete", id:l.id, titulo:"⏰ " + l.texto,
       detalhe:(daysUntil(l.data) < 0 ? "Lembrete vencido" : "Lembrete de hoje") +
         " · " + fmtDate(l.data) + (l.hora ? " às " + l.hora : "") +
@@ -4857,7 +4903,7 @@ function iaAlertas(){
     .sort((a,b)=>String(a.proximoVencimento).localeCompare(String(b.proximoVencimento)))
     .forEach(s => {
       const dias = daysUntil(s.proximoVencimento);
-      lista.push({ tipo:"venda", titulo:"💰 " + iaProdutoNome(s.produto) + " — " + fmtMoney(s.valor),
+      lista.push({ tipo:"venda", exemplo:s.exemplo === true, titulo:"💰 " + iaProdutoNome(s.produto) + " — " + fmtMoney(s.valor),
         detalhe:(dias < 0 ? "Vencido há " + Math.abs(dias) + " dia(s)" : dias === 0 ? "Vence hoje" : "Vence em " + dias + " dia(s)") +
           " · " + fmtDate(s.proximoVencimento) + " · " + (s.cliente || ""),
         contato:s.contato,
@@ -4869,7 +4915,7 @@ function iaAlertas(){
     .sort((a,b)=>String(a.validade).localeCompare(String(b.validade)))
     .forEach(r => {
       const dias = daysUntil(r.validade);
-      lista.push({ tipo:"liberacao", titulo:"🔑 Liberação " + iaProdutoNome(r.produto) + " — " + (r.empresa || ""),
+      lista.push({ tipo:"liberacao", exemplo:r.exemplo === true, titulo:"🔑 Liberação " + iaProdutoNome(r.produto) + " — " + (r.empresa || ""),
         detalhe:(dias < 0 ? "Validade vencida há " + Math.abs(dias) + " dia(s)" : dias === 0 ? "Validade vence hoje" : "Validade em " + dias + " dia(s)") +
           " · " + fmtDate(r.validade) + (r.status === "bloqueado" ? " · bloqueada" : ""),
         contato:r.contato,
@@ -4886,7 +4932,7 @@ function iaAlertas(){
         contato:"", mensagem:"" });
     });
   void hoje;
-  return lista.slice(0, 30);
+  return lista.slice(0, limite || 30);
 }
 function atualizarBotaoIA(){
   const fab = document.getElementById("ia-fab");
@@ -4898,6 +4944,106 @@ function atualizarBotaoIA(){
   badge.textContent = n > 9 ? "9+" : String(n);
   badge.classList.toggle("hidden", !n);
 }
+
+/* Pop-up IA do primeiro acesso do dia (v31): ao entrar logado na nuvem,
+   se houver lembrete vencido/de hoje ou outro alerta da IA (vencimento,
+   liberação, conta), sobe uma vez por dia com a saudação e até 5
+   pendências (+N outras). Calculado no aparelho a partir de iaAlertas():
+   não consome análise de IA e não envia nada. Sem pendência, sem pop-up
+   (e o dia NÃO fica marcado: se uma pendência aparecer depois, o aviso
+   ainda pode subir na próxima entrada do mesmo dia). Mostrou uma vez,
+   fica marcado em settings.iaPopupVisto (sincroniza) + localStorage:
+   fechar, recarregar ou abrir de novo no mesmo dia não repete.
+   Concluir lembrete direto aqui usa o mesmo concluirLembreteIA do
+   Assistente (conclui, cancela o aviso automático e sincroniza). */
+const IA_POPUP_VISTO_KEY = "painel-taconferidopro-ia-popup-visto";
+let iaPopupAberto = false;
+function iaPopupPendencias(){
+  // limite alto p/ o "+N outras" contar tudo; dado de exemplo nunca entra.
+  return iaAlertas(999).filter(al => !al.exemplo);
+}
+function iaPopupJaVistoHoje(){
+  const hoje = todayISO(); // data local do aparelho
+  try{ if(localStorage.getItem(IA_POPUP_VISTO_KEY) === hoje) return true; }catch(e){}
+  return normalizarIaPopupVisto(db.data.settings && db.data.settings.iaPopupVisto).data === hoje;
+}
+function iaPopupMarcarVistoHoje(){
+  const hoje = todayISO();
+  try{ localStorage.setItem(IA_POPUP_VISTO_KEY, hoje); }catch(e){}
+  if(!db.data.settings || typeof db.data.settings !== "object") db.data.settings = {};
+  if(normalizarIaPopupVisto(db.data.settings.iaPopupVisto).data !== hoje){
+    db.data.settings.iaPopupVisto = { data:hoje, vistoEm:new Date().toISOString() };
+    saveDb(); // sincroniza p/ não repetir em outro aparelho
+  }
+}
+function renderPopupIA(pendencias){
+  const panel = document.getElementById("ia-popup");
+  if(!panel) return;
+  const lista = pendencias || iaPopupPendencias();
+  const mostrar = lista.slice(0, 5);
+  const restantes = lista.length - mostrar.length;
+  panel.innerHTML = `
+    <div class="ia-popup-head">
+      <small class="ia-popup-marca">✨ Assistente IA · Tá Conferido<span class="tcp-pro">Pro</span><span class="tcp-check">✓</span></small>
+      <h3 id="ia-popup-titulo">${saudacaoAgora()}, Francisco 👋</h3>
+      <p>${lista.length === 1 ? "Você tem 1 pendência pedindo atenção:"
+        : lista.length > 1 ? "Você tem " + lista.length + " pendências pedindo atenção:"
+        : "Nada mais pendente por aqui."}</p>
+      <button class="ia-close" onclick="fecharPopupIA()" aria-label="Fechar aviso de pendências">Fechar</button>
+    </div>
+    <div class="ia-popup-body">
+      ${mostrar.length ? mostrar.map(al => `
+        <div class="ia-alerta ia-popup-item"><div class="grow"><b>${esc(al.titulo)}</b>
+          <small>${esc(al.detalhe)}</small></div>
+          ${al.tipo === "lembrete" ? `<button class="ia-done" onclick="concluirLembretePopupIA('${al.id}')">Concluir</button>` : ""}
+        </div>`).join("")
+        : `<div class="ia-popup-vazio">✓ Tudo concluído por aqui. Bom trabalho!</div>`}
+      ${restantes > 0 ? `<p class="ia-popup-mais">+ ${restantes} ${restantes === 1 ? "outra pendência" : "outras pendências"} no Assistente IA.</p>` : ""}
+      <div class="ia-popup-acoes">
+        <button class="ia-popup-abrir" onclick="abrirAssistenteDoPopupIA()">✨ Abrir Assistente IA</button>
+        <button class="ia-popup-entendi" id="ia-popup-entendi" onclick="fecharPopupIA()">Entendi</button>
+      </div>
+      <small class="ia-popup-nota">Este aviso aparece uma vez por dia, no primeiro acesso. Não consome análise de IA.</small>
+    </div>`;
+}
+function talvezMostrarPopupIA(){
+  if(!cloudMode) return false; // sem login na nuvem, nenhum dado na tela
+  const app = document.getElementById("app");
+  if(!app || app.classList.contains("hidden") || iaPopupAberto) return false;
+  if(iaPopupJaVistoHoje()) return false;
+  const pendencias = iaPopupPendencias();
+  if(!pendencias.length) return false; // sem pendência = sem pop-up
+  iaPopupMarcarVistoHoje(); // marca ao mostrar: fechar/recarregar não repete hoje
+  renderPopupIA(pendencias);
+  document.getElementById("ia-popup-bg").classList.add("open");
+  iaPopupAberto = true;
+  const btn = document.getElementById("ia-popup-entendi");
+  if(btn) btn.focus({ preventScroll:true });
+  return true;
+}
+function fecharPopupIA(){
+  const bg = document.getElementById("ia-popup-bg");
+  if(!bg || !iaPopupAberto) return;
+  iaPopupMarcarVistoHoje();
+  bg.classList.remove("open");
+  iaPopupAberto = false;
+  atualizarBotaoIA();
+}
+function abrirAssistenteDoPopupIA(){
+  fecharPopupIA();
+  abrirIA();
+}
+function concluirLembretePopupIA(id){
+  concluirLembreteIA(id); // mesma lógica do Assistente, sem duplicar
+  renderPopupIA();
+  toast("Lembrete concluído ✓");
+}
+document.getElementById("ia-popup-bg").addEventListener("click", e=>{
+  if(e.target.id === "ia-popup-bg") fecharPopupIA();
+});
+document.addEventListener("keydown", e=>{
+  if(e.key === "Escape" && iaPopupAberto) fecharPopupIA();
+});
 
 /* Retrato resumido para a IA: sem telefone, email, senha ou documento. */
 function iaRetrato(){
@@ -5580,7 +5726,7 @@ function renderIA(rolarPara){
   panel.innerHTML = `
     <div class="ia-head">
       <h3><span class="ia-spark">✨</span> Assistente IA</h3>
-      <small>Ajuda no painel todo: vendas, liberações e financeiro · Tá Conferido<span class="tcp-pro">Pro</span><span class="tcp-check">✓</span> · Painel v30</small>
+      <small>Ajuda no painel todo: vendas, liberações e financeiro · Tá Conferido<span class="tcp-pro">Pro</span><span class="tcp-check">✓</span></small>
       <button class="ia-close" onclick="fecharIA()">Fechar</button>
     </div>
     <div class="ia-body">

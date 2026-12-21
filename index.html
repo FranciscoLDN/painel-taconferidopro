@@ -686,7 +686,12 @@ function normalizarDados(data){
     r.usuario = String(r.usuario || "");
     r.senhaProvisoria = String(r.senhaProvisoria || "");
     r.validade = String(r.validade || "");
-    if(!["liberado","bloqueado"].includes(r.status)) r.status = "bloqueado";
+    if(!["liberado","bloqueado","pendente_provisionamento","pendente_implantacao"].includes(r.status)) r.status = "bloqueado";
+    r.provisionamentoStatus = String(r.provisionamentoStatus || "");
+    r.provisionamentoMotivo = String(r.provisionamentoMotivo || "");
+    r.empresaId = String(r.empresaId || "");
+    r.email = String(r.email || "").trim().toLowerCase();
+    if(!r.emailEmpresa && r.email) r.emailEmpresa = r.email;
     r.obs = String(r.obs || "");
     r.emailEmpresa = String(r.emailEmpresa || "").trim().toLowerCase();
     // Modelo v39: o produto/plano define a IA (sem adicional).
@@ -2162,11 +2167,13 @@ async function verificarPagamentosMp(){
         : "O servidor respondeu erro " + res.status + ". Confira a função mercadopago-webhook."));
     }
     const confirmadas = Number(data.confirmadas) || 0;
+    const provPend = Number(data.provisionamentosPendentes) || 0;
     const pendentes = Number(data.pendentes) || 0;
     const erros = Number(data.erros) || 0;
     verificarPagamentos = { status:"ok", mensagem:
       confirmadas > 0
-        ? `Pronto: ${confirmadas} pagamento(s) confirmado(s) e acesso liberado.` +
+        ? `Pronto: ${confirmadas} pagamento(s) confirmado(s)` +
+          (provPend ? `, mas ${provPend} acesso(s) ficaram pendentes de provisionamento — veja em Liberações.` : ` e acesso liberado.`) +
           (pendentes ? ` ${pendentes} ainda pendente(s) no Mercado Pago.` : "") +
           (erros ? ` ${erros} com erro na consulta — tente de novo em instantes.` : "")
         : pendentes > 0
@@ -2182,6 +2189,38 @@ async function verificarPagamentosMp(){
       mensagem: (e && e.message && !/failed to fetch/i.test(e.message)) ? e.message
         : "Falha de conexão ao verificar. Confira se a função mercadopago-webhook foi atualizada e tente de novo." };
   }
+  renderAll(true);
+}
+// Provisionamento/recuperação de acesso (ContemplaPro): o servidor cria
+// empresa+login de verdade e gera NOVA senha provisória + novo email.
+// A senha anterior deixa de valer. Email já usado por outra empresa/dono
+// volta como conflito e nenhuma senha existente é alterada.
+let recuperandoAcessoId = "";
+async function recuperarAcessoLiberacao(id){
+  const r = db.data.releases.find(x=>x.id===id);
+  if(!r || recuperandoAcessoId) return;
+  if(!cloudConfigured() || !cloudMode){ toast("Entre no painel com email (nuvem) para provisionar o acesso."); return; }
+  if(!confirm("Provisionar o acesso de " + r.empresa + " e gerar uma NOVA senha provisória?\n\nA senha anterior deixa de valer e o novo acesso vai por email para " + (r.emailEmpresa || r.email || "o email da liberação") + ".")) return;
+  recuperandoAcessoId = id; renderAll();
+  try{
+    await refreshCloudSessionIfNeeded().catch(()=>null);
+    const session = loadCloudSession();
+    if(!session || !session.access_token) throw new Error("Sessão expirada. Entre no painel de novo.");
+    const res = await fetch(CLOUD_URL + "/functions/v1/mercadopago-webhook", {
+      method:"POST",
+      headers:{ "apikey":CLOUD_ANON, "Content-Type":"application/json",
+        "Authorization":"Bearer " + session.access_token },
+      body: JSON.stringify({ acao:"recuperar_acesso", liberacaoId:id })
+    });
+    const data = await res.json().catch(()=>null);
+    await syncCloudNow(false).catch(()=>false);
+    if(!res.ok || !data || !data.ok)
+      throw new Error((data && data.error) || "Não foi possível provisionar agora. Confira se o webhook v43 foi colado no Supabase.");
+    toast(data.emailEnviado
+      ? "Acesso provisionado ✓ Nova senha provisória enviada por email."
+      : "Acesso provisionado, mas o email não saiu. Clique de novo para gerar outra senha e reenviar.");
+  }catch(e){ toast(e.message || "Falha ao provisionar o acesso."); }
+  recuperandoAcessoId = "";
   renderAll(true);
 }
 function onProdutoChange(keep){
@@ -2504,19 +2543,26 @@ function releaseRow(r){
     <div class="row-main">
       <div class="who">
         <b>${esc(r.empresa)} ${r.exemplo?'<span class="tag ex">exemplo</span>':""}
-          <span class="tag ${r.status==="liberado"?"ok":"late"}">${r.status==="liberado"?"Liberado":"Bloqueado"}</span>
+          <span class="tag ${r.status==="liberado"?"ok":"late"}">${r.status==="liberado"?"Liberado":r.status==="pendente_provisionamento"?"Acesso pendente":r.status==="pendente_implantacao"?"Implantação pendente":"Bloqueado"}</span>
           ${vencida && r.status==="liberado"?'<span class="tag soon">validade vencida</span>':""} ${iaTag(r)}</b>
         <small>${esc(prod.nome)} · liberado em ${fmtDate(r.criadoEm)}
           ${r.validade?` · validade até ${fmtDate(r.validade)}`:" · sem mensalidade"}</small>
       </div>
     </div>
-    <div class="cred" style="margin-top:12px">usuário: <b>${esc(r.usuario)}</b> &nbsp;·&nbsp; senha provisória: <b>${esc(r.senhaProvisoria)}</b></div>
+    ${r.produto==="contemplapro" && r.provisionamentoStatus && r.provisionamentoStatus!=="pronto"
+      ? `<div class="notice amber" style="margin-top:12px"><b>Acesso ainda não provisionado.</b> ${esc(r.obs || "Clique em Provisionar acesso para criar o login e enviar nova senha por email.")}</div>`
+      : r.produto!=="contemplapro" && r.status==="pendente_implantacao"
+      ? `<div class="notice amber" style="margin-top:12px"><b>Pagamento confirmado, implantação pendente.</b> Este produto ainda não tem login na nuvem; não envie senha provisória.</div>`
+      : `<div class="cred" style="margin-top:12px">usuário: <b>${esc(r.usuario)}</b> &nbsp;·&nbsp; senha provisória: <b>${esc(r.senhaProvisoria)}</b></div>`}
     <div class="row-actions">
       <button class="btn green small" onclick="copyText(releaseMessageById('${r.id}'),'Mensagem de liberação copiada.')">Copiar mensagem p/ cliente</button>
       ${wa?`<a class="btn wa small" href="${wa}" target="_blank" rel="noopener">Enviar no WhatsApp</a>`:""}
+      ${r.produto==="contemplapro" && !r.exemplo
+        ? `<button class="btn green small" ${recuperandoAcessoId===r.id?"disabled":""} onclick="recuperarAcessoLiberacao('${r.id}')">${recuperandoAcessoId===r.id?"Provisionando…":r.provisionamentoStatus==="pronto"?"Gerar nova senha e reenviar":"🔑 Provisionar acesso"}</button>` : ""}
       ${r.status==="liberado"
         ? `<button class="btn danger-ghost small" onclick="blockRelease('${r.id}')">Bloquear (suave)</button>`
-        : `<button class="btn green small" onclick="unblockRelease('${r.id}')">Reativar acesso</button>`}
+        : r.status==="bloqueado"
+        ? `<button class="btn green small" onclick="unblockRelease('${r.id}')">Reativar acesso</button>` : ""}
       ${sale?`<button class="btn ghost small" onclick="verVenda('${sale.id}')">Ver venda</button>`:""}
       <button class="btn ghost small" onclick="toggleDetail('${r.id}')">${detailOpen?"Fechar detalhes":"Ver detalhes"}</button>
       <button class="btn ghost small" onclick="editRelease('${r.id}')">Editar</button>

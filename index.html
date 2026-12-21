@@ -463,6 +463,7 @@ let db = loadDb();
 let currentView = "resumo";
 let saleFilter = "todas";
 let checkoutTest = { status:"idle", url:"", error:"", vendaId:"", plano:"contemplapro", empresa:"", email:"", contato:"", termos:false };
+let verificarPagamentos = { status:"idle", mensagem:"" }; // reconciliação Mercado Pago
 let editingSaleId = null;
 let editingReleaseId = null;
 let pendingReleaseSaleId = null; // venda escolhida para gerar liberação (aba Liberações)
@@ -2018,7 +2019,12 @@ function viewVendas(){
       <div class="form-actions">
         <button class="btn blue" id="checkout-btn" onclick="gerarLinkPagamentoTeste()" ${checkoutTest.status==="loading"?"disabled":""}>
           ${checkoutTest.status==="loading" ? "Gerando link…" : "Gerar link de pagamento (teste)"}</button>
+        <button class="btn ghost" id="verificar-pagamentos-btn" onclick="verificarPagamentosMp()" ${verificarPagamentos.status==="loading"?"disabled":""}>
+          ${verificarPagamentos.status==="loading" ? "Verificando…" : "Verificar pagamentos"}</button>
       </div>
+      <span class="hint">Pagou e a venda continuou pendente? Clique em <b>Verificar pagamentos</b>: o painel consulta o Mercado Pago e confirma o que já foi pago.</span>
+      ${verificarPagamentos.mensagem ? `
+      <div class="notice ${verificarPagamentos.status==="error" ? "amber" : "blue"}" style="margin-top:12px">${esc(verificarPagamentos.mensagem)}</div>` : ""}
       ${checkoutTest.status==="ok" && checkoutTest.url ? `
       <div class="notice blue" style="margin-top:12px"><b>Link de pagamento de teste gerado ✓</b><br>
         <span style="word-break:break-all">${esc(checkoutTest.url)}</span>
@@ -2026,7 +2032,7 @@ function viewVendas(){
           <a class="btn green small" href="${esc(checkoutTest.url)}" target="_blank" rel="noopener">Abrir e pagar (teste)</a>
           <button class="btn ghost small" onclick="copyText('${checkoutTest.url.replace(/'/g,"")}','Link copiado.')">Copiar link</button>
         </div>
-        <span class="hint">Depois de pagar como comprador de teste, volte aqui: a venda pendente vira paga pelo webhook (Atualizar/sincronizar se precisar).</span>
+        <span class="hint">Depois de pagar como comprador de teste, volte aqui: a venda pendente vira paga sozinha. Se continuar pendente, clique em <b>Verificar pagamentos</b>.</span>
       </div>` : ""}
       ${checkoutTest.status==="error" ? `
       <div class="notice amber" style="margin-top:12px"><b>Não consegui gerar o link.</b><br>${esc(checkoutTest.error)}</div>` : ""}
@@ -2124,6 +2130,57 @@ async function gerarLinkPagamentoTeste(){
     checkoutTest = { ...checkoutTest, status:"error", url:"", vendaId:"",
       error: (e && e.message && !/failed to fetch/i.test(e.message)) ? e.message
         : "Falha de conexão com a função criar-pagamento. Confira se ela foi publicada (e republicada com o CORS do painel) e tente de novo." };
+  }
+  renderAll(true);
+}
+// Reconciliação: o Mercado Pago às vezes não manda a notificação e a
+// venda fica pendente mesmo paga. Este botão pede ao servidor para
+// consultar as vendas pendentes na API do MP e confirmar as pagas
+// (liberação + email de acesso acontecem no servidor, uma vez só).
+async function verificarPagamentosMp(){
+  if(!cloudConfigured() || !cloudMode){
+    verificarPagamentos = { status:"error",
+      mensagem:"Entre no painel com email (nuvem) para verificar os pagamentos." };
+    renderAll(true); return;
+  }
+  verificarPagamentos = { status:"loading", mensagem:"" };
+  renderAll();
+  try{
+    await refreshCloudSessionIfNeeded().catch(()=>null);
+    const session = loadCloudSession();
+    if(!session || !session.access_token) throw new Error("Sessão expirada. Entre no painel de novo.");
+    const res = await fetch(CLOUD_URL + "/functions/v1/mercadopago-webhook", {
+      method:"POST",
+      headers:{ "apikey":CLOUD_ANON, "Content-Type":"application/json",
+        "Authorization":"Bearer " + session.access_token },
+      body: JSON.stringify({ acao:"verificar_pendentes" })
+    });
+    const data = await res.json().catch(()=>null);
+    if(!res.ok || !data || !data.ok){
+      throw new Error((data && data.error) || (res.status === 404
+        ? "A função mercadopago-webhook ainda não foi atualizada no Supabase."
+        : "O servidor respondeu erro " + res.status + ". Confira a função mercadopago-webhook."));
+    }
+    const confirmadas = Number(data.confirmadas) || 0;
+    const pendentes = Number(data.pendentes) || 0;
+    const erros = Number(data.erros) || 0;
+    verificarPagamentos = { status:"ok", mensagem:
+      confirmadas > 0
+        ? `Pronto: ${confirmadas} pagamento(s) confirmado(s) e acesso liberado.` +
+          (pendentes ? ` ${pendentes} ainda pendente(s) no Mercado Pago.` : "") +
+          (erros ? ` ${erros} com erro na consulta — tente de novo em instantes.` : "")
+        : pendentes > 0
+          ? `Consultei o Mercado Pago: ${pendentes} venda(s) ainda pendente(s) por lá. Se o cliente já pagou, aguarde um pouco e verifique de novo.`
+          : erros > 0
+            ? "Não consegui consultar o Mercado Pago agora. Tente de novo em instantes."
+            : "Nenhuma venda pendente para verificar. Está tudo conferido ✓" };
+    // Puxa venda paga/liberação gravadas no servidor (merge protege o pago).
+    await syncCloudNow(false).catch(()=>false);
+    toast(confirmadas > 0 ? "Pagamento confirmado ✓" : "Verificação concluída.");
+  }catch(e){
+    verificarPagamentos = { status:"error",
+      mensagem: (e && e.message && !/failed to fetch/i.test(e.message)) ? e.message
+        : "Falha de conexão ao verificar. Confira se a função mercadopago-webhook foi atualizada e tente de novo." };
   }
   renderAll(true);
 }

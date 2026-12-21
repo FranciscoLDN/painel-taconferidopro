@@ -133,7 +133,7 @@ async function requireOwner(req) {
   const response = await fetch(`${supabaseUrl}/auth/v1/user`, {
     headers: { apikey: publishableKey, Authorization: authorization },
   });
-  if (!response.ok) {
+  if (!resp.ok) {
     return {
       error: json(req, 401, {
         ok: false,
@@ -181,7 +181,7 @@ async function rpc(nome, corpo) {
   }
   if (!response.ok) {
     const err = new Error(data?.message || `rpc ${nome} falhou (${response.status})`);
-    err.status = response.status;
+    err.status = resp.status;
     err.code = data?.code || "";
     throw err;
   }
@@ -294,7 +294,7 @@ function promptSistema() {
     "Nunca prometa resultado de venda nem garanta pagamento. Nada é enviado sozinho: a cobrança é texto para o dono conferir e enviar um a um.",
     "Responda SOMENTE com JSON válido, sem markdown, neste formato:",
     '{"resumo":"2 a 4 frases","alertas":["..."],"acoes":["o que fazer agora, em ordem"],"lembretes":["..."],"cobranca":"mensagem curta e educada de cobrança pronta para copiar, ou vazio se não houver quem cobrar"}',
-    "alertas, acoes e lembretes: no máximo 6 itens cada, frases curtas com valores e datas quando existirem.",
+    "alertas, acoes e lembretes: no máximo 5 itens cada, frases curtas com valores e datas quando existirem.",
   ].join("\n");
 }
 
@@ -337,6 +337,20 @@ function limparResposta(dados) {
   };
 }
 
+/** Remove zeros/vazios do retrato: menos tokens, resposta mais rápida. */
+function compactar(valor) {
+  if (Array.isArray(valor)) return valor.map(compactar);
+  if (valor && typeof valor === "object") {
+    const saida = {};
+    for (const [k, v] of Object.entries(valor)) {
+      if (v === 0 || v === "" || v === null || v === undefined) continue;
+      saida[k] = compactar(v);
+    }
+    return saida;
+  }
+  return valor;
+}
+
 async function chamarIA(retrato, foco, pergunta) {
   const chave = env("IA_API_KEY");
   const modelo = env("IA_MODELO") || "gpt-6-luna";
@@ -345,7 +359,7 @@ async function chamarIA(retrato, foco, pergunta) {
     `Foco: ${FOCOS[foco] || FOCOS.resumo}.`,
     pergunta ? `Pergunta do dono: ${pergunta}` : "Sem pergunta livre: faça a análise do foco.",
     "Retrato do painel (JSON):",
-    JSON.stringify(retrato),
+    JSON.stringify(compactar(retrato)),
   ].join("\n");
   const response = await fetch(url, {
     method: "POST",
@@ -361,13 +375,38 @@ async function chamarIA(retrato, foco, pergunta) {
       ],
       // Modelos atuais rejeitam max_tokens/temperature (lição da v80 do
       // ContemplaPro): max_completion_tokens com folga p/ raciocínio + JSON.
-      max_completion_tokens: 2500,
+      max_completion_tokens: 1400,
+      reasoning_effort: "low",
+      verbosity: "low",
       response_format: { type: "json_object" },
     }),
   });
-  const data = await response.json().catch(() => null);
+  let resp = response;
+  if (resp.status === 400) {
+    const detalhe = await resp.clone().text().catch(() => "");
+    if (/reasoning_effort|verbosity|unknown|unsupported|unrecognized/i.test(detalhe)) {
+      // Provedor recusou parâmetro opcional de velocidade: repete sem ele.
+      resp = await fetch(url, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${chave}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: modelo,
+          messages: [
+            { role: "system", content: promptSistema() },
+            { role: "user", content: usuario },
+          ],
+          max_completion_tokens: 1400,
+          response_format: { type: "json_object" },
+        }),
+      });
+    }
+  }
+  const data = await resp.json().catch(() => null);
   if (!response.ok) {
-    console.error("[painel-ia] provedor respondeu", response.status,
+    console.error("[painel-ia] provedor respondeu", resp.status,
       texto(data?.error?.message, 300));
     const err = new Error("provedor");
     err.status = response.status;

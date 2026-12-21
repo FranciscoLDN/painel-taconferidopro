@@ -5282,10 +5282,35 @@ function iaDestinoCobranca(texto, cobranca){
   const vencidas = candidatos.filter(c => c.origem === "venda" && c.pontos >= 3);
   return vencidas.length === 1 ? vencidas[0] : null;
 }
+/* Ações que ganham botão Executar (v29): as de "O que fazer agora".
+   Se a IA devolver a lista de ações vazia (acontece: vem só resumo,
+   alertas e cobrança), os alertas viram as ações executáveis — sem
+   isso nenhum botão Executar aparecia na tela (bug visto em 21/12). */
+function iaAcoesEfetivas(a){
+  const limpas = lista => (Array.isArray(lista) ? lista : [])
+    .map(i => String(i || "").trim()).filter(Boolean);
+  const acoes = limpas(a && a.acoes);
+  return acoes.length ? acoes : limpas(a && a.alertas).slice(0, 5);
+}
 async function executarAcaoIA(indice){
+  const texto = iaAcoesEfetivas(iaEstado.analise)[indice] || "";
+  return executarAcaoTexto(texto);
+}
+/* Botão Executar do texto final "Cobrança sugerida" (v29): executa a
+   ação de cobrar já listada, se houver; senão, a cobrança em si —
+   copia a mensagem, abre o WhatsApp do cadastro e move a pendência. */
+const IA_TEXTO_COBRANCA_FINAL = "Cobrar o cliente da mensagem sugerida.";
+async function executarCobrancaIA(){
   const a = iaEstado.analise;
-  const texto = String((a && a.acoes && a.acoes[indice]) || "").trim();
-  if(!texto) return;
+  if(!a || !String(a.cobranca || "").trim()) return;
+  const existente = iaAcoesEfetivas(a).find(texto =>
+    iaClassificarAcao(texto, a.cobranca).tipo === "cobrar");
+  return executarAcaoTexto(existente || IA_TEXTO_COBRANCA_FINAL);
+}
+async function executarAcaoTexto(textoBruto){
+  const a = iaEstado.analise;
+  const texto = String(textoBruto || "").trim();
+  if(!a || !texto) return;
   const classe = iaClassificarAcao(texto, a.cobranca);
   const chave = iaChavesAcao(texto, classe)[0];
   if(iaAcoesExecutando[chave] || iaAcaoFeita(texto, classe)) return;
@@ -5411,6 +5436,29 @@ function iaCardAcoes(acoes, cobranca){
     `para você conferir e enviar, um a um. Marcar pago, liberar ou bloquear nunca é automático: ` +
     `vira lembrete para fazer manualmente.</small></div>`;
 }
+function iaCardCobranca(a){
+  if(!a || !String(a.cobranca || "").trim()) return "";
+  const textos = [...iaAcoesEfetivas(a), IA_TEXTO_COBRANCA_FINAL];
+  const feita = textos
+    .filter(texto => iaClassificarAcao(texto, a.cobranca).tipo === "cobrar")
+    .map(texto => iaAcaoFeita(texto, iaClassificarAcao(texto, a.cobranca)))
+    .find(Boolean);
+  const destino = feita ? null : iaDestinoCobranca("", a.cobranca);
+  const rotulo = destino && iaPrimeiroNome(destino.nome)
+    ? "Executar: WhatsApp de " + iaPrimeiroNome(destino.nome)
+    : "Executar cobrança";
+  return `<div class="ia-card acoes"><h4>Cobrança sugerida</h4>` +
+    `<p>${esc(a.cobranca)}</p>` +
+    (feita ? `<small>✓ Feito — ${esc(feita.detalhe)}</small>` : "") +
+    `<div class="form-actions">` +
+    (feita ? `<span class="ia-feito">✓ Feito</span>`
+           : `<button class="ia-executar" onclick="executarCobrancaIA()">${esc(rotulo)}</button>`) +
+    `<button class="btn green small" onclick="copyText(${JSON.stringify(a.cobranca).replace(/"/g,"&quot;")},'Cobrança copiada.')">Copiar cobrança</button>` +
+    `</div>` +
+    `<small class="ia-acoes-nota">Executar copia a mensagem e abre o WhatsApp do telefone ` +
+    `cadastrado na venda/liberação para você conferir e enviar, um a um. ` +
+    `Nada é enviado sozinho e a venda continua pendente até você confirmar o pagamento.</small></div>`;
+}
 function iaCardLista(classe, titulo, itens){
   if(!itens || !itens.length) return "";
   return `<div class="ia-card ${classe}"><h4>${titulo}</h4><ul>` +
@@ -5435,7 +5483,7 @@ function renderIA(rolarPara){
   panel.innerHTML = `
     <div class="ia-head">
       <h3><span class="ia-spark">✨</span> Assistente IA</h3>
-      <small>Ajuda no painel todo: vendas, liberações e financeiro · Tá Conferido<span class="tcp-pro">Pro</span><span class="tcp-check">✓</span></small>
+      <small>Ajuda no painel todo: vendas, liberações e financeiro · Tá Conferido<span class="tcp-pro">Pro</span><span class="tcp-check">✓</span> · Painel v29</small>
       <button class="ia-close" onclick="fecharIA()">Fechar</button>
     </div>
     <div class="ia-body">
@@ -5453,12 +5501,10 @@ function renderIA(rolarPara){
       ${a ? `<div id="ia-resultado">
         ${iaEstado.exemplo && cloudMode ? `<div class="ia-exemplo"><b>Resposta de exemplo</b> (modo teste ligado no servidor, sem custo).</div>` : ""}
         ${a.resumo ? `<div class="ia-card resumo"><h4>Resumo</h4>${esc(a.resumo)}</div>` : ""}
-        ${iaCardLista("alertas","Alertas",a.alertas)}
-        ${iaCardAcoes(a.acoes, a.cobranca)}
+        ${(a.acoes && a.acoes.length) ? iaCardLista("alertas","Alertas",a.alertas) : ""}
+        ${iaCardAcoes(iaAcoesEfetivas(a), a.cobranca)}
         ${iaCardLista("lembretes","Lembretes",a.lembretes)}
-        ${a.cobranca ? `<div class="ia-card acoes"><h4>Cobrança sugerida</h4>
-          <p>${esc(a.cobranca)}</p>
-          <div class="form-actions"><button class="btn green small" onclick="copyText(${JSON.stringify(a.cobranca).replace(/"/g,"&quot;")},'Cobrança copiada.')">Copiar cobrança</button></div></div>` : ""}
+        ${iaCardCobranca(a)}
       </div>` : ""}
       ${iaEstado.uso ? `<div class="ia-uso">IA do painel neste mês: ${iaEstado.uso.usadas} de ${iaEstado.uso.limite} análises (${iaEstado.uso.restantes} restantes)</div>` : ""}
       <div class="ia-agentes" id="ia-agentes">
@@ -5561,7 +5607,17 @@ document.getElementById("ia-bg").addEventListener("click", e=>{
     renderLogin(db.auth ? "login" : "setup");
   }
   if("serviceWorker" in navigator && location.protocol.startsWith("http")){
-    navigator.serviceWorker.register("sw.js").catch(()=>{});
+    // Versão nova publicada: quando o service worker novo assume,
+    // recarrega uma vez para a tela já abrir na versão nova (sem
+    // isso, a primeira abertura depois de publicar mostrava a antiga).
+    let jaRecarregou = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if(jaRecarregou) return;
+      jaRecarregou = true;
+      location.reload();
+    });
+    navigator.serviceWorker.register("sw.js")
+      .then(reg => reg.update()).catch(()=>{});
   }
 })();
 </script>

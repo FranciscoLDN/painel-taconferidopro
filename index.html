@@ -197,8 +197,8 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
 .ia-pergunta-row{display:flex;gap:9px;align-items:stretch}
 .ia-pergunta-row .ia-input{flex:1;min-width:0}
 /* IA exclusiva por empresa (v37): no sistema do cliente aparece só um —
-   ou Analisar IA (incluído) ou Analisar IA PRO. No Painel do dono, só o
-   Analisar IA PRO (ele também faz os comandos simples). */
+   Analisar IA PRO incluída (só ela aparece; Essencial sem IA). No
+   Painel do dono, só o Analisar IA PRO completa. */
 .ia-botoes{display:grid;grid-template-columns:1fr;gap:9px;margin-top:11px}
 .ia-botoes .ia-analisar{margin-top:0;min-width:0;padding:15px 6px;white-space:nowrap}
 .ia-comando-dica{display:block;color:var(--muted);font-size:12.5px;line-height:1.55;margin-top:8px}
@@ -208,6 +208,9 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
 .ia-comando-itens{margin:8px 0 0 18px;color:var(--muted);font-size:13.5px}
 .ia-comando-opcoes{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
 .ia-destino{outline:3px solid #1CC75C!important;outline-offset:3px;border-radius:14px;animation:iaDestino 1s ease 2}
+.fin-ia-aviso{background:#f0fdf4;border:1.5px solid #1CC75C;border-left:5px solid #1CC75C;border-radius:14px;padding:13px 15px;margin:14px 0 4px;font-size:14.5px;line-height:1.55}
+.fin-ia-aviso b{color:var(--navy)}
+.fin-ia-aviso small{display:block;color:var(--muted);margin-top:3px;line-height:1.5}
 @keyframes iaDestino{0%,100%{outline-color:#1CC75C}50%{outline-color:rgba(28,199,92,.25)}}
 .ia-analisar{width:100%;margin-top:11px;background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;font-weight:800;font-size:16px;padding:15px;border-radius:14px;border-bottom:3px solid #1CC75C}
 .ia-analisar:disabled{opacity:.6}
@@ -215,6 +218,11 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
 .ia-card{background:#fff;border:1px solid var(--line);border-left:5px solid var(--blue);border-radius:14px;padding:13px 15px;margin-top:11px;font-size:14.5px;line-height:1.55}
 .ia-card h4{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
 .ia-card ul{margin-left:18px}
+.ia-card.resposta{border-left-color:#1CC75C;background:#f0fdf4}
+.ia-card.resposta h4{color:#15803d}
+.ia-resposta-texto{white-space:pre-wrap;overflow-wrap:anywhere}
+.ia-links{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
+.ia-links a{background:var(--navy);color:#fff;font-weight:800;font-size:13px;padding:10px 13px;border-radius:10px;text-decoration:none;min-height:40px;display:inline-flex;align-items:center}
 .ia-card.resumo{background:var(--navy);color:#eaf2ff;border-color:var(--navy)}
 .ia-card.resumo h4{color:#1CC75C}
 .ia-card.alertas{border-left-color:var(--amber)}
@@ -438,11 +446,12 @@ let cloudSyncError = "";
 let financeiroCloudOk = true; // false quando a tabela painel_financeiro ainda não existe (SQL não rodado)
 let financeiroCloudError = "";
 
+const IA_LIMITE_PADRAO = 600; // limite padrão dos planos com IA (v39)
 const PRODUTOS = {
-  contemplapro: { nome:"ContemplaPro", detalhe:"R$ 297 único ou R$ 99/mês", valorPadrao:297, formaPadrao:"pix", recorrente:false },
-  essencial:    { nome:"Gestão Essencial", detalhe:"R$ 79/mês", valorPadrao:79, formaPadrao:"recorrencia", recorrente:true },
-  pro:          { nome:"Gestão Pro", detalhe:"R$ 197–297/mês", valorPadrao:197, formaPadrao:"recorrencia", recorrente:true },
-  imobpro:      { nome:"ImobPro Imobiliária", detalhe:"R$ 149/mês até 3 usuários · R$ 249/mês até 10", valorPadrao:149, formaPadrao:"recorrencia", recorrente:true },
+  contemplapro: { nome:"ContemplaPro", detalhe:"R$ 397 único ou R$ 129/mês · Analisar IA PRO incluído", valorPadrao:397, formaPadrao:"pix", recorrente:false },
+  essencial:    { nome:"Gestão Essencial", detalhe:"R$ 79/mês · sem IA", valorPadrao:79, formaPadrao:"recorrencia", recorrente:true },
+  pro:          { nome:"Gestão Pro", detalhe:"R$ 229–329/mês · Analisar IA PRO incluído", valorPadrao:229, formaPadrao:"recorrencia", recorrente:true },
+  imobpro:      { nome:"ImobPro Imobiliária", detalhe:"R$ 179/mês gerente + até 2 · R$ 279/mês gerente + até 9 · Analisar IA PRO incluído", valorPadrao:179, formaPadrao:"recorrencia", recorrente:true },
   servico:      { nome:"Serviço personalizado", detalhe:"valor combinado", valorPadrao:0, formaPadrao:"pix", recorrente:false }
 };
 const FORMAS = {
@@ -463,6 +472,7 @@ let editingExtratoId = null;
 let editingContaId = null;
 let editingBancoId = null;
 let finContaFilter = "todas";
+let finDestaqueIA = null; // Executar pagar/receber: { tipo, ids, totalCitado, rotuloTotal } — só abre/destaca, nunca baixa
 let finBancoFilter = "";
 let finShowConferidos = false;
 let finOfxPreview = null;
@@ -554,9 +564,9 @@ function normalizarIaAcoesExecutadas(lista){
       const chave = String(r.chave || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 80);
       if(!chave) return;
       const registro = { chave,
-        tipo:["copiar","cobrar","concluir"].includes(r.tipo) ? r.tipo : "lembrete",
+        tipo:["copiar","cobrar","concluir","conta-pagar","conta-receber"].includes(r.tipo) ? r.tipo : "lembrete",
         texto:String(r.texto || "").slice(0, 200),
-        detalhe:String(r.detalhe || "").slice(0, 240),
+        detalhe:String(r.detalhe || "").slice(0, 320),
         feitoEm:String(r.feitoEm || ""),
         lembreteId:String(r.lembreteId || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64) };
       const anterior = porChave.get(chave);
@@ -678,11 +688,17 @@ function normalizarDados(data){
     if(!["liberado","bloqueado"].includes(r.status)) r.status = "bloqueado";
     r.obs = String(r.obs || "");
     r.emailEmpresa = String(r.emailEmpresa || "").trim().toLowerCase();
-    if(r.iaPlano === "sem") r.iaPlano = "navegacao"; // opção antiga "Sem IA" = Analisar IA incluído
-    r.iaPlano = ["navegacao","essencial","completa"].includes(r.iaPlano) ? r.iaPlano : "navegacao";
-    r.iaLimite = r.iaPlano === "completa" ? 500 : r.iaPlano === "essencial" ? 200 : 0;
-    r.iaStatus = String(r.iaStatus || (r.iaPlano === "navegacao" ? "navegacao" : "pendente"));
-    if(r.iaStatus === "sem") r.iaStatus = "navegacao";
+    // Modelo v39: o produto/plano define a IA (sem adicional).
+    // Liberações antigas (navegacao/essencial/completa) são
+    // convertidas pelo produto; a validade da IA do ContemplaPro
+    // único só é gravada quando o dono aplica/salva.
+    r.iaValidaAte = String(r.iaValidaAte || "");
+    const vendaRel = data.sales.find(s => s && s.id === r.vendaId);
+    const modeloIa = iaModeloProduto(r.produto, vendaRel);
+    r.iaPlano = modeloIa.plano;
+    r.iaLimite = modeloIa.limite;
+    r.iaStatus = String(r.iaStatus || (modeloIa.temIa ? "pendente" : "sem-ia"));
+    if(["sem","navegacao"].includes(r.iaStatus)) r.iaStatus = modeloIa.temIa ? "pendente" : "sem-ia";
     if(!Array.isArray(r.bloqueios)) r.bloqueios = [];
     r.bloqueios = r.bloqueios.filter(b => b && typeof b === "object")
       .map(b => ({ data:String(b.data || ""), acao:String(b.acao || ""),
@@ -704,16 +720,16 @@ function seedExamples(){
   const vencRec = addMonthsISO(t, 0, Math.min(28, Number(t.split("-")[2])+3));
   const vencLate = addMonthsISO(t, -0, Math.max(1, Number(t.split("-")[2])-4));
   const s1 = { id:uid(), exemplo:true, produto:"contemplapro", cliente:"Consórcios Exemplo (exemplo)", contato:"11999990001",
-    valor:297, forma:"pix", parcelas:1, parcelasPagas:1, diaVencimento:10, dataVenda:addMonthsISO(t,-1,10),
+    valor:397, forma:"pix", parcelas:1, parcelasPagas:1, diaVencimento:10, dataVenda:addMonthsISO(t,-1,10),
     proximoVencimento:"", status:"pago", obs:"Venda de exemplo — apague em Ajustes.",
-    historico:[{data:addMonthsISO(t,-1,10), valor:297, forma:"pix", obs:"Recebimento de exemplo"}] };
+    historico:[{data:addMonthsISO(t,-1,10), valor:397, forma:"pix", obs:"Recebimento de exemplo"}] };
   const s2 = { id:uid(), exemplo:true, produto:"essencial", cliente:"Salão Exemplo (exemplo)", contato:"11999990002",
     valor:79, forma:"recorrencia", parcelas:1, parcelasPagas:0, diaVencimento:Number(vencRec.split("-")[2]),
     dataVenda:addMonthsISO(t,-2,Number(vencRec.split("-")[2])), proximoVencimento:vencRec, status:"pendente",
     obs:"Assinatura de exemplo — apague em Ajustes.",
     historico:[{data:addMonthsISO(t,-1,Number(vencRec.split("-")[2])), valor:79, forma:"recorrencia", obs:"Mensalidade de exemplo"}] };
   const s3 = { id:uid(), exemplo:true, produto:"imobpro", cliente:"Imobiliária Exemplo (exemplo)", contato:"11999990003",
-    valor:249, forma:"recorrencia", parcelas:1, parcelasPagas:0, diaVencimento:Number(vencLate.split("-")[2]),
+    valor:279, forma:"recorrencia", parcelas:1, parcelasPagas:0, diaVencimento:Number(vencLate.split("-")[2]),
     dataVenda:addMonthsISO(t,-3,Number(vencLate.split("-")[2])), proximoVencimento:vencLate, status:"pendente",
     obs:"Exemplo de mensalidade vencida — apague em Ajustes.", historico:[] };
   return {
@@ -1670,6 +1686,7 @@ const VIEWS = [
   { id:"ajustes",    label:"Ajustes",    icon:"⚙️" }
 ];
 function go(view){
+  finDestaqueIA = null; // destaque da IA só vale na abertura feita pelo Executar
   currentView = VIEWS.some(v=>v.id===view) ? view : "resumo";
   if(currentView === "empresas" && empresasState.status === "error"){
     empresasState.status = "idle"; empresasState.attempted = false;
@@ -1687,6 +1704,7 @@ function go(view){
 window.addEventListener("hashchange", ()=>{
   const hash = (location.hash || "").replace(/^#/, "");
   if(VIEWS.some(v=>v.id===hash) && hash !== currentView){
+    finDestaqueIA = null;
     currentView = hash;
     renderAll();
     window.scrollTo({top:0});
@@ -1949,7 +1967,7 @@ function toggleDetail(id){
 
 function viewVendas(){
   const editing = editingSaleId ? db.data.sales.find(s=>s.id===editingSaleId) : null;
-  const f = editing || { produto:"contemplapro", cliente:"", contato:"", valor:297, forma:"pix",
+  const f = editing || { produto:"contemplapro", cliente:"", contato:"", valor:397, forma:"pix",
     parcelas:1, diaVencimento:10, dataVenda:todayISO(), proximoVencimento:todayISO(), obs:"" };
   const filters = [
     ["todas","Todas"], ["pendente","Pendentes"], ["vencido","Vencidas"],
@@ -1977,13 +1995,15 @@ function viewVendas(){
       <div class="form-grid">
         <div class="field"><label>Produto / plano</label>
           <select id="checkout-plano">
-            <option value="contemplapro" ${checkoutTest.plano==="contemplapro"?"selected":""}>ContemplaPro — R$ 297 pagamento único (Pix/cartão/parcelado)</option>
-            <option value="contemplapro-99" ${checkoutTest.plano==="contemplapro-99"?"selected":""}>ContemplaPro — R$ 99/mês (assinatura)</option>
-            <option value="essencial" ${checkoutTest.plano==="essencial"?"selected":""}>Gestão Essencial — R$ 79/mês (assinatura)</option>
-            <option value="pro-197" ${checkoutTest.plano==="pro-197"?"selected":""}>Gestão Pro — R$ 197/mês (assinatura)</option>
-            <option value="pro-297" ${checkoutTest.plano==="pro-297"?"selected":""}>Gestão Pro — R$ 297/mês (assinatura)</option>
-            <option value="imobpro-149" ${checkoutTest.plano==="imobpro-149"?"selected":""}>ImobPro Imobiliária — R$ 149/mês (assinatura)</option>
-            <option value="imobpro-249" ${checkoutTest.plano==="imobpro-249"?"selected":""}>ImobPro Imobiliária — R$ 249/mês (assinatura)</option>
+            <option value="contemplapro" ${checkoutTest.plano==="contemplapro"?"selected":""}>ContemplaPro — R$ 397 pagamento único · Analisar IA PRO incluído por 12 meses (Pix/cartão/parcelado)</option>
+            <option value="contemplapro-129" ${checkoutTest.plano==="contemplapro-129"?"selected":""}>ContemplaPro — R$ 129/mês · Analisar IA PRO incluído (assinatura)</option>
+            <option value="essencial" ${checkoutTest.plano==="essencial"?"selected":""}>Gestão Essencial — R$ 79/mês · sem IA (assinatura)</option>
+            <option value="pro-229" ${checkoutTest.plano==="pro-229"?"selected":""}>Gestão Pro — R$ 229/mês · Analisar IA PRO incluído (assinatura)</option>
+            <option value="pro-329" ${checkoutTest.plano==="pro-329"?"selected":""}>Gestão Pro — R$ 329/mês · Analisar IA PRO incluído (assinatura)</option>
+            <option value="imobpro-179" ${checkoutTest.plano==="imobpro-179"?"selected":""}>ImobPro Imobiliária — R$ 179/mês gerente + até 2 · Analisar IA PRO incluído (assinatura)</option>
+            <option value="imobpro-279" ${checkoutTest.plano==="imobpro-279"?"selected":""}>ImobPro Imobiliária — R$ 279/mês gerente + até 9 · Analisar IA PRO incluído (assinatura)</option>
+            <option value="renovacao-ia-29" ${checkoutTest.plano==="renovacao-ia-29"?"selected":""}>Renovação da IA (ContemplaPro único) — R$ 29/mês (assinatura)</option>
+            <option value="pacote-extra-600" ${checkoutTest.plano==="pacote-extra-600"?"selected":""}>Pacote extra — 600 análises por R$ 49 (Pix/cartão)</option>
           </select></div>
         <div class="field"><label>Empresa / cliente de teste</label>
           <input id="checkout-empresa" value="${esc(checkoutTest.empresa)}" placeholder="Ex.: Empresa Teste"></div>
@@ -2289,40 +2309,76 @@ function selecionarVendaLiberacao(sel){
   pendingReleaseSaleId = sel.value || null;
   renderAll();
 }
-// Opção do cliente na venda (v35, nomes do Francisco; regra v37 — IA
-// exclusiva por empresa): aparece só um no sistema da empresa. Sem o
-// adicional, só o "Analisar IA" incluído no plano (comandos simples,
-// navegação até as telas, lembrete simples e pop-up de pendências; não
-// consome análises). Com o "Analisar IA PRO" (adicional pago: análises e
-// perguntas complexas, executar ações e ajustar tarefas), o incluído some
-// e fica só o PRO, que também faz os comandos simples. Os valores
-// internos (navegacao/essencial/completa) NÃO mudam: liberações antigas
-// continuam valendo, só o rótulo muda.
-const IA_PLANOS = {
-  navegacao:{ nome:"Analisar IA", limite:0, preco:0 },
-  essencial:{ nome:"Analisar IA PRO 200", limite:200, preco:29 },
-  completa:{ nome:"Analisar IA PRO 500", limite:500, preco:49 }
-};
-function iaPlanoDe(r){ return IA_PLANOS[r && r.iaPlano] || IA_PLANOS.navegacao; }
-function iaPlanoOptions(sel){
-  if(sel === "sem" || !IA_PLANOS[sel]) sel = "navegacao";
-  return Object.entries(IA_PLANOS).map(([k,v])=>
-    `<option value="${k}" ${sel===k?"selected":""}>${v.limite?`${v.nome} — ${v.limite} análises/mês · R$ ${v.preco}/mês (só o PRO aparece)`:"✨ Analisar IA — incluído no plano (só ele aparece)"}</option>`).join("");
+// Modelo comercial v39 (aprovado por Francisco em 2026-12-21): o
+// produto/plano define a IA — sem adicional e sem escolha simples/PRO.
+// Gestão Essencial R$ 79/mês: SEM IA. Gestão Pro R$ 229–329/mês,
+// ImobPro R$ 179 (gerente + até 2)/R$ 279 (gerente + até 9) e
+// ContemplaPro R$ 129/mês ou R$ 397 único: Analisar IA PRO completa
+// incluída, limite padrão de 600 análises/mês, pacote extra de 600
+// análises por R$ 49. No ContemplaPro único a IA vale 12 meses da
+// liberação; depois, renovação de R$ 29/mês ou só as funções simples
+// do sistema. Nos planos com IA aparece só o Analisar IA PRO.
+function iaModeloProduto(produto, venda){
+  if(produto === "essencial")
+    return { temIa:false, nome:"Sem IA", limite:0, plano:"essencial-sem-ia", unico:false };
+  if(produto === "pro")
+    return { temIa:true, nome:"Analisar IA PRO", limite:IA_LIMITE_PADRAO, plano:"gestao-pro", unico:false };
+  if(produto === "imobpro")
+    return { temIa:true, nome:"Analisar IA PRO", limite:IA_LIMITE_PADRAO, plano:"imobpro", unico:false };
+  if(produto === "contemplapro"){
+    const mensal = venda && venda.forma === "recorrencia";
+    return { temIa:true, nome:"Analisar IA PRO", limite:IA_LIMITE_PADRAO,
+      plano: mensal ? "contemplapro-mensal" : "contemplapro-unico", unico:!mensal };
+  }
+  return { temIa:false, nome:"Sem IA", limite:0, plano:"sem-ia", unico:false };
+}
+function iaModeloDe(r){
+  const venda = r && r.vendaId ? db.data.sales.find(s=>s.id===r.vendaId) : null;
+  return iaModeloProduto(r && r.produto, venda);
+}
+// Validade da IA (ContemplaPro único): a gravada na liberação ou,
+// para mostrar/preencher, 12 meses da criação da liberação.
+function iaValidaAteDe(r){
+  const modelo = iaModeloDe(r);
+  if(!modelo.unico) return "";
+  if(r.iaValidaAte) return r.iaValidaAte;
+  return r.criadoEm ? addMonthsISO(r.criadoEm, 12) : addMonthsISO(todayISO(), 12);
+}
+function iaResumoTexto(produto, venda, iaValidaAte){
+  const m = iaModeloProduto(produto, venda);
+  if(!m.temIa) return produto === "essencial"
+    ? "Gestão Essencial não tem IA neste plano."
+    : "Este produto não inclui IA.";
+  if(m.unico) return "Analisar IA PRO completa incluída · limite de 600 análises/mês · " +
+    "IA válida até " + fmtDate(iaValidaAte || addMonthsISO(todayISO(), 12)) +
+    " (12 meses da liberação); depois, renovação de R$ 29/mês ou só as funções simples do sistema. " +
+    "Pacote extra de 600 análises por R$ 49.";
+  return "Analisar IA PRO completa incluída · limite de 600 análises/mês, acompanhando a mensalidade. " +
+    "Pacote extra de 600 análises por R$ 49.";
 }
 function iaTag(r){
-  const plano = iaPlanoDe(r);
-  if(!plano.limite) return '<span class="tag ok">✨ Analisar IA · incluído</span>';
-  const st = r.iaStatus === "ativa" ? "ativa" : "ativação pendente";
-  return `<span class="tag ${r.iaStatus==="ativa"?"ok":"soon"}">✨ ${plano.nome} · ${plano.limite}/mês · ${st}</span>`;
+  const m = iaModeloDe(r);
+  if(!m.temIa) return '<span class="tag">Sem IA</span>';
+  const validade = iaValidaAteDe(r);
+  const vencida = validade && daysUntil(validade) < 0;
+  const st = vencida ? "vencida " + fmtDate(validade)
+    : r.iaStatus === "ativa" ? "ativa" : "ativação pendente";
+  return `<span class="tag ${vencida ? "soon" : r.iaStatus==="ativa" ? "ok" : "soon"}">✨ Analisar IA PRO · 600/mês${validade ? " · IA até " + fmtDate(validade) : ""} · ${st}</span>`;
 }
 async function aplicarIaLiberacao(r){
+  // Só o ContemplaPro tem empresa no Supabase para aplicar agora;
+  // nos outros produtos a IA nasce com o sistema do cliente.
   if(!r || r.produto !== "contemplapro") return false;
-  if(!cloudMode){ r.iaStatus = r.iaPlano === "navegacao" ? "navegacao" : "pendente"; return false; }
-  if(!r.emailEmpresa){ r.iaStatus = r.iaPlano === "navegacao" ? "navegacao" : "pendente"; return false; }
-  const plano = iaPlanoDe(r);
+  const m = iaModeloDe(r);
+  if(!cloudMode || !r.emailEmpresa){ r.iaStatus = "pendente"; return false; }
+  const validade = iaValidaAteDe(r);
   const data = await empresasFetch({ acao:"ia-email", email:r.emailEmpresa,
-    ativa:plano.limite > 0, limite:plano.limite || 200 });
-  r.iaStatus = plano.limite ? "ativa" : "navegacao";
+    ativa:true, limite:IA_LIMITE_PADRAO, plano:m.plano,
+    validaAte: validade ? validade + "T23:59:59-03:00" : null });
+  r.iaPlano = m.plano;
+  r.iaLimite = IA_LIMITE_PADRAO;
+  r.iaValidaAte = validade;
+  r.iaStatus = "ativa";
   r.iaCompanyId = data.companyId || r.iaCompanyId || "";
   return true;
 }
@@ -2331,41 +2387,52 @@ async function criarLiberacao(saleId){
   if(!s) return;
   if(db.data.releases.some(r=>r.vendaId===saleId)){ toast("Esta venda já tem liberação."); return; }
   const validade = s.forma==="recorrencia" && s.proximoVencimento ? s.proximoVencimento : "";
-  const iaPlano = document.getElementById("rel-ia-plano")?.value || "navegacao";
   const emailEmpresa = (document.getElementById("rel-email-empresa")?.value || "").trim().toLowerCase();
+  const modelo = iaModeloProduto(s.produto, s);
+  const iaValidaAte = modelo.unico
+    ? (document.getElementById("rel-ia-valida-ate")?.value || addMonthsISO(todayISO(), 12))
+    : "";
   const rel = tocar({
     id:uid(), exemplo:false, vendaId:s.id, produto:s.produto, empresa:s.cliente, contato:s.contato,
-    emailEmpresa, iaPlano, iaLimite:(IA_PLANOS[iaPlano]||IA_PLANOS.navegacao).limite,
-    iaStatus:iaPlano === "navegacao" ? "navegacao" : "pendente",
+    emailEmpresa, iaPlano:modelo.plano, iaLimite:modelo.limite, iaValidaAte,
+    iaStatus:modelo.temIa ? "pendente" : "sem-ia",
     usuario:slugify(s.cliente), senhaProvisoria:randomToken(4).toLowerCase()+Math.floor(1000+Math.random()*9000),
     validade, status:"liberado", criadoEm:todayISO(), bloqueios:[], obs:""
   });
   db.data.releases.unshift(rel);
   pendingReleaseSaleId = null;
   saveDb(); renderAll();
-  if(s.produto === "contemplapro" && (iaPlano !== "navegacao" || emailEmpresa)){
+  if(s.produto === "contemplapro"){
     try{
       const ok = await aplicarIaLiberacao(rel);
       tocar(rel); saveDb(); renderAll();
-      toast(ok ? (iaPlano === "navegacao" ? "Acesso liberado: no sistema aparece só o Analisar IA incluído."
-          : "Acesso liberado: no sistema aparece só o Analisar IA PRO.") :
-        "Acesso liberado. Analisar IA PRO ficou pendente: informe o email da empresa e aplique em Editar/Empresas.");
+      toast(ok ? "Acesso liberado com o Analisar IA PRO incluído. Envie a credencial ao cliente."
+        : "Acesso liberado. Analisar IA PRO ficou pendente: informe o email da empresa e aplique em Editar/Empresas.");
     }catch(e){
-      rel.iaStatus = iaPlano === "navegacao" ? "navegacao" : "pendente"; tocar(rel); saveDb(); renderAll();
+      rel.iaStatus = "pendente"; tocar(rel); saveDb(); renderAll();
       toast("Acesso liberado, mas o Analisar IA PRO não ativou agora: " + (e.message || "tente em Empresas."));
     }
   }else{
-    toast("Acesso liberado: no sistema aparece só o Analisar IA incluído. Envie a credencial ao cliente.");
+    toast(modelo.temIa
+      ? "Acesso liberado com o Analisar IA PRO incluído. Envie a credencial ao cliente."
+      : "Acesso liberado. Envie a credencial ao cliente.");
   }
 }
 function releaseMessage(r){
   const prod = PRODUTOS[r.produto] || {nome:r.produto};
+  const m = iaModeloDe(r);
+  const validadeIa = iaValidaAteDe(r);
   return `Olá, ${r.empresa}! Seu acesso ao ${prod.nome} está liberado. ✅\n\n`+
     `Usuário: ${r.usuario}\nSenha provisória: ${r.senhaProvisoria}\n`+
     (r.validade ? `Validade: até ${fmtDate(r.validade)} (renova com a mensalidade)\n` : "")+
-    (iaPlanoDe(r).limite
-      ? `${iaPlanoDe(r).nome}: até ${iaPlanoDe(r).limite} análises/mês (análises e perguntas complexas, executar ações e ajustar tarefas). No seu sistema aparece só o Analisar IA PRO — ele também faz os comandos simples, a navegação até as telas, o lembrete simples e o pop-up de pendências.\n`
-      : `Analisar IA incluído no plano: comandos simples, navegação até as telas, lembrete simples e pop-up de pendências (ex.: "abrir cadastro do cliente", "contas a pagar, total do dia"). No seu sistema aparece só o Analisar IA. O Analisar IA PRO, com análises complexas, dá para contratar depois — se contratar, ele substitui o incluído e passa a aparecer só o PRO.\n`) +
+    (m.temIa
+      ? `Analisar IA PRO completa incluída no seu plano, com limite de 600 análises por mês. Você pode perguntar qualquer coisa no campo opcional — empresa, curiosidade, taxa de juros, melhor rota, notícia atual — e a resposta vem direto na tela. Ela também ajuda com os comandos do sistema e, no Executar de pagar/receber, abre Contas a pagar/receber destacando a conta para você decidir. Nunca paga nem marca pago/recebido sozinha: dar baixa é manual.` +
+        (m.unico && validadeIa
+          ? ` A IA vale até ${fmtDate(validadeIa)} (12 meses); depois, a renovação custa R$ 29/mês — sem renovar, continuam as funções simples do sistema.\n`
+          : `\n`)
+      : r.produto === "essencial"
+        ? `Este plano não inclui IA.\n`
+        : ``) +
     `\nNo primeiro acesso, troque a senha. Qualquer dúvida, é só chamar aqui. `+
     `Sistema não precisa ser complicado. Precisa ser eficiente. — Tá ConferidoPro`;
 }
@@ -2401,7 +2468,7 @@ function releaseRow(r){
     ${detailOpen ? `<div class="detail">
       ${r.contato?`<div><b>Contato:</b> ${esc(r.contato)}</div>`:""}
       ${r.emailEmpresa?`<div><b>Email da empresa:</b> ${esc(r.emailEmpresa)}</div>`:""}
-      <div><b>Analisar IA — opção do cliente:</b> ${esc(iaPlanoDe(r).nome)}${r.iaLimite?` · limite ${r.iaLimite} análises/mês · ${r.iaStatus==="ativa"?"ativa":"ativação pendente"} · no sistema aparece só o PRO`:" · incluído no plano, não consome análises · no sistema aparece só ele"}</div>
+      <div><b>IA do plano:</b> ${esc(iaResumoTexto(r.produto, sale, iaValidaAteDe(r)))}${iaModeloDe(r).temIa ? ` · ${r.iaStatus==="ativa" ? "ativa" : "ativação pendente"}` : ""}</div>
       ${r.obs?`<div><b>Observação:</b> ${esc(r.obs)}</div>`:""}
       <div><b>Histórico de bloqueio/reativação:</b>
         ${(r.bloqueios||[]).length ? r.bloqueios.slice().reverse().map(b=>
@@ -2445,10 +2512,13 @@ function viewLiberacoes(){
           <input id="rel-validade" type="date" value="${editing.validade||""}"></div>
         <div class="field"><label>Email da empresa no sistema</label>
           <input id="rel-email-empresa" type="email" value="${esc(editing.emailEmpresa||"")}" placeholder="empresa@exemplo.com">
-          <span class="hint">É o email de contato/acesso da empresa; usado para ativar o Analisar IA PRO.</span></div>
-        <div class="field"><label>Analisar IA — opção do cliente</label>
-          <select id="rel-ia-plano">${iaPlanoOptions(editing.iaPlano||"navegacao")}</select>
-          <span class="hint">Aparece só um no sistema da empresa: sem o PRO, só o <b>Analisar IA</b> incluído (comandos simples, navegação até as telas, lembrete simples e pop-up de pendências, sem consumir análises); com o PRO, o incluído some e fica só o <b>Analisar IA PRO</b> (análises e perguntas complexas, executar ações/ajustar tarefas — e também os comandos simples). Ao salvar, aplica no ContemplaPro.</span></div>
+          <span class="hint">É o email de contato/acesso da empresa; usado para ativar o Analisar IA PRO incluído no ContemplaPro.</span></div>
+        <div class="field"><label>IA do plano (definida pelo produto)</label>
+          <div class="notice blue" style="margin:0">${esc(iaResumoTexto(editing.produto, db.data.sales.find(s=>s.id===editing.vendaId), iaValidaAteDe(editing)))}</div>
+        </div>
+        ${iaModeloDe(editing).unico ? `<div class="field"><label>IA válida até (ContemplaPro único)</label>
+          <input id="rel-ia-valida-ate" type="date" value="${iaValidaAteDe(editing)}">
+          <span class="hint">12 meses da liberação. Depois: renovação de R$ 29/mês ou só as funções simples. Ao salvar, aplica no ContemplaPro.</span></div>` : ""}
         <div class="field"><label>Observação</label><input id="rel-obs" value="${esc(editing.obs||"")}"></div>
       </div>
       <div class="form-actions">
@@ -2478,10 +2548,13 @@ function viewLiberacoes(){
       <div class="form-grid" style="margin-top:12px">
         <div class="field"><label>Email da empresa no sistema</label>
           <input id="rel-email-empresa" type="email" placeholder="empresa@exemplo.com">
-          <span class="hint">Necessário para ativar o Analisar IA PRO no ContemplaPro (o Analisar IA incluído não precisa).</span></div>
-        <div class="field"><label>Analisar IA — opção do cliente (aparece só um)</label>
-          <select id="rel-ia-plano">${iaPlanoOptions("navegacao")}</select>
-          <span class="hint">Aparece só um no sistema da empresa: sem o PRO, só o <b>Analisar IA</b> incluído (comandos simples, navegação até as telas, lembrete simples e pop-up de pendências, sem consumir análises); com o PRO, o incluído some e fica só o <b>Analisar IA PRO</b> (análises e perguntas complexas, executar ações/ajustar tarefas — e também os comandos simples).</span></div>
+          <span class="hint">Necessário para ativar o Analisar IA PRO incluído no ContemplaPro.</span></div>
+        <div class="field"><label>IA do plano (definida pelo produto)</label>
+          <div class="notice blue" style="margin:0">${esc(iaResumoTexto(escolhida.produto, escolhida, ""))}</div>
+        </div>
+        ${iaModeloProduto(escolhida.produto, escolhida).unico ? `<div class="field"><label>IA válida até (ContemplaPro único)</label>
+          <input id="rel-ia-valida-ate" type="date" value="${addMonthsISO(todayISO(), 12)}">
+          <span class="hint">12 meses da liberação. Depois: renovação de R$ 29/mês ou só as funções simples.</span></div>` : ""}
       </div>
       <div class="form-actions">
         <button class="btn green" onclick="criarLiberacao('${escolhida.id}')">🔑 Gerar liberação</button>
@@ -2513,9 +2586,12 @@ async function saveRelease(){
   r.validade = document.getElementById("rel-validade").value || "";
   r.obs = document.getElementById("rel-obs").value.trim();
   r.emailEmpresa = (document.getElementById("rel-email-empresa")?.value || "").trim().toLowerCase();
-  r.iaPlano = document.getElementById("rel-ia-plano")?.value || "navegacao";
-  r.iaLimite = iaPlanoDe(r).limite;
-  r.iaStatus = r.iaPlano === "navegacao" ? "navegacao" : "pendente";
+  const modeloIa = iaModeloDe(r);
+  r.iaPlano = modeloIa.plano;
+  r.iaLimite = modeloIa.limite;
+  if(modeloIa.unico) r.iaValidaAte = document.getElementById("rel-ia-valida-ate")?.value || iaValidaAteDe(r);
+  else r.iaValidaAte = "";
+  r.iaStatus = modeloIa.temIa ? "pendente" : "sem-ia";
   r.exemplo = false;
   tocar(r);
   editingReleaseId = null;
@@ -2524,10 +2600,10 @@ async function saveRelease(){
     try{
       const ok = await aplicarIaLiberacao(r);
       tocar(r); saveDb(); renderAll();
-      toast(ok ? (r.iaPlano === "navegacao" ? "Liberação atualizada: PRO desligado, no sistema aparece só o Analisar IA incluído." : "Liberação atualizada: no sistema aparece só o Analisar IA PRO.") :
-        "Liberação atualizada. Analisar IA PRO pendente de ativação.");
+      toast(ok ? "Liberação atualizada com o Analisar IA PRO incluído."
+        : "Liberação atualizada. Analisar IA PRO pendente de ativação.");
     }catch(e){
-      r.iaStatus = r.iaPlano === "navegacao" ? "navegacao" : "pendente";
+      r.iaStatus = "pendente";
       tocar(r); saveDb(); renderAll();
       toast("Liberação salva, mas o Analisar IA PRO não aplicou: " + (e.message || "tente em Empresas."));
     }
@@ -3020,6 +3096,7 @@ function finExcluirConta(id){
     (conferida ? " Ela está <b>conferida</b>: o item do extrato volta para os pendentes." : ""),
     "Excluir conta", () => {
       finDesvincularExtrato(ref => ref === "conta:" + id);
+      if(finDestaqueIA && finDestaqueIA.ids.includes(id)) finDestaqueIA = null;
       registrarExclusao("contas", id);
       db.data.financeiro.contas = db.data.financeiro.contas.filter(x => x.id !== id);
       if(editingContaId === id) editingContaId = null;
@@ -3052,6 +3129,7 @@ function finBaixarConta(id){
     if(!atual){ closeModal(); return; }
     const valor = Math.abs(finParseMoney(document.getElementById("fin-baixa-valor").value));
     if(!(valor > 0)){ toast("Informe o valor da baixa."); return; }
+    finDestaqueIA = null; // a pessoa decidiu e deu baixa na mão: aviso da IA encerra
     atual.valorPago = Math.round(valor * 100) === Math.round(atual.valor * 100) ? null : valor;
     atual.pagoEm = document.getElementById("fin-baixa-data").value || todayISO();
     atual.bancoId = document.getElementById("fin-baixa-banco").value || "";
@@ -3060,6 +3138,7 @@ function finBaixarConta(id){
     toast("Baixa registrada. Já está nos lançamentos do sistema para conferir com o extrato.");
   };
 }
+function finFecharDestaqueIA(){ finDestaqueIA = null; renderAll(true); }
 function finReabrirConta(id){
   const c = db.data.financeiro.contas.find(x => x.id === id);
   if(!c) return;
@@ -3329,9 +3408,9 @@ function viewFinanceiro(){
       Entre com email na nuvem para sincronizar.</div>` : ""}
 
     <div class="grid kpis fin-no-print">
-      <div class="card kpi a"><small>A pagar (aberto)</small><div class="val warn">${fmtMoney(aPagar)}</div>
+      <div class="card kpi a${finDestaqueIA && finDestaqueIA.tipo === "pagar" ? " ia-destino" : ""}" id="fin-kpi-pagar"><small>A pagar (aberto)</small><div class="val warn">${fmtMoney(aPagar)}</div>
         <div class="hint">${fmtMoney(vencidoPagar)} vencido</div></div>
-      <div class="card kpi g"><small>A receber (aberto)</small><div class="val in">${fmtMoney(aReceberContas + aReceberVendas)}</div>
+      <div class="card kpi g${finDestaqueIA && finDestaqueIA.tipo === "receber" ? " ia-destino" : ""}" id="fin-kpi-receber"><small>A receber (aberto)</small><div class="val in">${fmtMoney(aReceberContas + aReceberVendas)}</div>
         <div class="hint">contas ${fmtMoney(aReceberContas)} · vendas pendentes ${fmtMoney(aReceberVendas)}</div></div>
       <div class="card kpi"><small>Saldo dos bancos</small><div class="val">${fmtMoney(saldos)}</div>
         <div class="hint">saldo informado no cadastro</div></div>
@@ -3422,18 +3501,50 @@ function viewFinanceiro(){
       </div>
     </div>
 
+    ${finDestaqueIA ? (() => {
+      const tipo = finDestaqueIA.tipo === "receber" ? "receber" : "pagar";
+      const abertasTipo = f.contas.filter(c => !c.pagoEm && c.tipo === tipo);
+      const totalAberto = abertasTipo.reduce((a,c) => a + c.valor, 0);
+      const destacadas = abertasTipo.filter(c => finDestaqueIA.ids.includes(c.id));
+      const frase = tipo === "pagar"
+        ? "Abri Contas a pagar para você decidir; não paguei nem marquei pago."
+        : "Abri Contas a receber para você decidir; não baixei nem marquei recebido.";
+      const linhaConta = [
+        finDestaqueIA.totalCitado
+          ? "Total citado na ação: " + fmtMoney(finDestaqueIA.totalCitado) +
+            (finDestaqueIA.rotuloTotal ? " (" + esc(finDestaqueIA.rotuloTotal) + ")" : "") + "."
+          : "",
+        destacadas.length
+          ? "Destacada(s): " + destacadas.map(c => esc(c.quem) + " — " + fmtMoney(c.valor) +
+              " (vencimento " + fmtDate(c.vencimento) + ")").join("; ") + "."
+          : "",
+        !abertasTipo.length
+          ? "Nenhuma conta a " + tipo + " em aberto encontrada."
+          : !destacadas.length && !finDestaqueIA.totalCitado
+            ? "Não identifiquei uma conta aberta específica na ação — confira a lista abaixo."
+            : ""
+      ].filter(Boolean).join(" ");
+      return `<div class="fin-ia-aviso fin-no-print" id="fin-ia-aviso" role="status">
+        <b>✨ ${frase}</b><br>${linhaConta}
+        Total a ${tipo} em aberto: <b>${fmtMoney(totalAberto)}</b> (${abertasTipo.length} conta(s)${tipo === "receber" ? ", só contas — venda pendente fica em Vendas" : ""}).
+        <small>Dar baixa continua manual: confira e toque em <b>✓ Dar baixa</b> na conta, se decidir.
+        A pendência continua aberta até lá.</small>
+        <div class="form-actions"><button class="btn ghost small" onclick="finFecharDestaqueIA()">Entendi, fechar aviso</button></div>
+      </div>`;
+    })() : ""}
     <div class="section-title fin-no-print" id="fin-contas">Contas a pagar e receber</div>
     <div class="chips fin-no-print">
       ${[["todas","Todas"],["pagar","A pagar"],["receber","A receber"],["vencidas","Vencidas"],["baixadas","Baixadas"]]
-        .map(([k,v]) => `<button class="chip ${finContaFilter === k ? "active" : ""}" onclick="finContaFilter='${k}';renderAll()">${v}</button>`).join("")}
+        .map(([k,v]) => `<button class="chip ${finContaFilter === k ? "active" : ""}" onclick="finDestaqueIA=null;finContaFilter='${k}';renderAll()">${v}</button>`).join("")}
     </div>
     <div class="fin-no-print">
     ${contasLista.length ? `<div class="rows">${contasLista.map(c => {
       const st = finContaStatus(c);
-      return `<div class="row ${st.key === "vencida" ? "late" : st.key === "hoje" || st.key === "avencer" ? "soon" : ""} ${c.pagoEm ? "done" : ""}" id="conta-${c.id}">
+      const destacadaIA = !!(finDestaqueIA && finDestaqueIA.ids.includes(c.id));
+      return `<div class="row ${st.key === "vencida" ? "late" : st.key === "hoje" || st.key === "avencer" ? "soon" : ""} ${c.pagoEm ? "done" : ""}${destacadaIA ? " ia-destino" : ""}" id="conta-${c.id}">
         <div class="row-main">
           <div class="who"><b>${esc(c.quem)} <span class="tag ${st.cls}">${st.label}</span>
-            <span class="tag ${c.tipo === "pagar" ? "late" : "ok"}">${c.tipo === "pagar" ? "A pagar" : "A receber"}</span></b>
+            <span class="tag ${c.tipo === "pagar" ? "late" : "ok"}">${c.tipo === "pagar" ? "A pagar" : "A receber"}</span>${destacadaIA ? ' <span class="tag ok">Destacada pela IA</span>' : ""}</b>
             <small>${esc(c.descricao)} · ${esc(c.categoria || "Sem categoria")} · vencimento ${fmtDate(c.vencimento)}${c.bancoId ? " · " + esc(finBancoNome(c.bancoId)) : ""}</small></div>
           <div class="amount"><b style="color:${c.tipo === "pagar" ? "var(--red)" : "var(--green-d)"}">${c.tipo === "pagar" ? "−" : "+"}${fmtMoney(c.valorPago != null && c.pagoEm ? c.valorPago : c.valor)}</b>
             ${c.valorPago != null && c.pagoEm ? `<small>valor da conta ${fmtMoney(c.valor)}</small>` : ""}</div>
@@ -4023,14 +4134,17 @@ function empresaRow(e){
   const busy = empresasState.busyId === e.id;
   const criada = e.criadaEm ? fmtDate(String(e.criadaEm).slice(0,10)) : "—";
   const iaAtiva = e.iaAtiva === true;
-  const iaLimite = [200,500].includes(Number(e.iaLimite)) ? Number(e.iaLimite) : 200;
+  const iaLimite = Number(e.iaLimite) > 0 ? Number(e.iaLimite) : IA_LIMITE_PADRAO;
   const iaUso = Number(e.iaUsoMes) || 0;
+  const iaValidaAte = e.iaValidaAte ? String(e.iaValidaAte).slice(0,10) : "";
+  const iaVencida = iaValidaAte && daysUntil(iaValidaAte) < 0;
+  const iaVigente = iaAtiva && !iaVencida;
   return `<div class="row ${bloqueada ? "late" : ""}">
     <div class="row-main">
       <div class="who">
         <b>${esc(e.nome || "Empresa sem nome")}
           <span class="tag ${bloqueada ? "late" : "ok"}">${bloqueada ? "Bloqueada" : "Ativa"}</span>
-          <span class="tag ok">${iaAtiva ? "✨ Analisar IA PRO " + iaLimite + " · uso " + iaUso + "/" + iaLimite : "✨ Analisar IA · incluído"}</span></b>
+          <span class="tag ${iaVigente ? "ok" : "soon"}">✨ Analisar IA PRO · uso ${iaUso}/${iaLimite}${iaValidaAte ? " · IA até " + fmtDate(iaValidaAte) : " · IA acompanha o plano"}${iaVencida ? " · vencida" : iaAtiva ? "" : " · desligada"}</span></b>
         <small>${esc(e.contato || "Sem contato")}${e.emailContato ? " · " + esc(e.emailContato) : ""} · desde ${criada}</small>
         <small>Gerente ${e.gerente ? "cadastrado" : "não cadastrado"} · ${vendedores.length} vendedor(es)</small>
       </div>
@@ -4043,49 +4157,88 @@ function empresaRow(e){
         : `<div><b>Vendedores:</b> nenhum acesso criado ainda</div>`}
     </div>
     <div class="form-grid" style="margin-top:12px">
-      <div class="field"><label>Analisar IA — opção do cliente</label>
-        <select id="empresa-ia-${e.id}">
-          <option value="navegacao" ${!iaAtiva?"selected":""}>✨ Analisar IA — incluído no plano (só ele aparece)</option>
-          <option value="200" ${iaAtiva&&iaLimite===200?"selected":""}>Analisar IA PRO 200 — 200 análises/mês · R$ 29/mês (só o PRO aparece)</option>
-          <option value="500" ${iaAtiva&&iaLimite===500?"selected":""}>Analisar IA PRO 500 — 500 análises/mês · R$ 49/mês (só o PRO aparece)</option>
+      <div class="field"><label>Analisar IA PRO incluída — limite mensal de análises</label>
+        <input id="empresa-ia-limite-${e.id}" type="number" min="0" max="100000" step="1" value="${iaLimite}">
+        <span class="hint">Padrão do plano: 600/mês. Pacote extra de 600 análises por R$ 49 soma no limite. Uso neste mês: ${iaUso} de ${iaLimite} (gerente e vendedores, mesmo limite da empresa).</span></div>
+      <div class="field"><label>IA válida até (vazio = acompanha a mensalidade)</label>
+        <input id="empresa-ia-valida-ate-${e.id}" type="date" value="${iaValidaAte}">
+        <span class="hint">ContemplaPro único: 12 meses da liberação; depois, renovação de R$ 29/mês ou só as funções simples no sistema do cliente. ContemplaPro mensal: deixe vazio.</span></div>
+      <div class="field"><label>Estado da IA</label>
+        <select id="empresa-ia-ativa-${e.id}">
+          <option value="ativa" ${iaAtiva ? "selected" : ""}>Analisar IA PRO ativa (incluída no plano)</option>
+          <option value="desligada" ${!iaAtiva ? "selected" : ""}>Desligada (só funções simples no sistema)</option>
         </select>
-        <span class="hint">Aparece só um no sistema da empresa: sem o PRO, só o <b>Analisar IA</b> incluído (comandos simples, navegação até as telas, lembrete simples e pop-up de pendências, sem consumir análises); com o PRO, o incluído some e fica só o <b>Analisar IA PRO</b> (análises e perguntas complexas, executar ações/ajustar tarefas — e também os comandos simples). Uso do PRO neste mês: ${iaUso} de ${iaAtiva?iaLimite:0}. Gerente e vendedores usam o mesmo limite da empresa.</span></div>
+        <span class="hint">No sistema da empresa aparece só o Analisar IA PRO enquanto a IA estiver vigente.</span></div>
     </div>
     <div class="row-actions">
-      <button class="btn blue small" ${busy?"disabled":""} onclick="salvarEmpresaIa('${e.id}')">${busy?"Salvando…":"✨ Salvar Analisar IA"}</button>
+      <button class="btn blue small" ${busy?"disabled":""} onclick="salvarEmpresaIa('${e.id}')">${busy?"Salvando…":"✨ Salvar IA"}</button>
+      <button class="btn ghost small" ${busy?"disabled":""} onclick="empresaIaPacoteExtra('${e.id}')">+600 análises (pacote extra R$ 49)</button>
+      <button class="btn ghost small" ${busy?"disabled":""} onclick="empresaIaRenovar('${e.id}')">Renovar IA +1 mês (R$ 29/mês)</button>
       ${bloqueada
         ? `<button class="btn green small" ${busy ? "disabled" : ""} onclick="confirmEmpresaStatus('${e.id}','ativa')">${busy ? "Reativando…" : "✓ Reativar acesso"}</button>`
         : `<button class="btn danger-ghost small" ${busy ? "disabled" : ""} onclick="confirmEmpresaStatus('${e.id}','bloqueada')">${busy ? "Bloqueando…" : "⛔ Bloquear acesso"}</button>`}
     </div>
   </div>`;
 }
-async function salvarEmpresaIa(id){
+async function aplicarEmpresaIa(id, dados, mensagemOk){
   const e = (empresasState.empresas || []).find(x=>x.id === id);
-  const sel = document.getElementById("empresa-ia-" + id);
-  if(!e || !sel || empresasState.busyId) return;
-  const ativa = sel.value !== "navegacao";
-  const limite = ativa ? Number(sel.value) : 200;
+  if(!e || empresasState.busyId) return;
   empresasState.busyId = id; renderAll(true);
   try{
-    await empresasFetch({ acao:"ia", companyId:id, ativa, limite });
-    e.iaAtiva = ativa; e.iaLimite = limite;
+    const resp = await empresasFetch({ acao:"ia", companyId:id, ...dados });
+    e.iaAtiva = dados.ativa;
+    e.iaLimite = dados.limite;
+    e.iaValidaAte = dados.validaAte || "";
+    if(resp && resp.iaPlano) e.iaPlano = resp.iaPlano;
     // Mantém liberações do painel coerentes com a empresa.
     db.data.releases.forEach(r=>{
       if(r.produto === "contemplapro" && r.emailEmpresa &&
          e.emailContato && r.emailEmpresa === String(e.emailContato).toLowerCase()){
-        r.iaPlano = !ativa ? "navegacao" : limite === 500 ? "completa" : "essencial";
-        r.iaLimite = ativa ? limite : 0;
-        r.iaStatus = ativa ? "ativa" : "navegacao";
+        r.iaLimite = dados.limite;
+        r.iaValidaAte = dados.validaAte ? String(dados.validaAte).slice(0,10) : "";
+        r.iaStatus = dados.ativa ? "ativa" : "pendente";
         tocar(r);
       }
     });
     saveDb();
-    toast(ativa ? `Analisar IA PRO ${limite} liberado: ${limite} análises/mês. No sistema da empresa aparece só o PRO.` : "Analisar IA PRO desligado: no sistema da empresa volta a aparecer só o Analisar IA incluído.");
+    toast(mensagemOk);
   }catch(err){
-    toast(err.message || "Não consegui salvar o Analisar IA agora. Republique a função painel-empresas atualizada.");
+    toast(err.message || "Não consegui salvar a IA agora. Republique a função painel-empresas atualizada.");
   }
   empresasState.busyId = "";
   renderAll(true);
+}
+function lerEmpresaIaForm(id){
+  const limite = Math.max(0, Math.min(100000,
+    Math.round(Number(document.getElementById("empresa-ia-limite-" + id)?.value) || IA_LIMITE_PADRAO)));
+  const validaAteDia = document.getElementById("empresa-ia-valida-ate-" + id)?.value || "";
+  const ativa = document.getElementById("empresa-ia-ativa-" + id)?.value !== "desligada";
+  return { ativa, limite, validaAte: validaAteDia ? validaAteDia + "T23:59:59-03:00" : null };
+}
+async function salvarEmpresaIa(id){
+  const dados = lerEmpresaIaForm(id);
+  await aplicarEmpresaIa(id, dados, dados.ativa
+    ? `Analisar IA PRO salva: limite de ${dados.limite} análises/mês${dados.validaAte ? ", IA válida até " + fmtDate(String(dados.validaAte).slice(0,10)) : ", acompanhando a mensalidade"}.`
+    : "IA desligada: no sistema da empresa ficam só as funções simples.");
+}
+async function empresaIaPacoteExtra(id){
+  const dados = lerEmpresaIaForm(id);
+  dados.ativa = true;
+  dados.limite += 600;
+  await aplicarEmpresaIa(id, dados,
+    `Pacote extra aplicado: limite agora é ${dados.limite} análises/mês.`);
+}
+async function empresaIaRenovar(id){
+  const e = (empresasState.empresas || []).find(x=>x.id === id);
+  const dados = lerEmpresaIaForm(id);
+  const atual = e && e.iaValidaAte ? String(e.iaValidaAte).slice(0,10) : "";
+  const base = atual && daysUntil(atual) >= 0 ? atual : todayISO();
+  const novaValidade = addMonthsISO(base, 1);
+  dados.ativa = true;
+  dados.validaAte = novaValidade + "T23:59:59-03:00";
+  dados.plano = "renovacao-ia";
+  await aplicarEmpresaIa(id, dados,
+    `IA renovada: válida até ${fmtDate(novaValidade)} (renovação de R$ 29/mês).`);
 }
 function confirmEmpresaStatus(id, status){
   const e = (empresasState.empresas || []).find(x=>x.id === id);
@@ -4175,14 +4328,14 @@ function viewEmpresas(){
    settings.documentos: salvam neste aparelho e sincronizam pela tabela
    painel_config que já existe (sem SQL novo, sem quebrar o sync). */
 const DOC_PRODUTOS = {
-  essencial:{ nome:"Gestão Essencial", preco:"R$ 79/mês", valor:79, periodicidade:"mes",
-    desc:"Pequenos negócios e salões: agenda, clientes, caixa do dia e comissões" },
-  pro:{ nome:"Gestão Pro", preco:"R$ 197 a R$ 297/mês", valor:197, periodicidade:"mes",
-    desc:"Empresas médias: contas a pagar/receber, conciliação bancária (OFX), fluxo de caixa e relatórios" },
-  imobpro:{ nome:"ImobPro Imobiliária", preco:"R$ 149/mês (gerente + até 2 corretores) · R$ 249/mês (gerente + até 9 corretores)", valor:149, periodicidade:"mes",
-    desc:"Imobiliárias: imóveis, leads com rodízio, funil, comissões, locação e financeiro" },
-  contemplapro:{ nome:"ContemplaPro", preco:"R$ 297 pagamento único ou R$ 99/mês", valor:297, periodicidade:"unico",
-    desc:"Empresas de consórcio: simulador, propostas, clientes, funil e caixa — gerente + até 10 vendedores" },
+  essencial:{ nome:"Gestão Essencial", preco:"R$ 79/mês (sem IA)", valor:79, periodicidade:"mes",
+    desc:"Pequenos negócios e salões: agenda, clientes, caixa do dia e comissões. Este plano não inclui IA" },
+  pro:{ nome:"Gestão Pro", preco:"R$ 229 a R$ 329/mês (Analisar IA PRO incluída)", valor:229, periodicidade:"mes",
+    desc:"Empresas médias: contas a pagar/receber, conciliação bancária (OFX), fluxo de caixa e relatórios, com o Analisar IA PRO completa incluída (limite de 600 análises por mês)" },
+  imobpro:{ nome:"ImobPro Imobiliária", preco:"R$ 179/mês (gerente + até 2 corretores) · R$ 279/mês (gerente + até 9 corretores), com Analisar IA PRO incluída", valor:179, periodicidade:"mes",
+    desc:"Imobiliárias: imóveis, leads com rodízio, funil, comissões, locação e financeiro, com o Analisar IA PRO completa incluída (limite de 600 análises por mês)" },
+  contemplapro:{ nome:"ContemplaPro", preco:"R$ 397 pagamento único ou R$ 129/mês (Analisar IA PRO incluída)", valor:397, periodicidade:"unico",
+    desc:"Empresas de consórcio: simulador, propostas, clientes, funil e caixa — gerente + até 10 vendedores, com o Analisar IA PRO completa incluída (limite de 600 análises por mês; no pagamento único a IA vale 12 meses, depois renovação de R$ 29/mês ou só as funções simples do sistema)" },
   implantacao:{ nome:"Implantação", preco:"R$ 297 a R$ 497 (uma vez)", valor:297, periodicidade:"unico",
     desc:"Configuração inicial, cadastro e treinamento da equipe" },
   sobmedida:{ nome:"Sistema sob medida", preco:"A partir de R$ 1.500, conforme escopo", valor:1500, periodicidade:"total",
@@ -4246,10 +4399,11 @@ f.escopo || "[ Descreva aqui, nas palavras do cliente, a dor principal: ex. cont
 "- Suporte direto com quem construiu o sistema, pelo WhatsApp (11) 95231-6451, seg–sex, 8h–18h.",
 "- Demonstração aberta para testar antes, com dados de exemplo, em taconferidopro.com.br.",
 "## Investimento (preços de lançamento)",
-"- Gestão Essencial — R$ 79/mês",
-"- Gestão Pro — R$ 197 a R$ 297/mês",
-"- ImobPro Imobiliária — R$ 149/mês (gerente + até 2 corretores) · R$ 249/mês (gerente + até 9 corretores)",
-"- ContemplaPro — R$ 297 pagamento único ou R$ 99/mês",
+"- Gestão Essencial — R$ 79/mês (sem IA)",
+"- Gestão Pro — R$ 229 a R$ 329/mês (Analisar IA PRO completa incluída, limite de 600 análises por mês)",
+"- ImobPro Imobiliária — R$ 179/mês (gerente + até 2 corretores) · R$ 279/mês (gerente + até 9 corretores), com Analisar IA PRO completa incluída (limite de 600 análises por mês)",
+"- ContemplaPro — R$ 397 pagamento único ou R$ 129/mês (Analisar IA PRO completa incluída, limite de 600 análises por mês; no pagamento único a IA vale 12 meses, depois renovação de R$ 29/mês ou só as funções simples do sistema)",
+"- Pacote extra de análises — 600 análises por R$ 49 (nos planos com IA)",
 "- Implantação (quando aplicável) — R$ 297 a R$ 497 (uma vez)",
 "- Sistema sob medida — a partir de R$ 1.500, conforme escopo",
 "Valor desta proposta: " + docValorTexto(f) + " (" + prod.nome + ").",
@@ -4284,6 +4438,14 @@ f.obs ? "Observações: " + f.obs : "",
 "## 1. Objeto",
 "A CONTRATADA prestará ao CONTRATANTE o seguinte serviço/produto: " + prod.nome + " — " + prod.desc + ". Modalidade: " + (f.periodicidade === "mes" ? "mensalidade." : f.periodicidade === "unico" ? "venda única, pagamento uma vez, sem mensalidade." : "projeto com valor total fechado."),
 f.escopo ? "Escopo combinado: " + f.escopo : "Funcionalidades incluídas: [ listar o que está incluído ]. Não estão incluídos, salvo acordo escrito: [ ex. emissão de nota fiscal, boletos, integrações com terceiros ].",
+f.produto === "essencial"
+  ? "Inteligência artificial: este plano (Gestão Essencial) não inclui IA."
+  : ["pro","imobpro","contemplapro"].includes(f.produto)
+    ? "Inteligência artificial: o Analisar IA PRO completa vem incluída no plano, com limite de 600 análises por mês (pacote extra de 600 análises por R$ 49). " +
+      (f.produto === "contemplapro" && f.periodicidade === "unico"
+        ? "No pagamento único, a IA vale 12 meses da liberação do acesso; depois desse prazo, a renovação da IA custa R$ 29/mês — sem renovar, continuam as funções simples do sistema (comandos, alertas, pop-up de pendências e lembretes), sem análises."
+        : "A IA acompanha a mensalidade enquanto o plano estiver ativo.")
+    : "Inteligência artificial: [ incluída / não incluída — descrever ].",
 "## 2. Prazo",
 "Início em " + inicio + ". " + (f.periodicidade === "mes"
   ? "Plano mensal: vigência mensal, renovação automática enquanto houver pagamento."
@@ -4847,7 +5009,7 @@ function wipeAll(){
    vira lembrete para fazer manualmente. Para a IA vai só retrato resumido: totais,
    valores, datas e primeiros nomes (sem telefone/email/senha). */
 let iaFoco = "resumo";
-let iaEstado = { carregando:false, analise:null, exemplo:false, erro:"", uso:null };
+let iaEstado = { carregando:false, analise:null, exemplo:false, erro:"", uso:null, naoConsumiu:false };
 let iaPergunta = "";
 let iaComandoResultado = null; // resposta de comando direto (v33), sem IA
 let iaPedidoLembrete = "";
@@ -4967,7 +5129,8 @@ function iaAlertas(limite){
     .sort((a,b)=>String(a.vencimento).localeCompare(String(b.vencimento)))
     .forEach(c => {
       const dias = daysUntil(c.vencimento);
-      lista.push({ tipo:"conta", titulo:(c.tipo === "receber" ? "📥 Receber " : "📤 Pagar ") + fmtMoney(c.valor),
+      lista.push({ tipo:"conta", id:c.id, contaTipo:c.tipo,
+        titulo:(c.tipo === "receber" ? "📥 Receber " : "📤 Pagar ") + fmtMoney(c.valor),
         detalhe:(dias < 0 ? "Vencida há " + Math.abs(dias) + " dia(s)" : dias === 0 ? "Vence hoje" : "Vence em " + dias + " dia(s)") +
           " · " + fmtDate(c.vencimento) + " · " + (c.quem || "") + (c.descricao ? " — " + c.descricao : ""),
         contato:"", mensagem:"" });
@@ -5037,6 +5200,7 @@ function renderPopupIA(pendencias){
         <div class="ia-alerta ia-popup-item"><div class="grow"><b>${esc(al.titulo)}</b>
           <small>${esc(al.detalhe)}</small></div>
           ${al.tipo === "lembrete" ? `<button class="ia-done" onclick="concluirLembretePopupIA('${al.id}')">Concluir</button>` : ""}
+          ${al.tipo === "conta" ? `<button class="ia-done" onclick="iaAbrirContaAlerta('${al.id}')">Abrir conta →</button>` : ""}
         </div>`).join("")
         : `<div class="ia-popup-vazio">✓ Tudo concluído por aqui. Bom trabalho!</div>`}
       ${restantes > 0 ? `<p class="ia-popup-mais">+ ${restantes} ${restantes === 1 ? "outra pendência" : "outras pendências"} no Analisar IA PRO.</p>` : ""}
@@ -5044,7 +5208,7 @@ function renderPopupIA(pendencias){
         <button class="ia-popup-abrir" onclick="abrirAssistenteDoPopupIA()">✨ Abrir Analisar IA PRO</button>
         <button class="ia-popup-entendi" id="ia-popup-entendi" onclick="fecharPopupIA()">Entendi</button>
       </div>
-      <small class="ia-popup-nota">Este aviso do Analisar IA PRO aparece uma vez por dia, no primeiro acesso, e não consome análises.</small>
+      <small class="ia-popup-nota">Este aviso do Analisar IA PRO aparece uma vez por dia, no primeiro acesso.</small>
     </div>`;
 }
 function talvezMostrarPopupIA(){
@@ -5155,7 +5319,7 @@ function iaRetrato(){
 }
 
 /* Exemplo por regras (modo local/sem nuvem): rotulado, sem custo. */
-function iaExemploLocal(retrato){
+function iaExemploLocal(retrato, pergunta){
   const v = retrato.vendas, f = retrato.financeiro, l = retrato.liberacoes;
   const alertas = [];
   if(v.aReceberVencido > 0) alertas.push("Vendas vencidas a receber: " + fmtMoney(v.aReceberVencido) + ".");
@@ -5165,6 +5329,10 @@ function iaExemploLocal(retrato){
   if(!alertas.length) alertas.push("Nada vencido pedindo atenção agora.");
   const primeira = v.vencidas[0];
   return {
+    resposta: pergunta ? "No modo local eu não respondo pergunta livre: entre com email na nuvem " +
+      "para o Analisar IA PRO responder qualquer tema (curiosidade, taxa, rota, atual). " +
+      "Data/hora e comandos do sistema funcionam aqui." : "",
+    links: [],
     resumo: v.pendentes + " venda(s) pendente(s), " + fmtMoney(v.recebidoMes) +
       " recebido no mês e saldo em bancos de " + fmtMoney(f.saldoBancos) + ".",
     alertas,
@@ -5298,7 +5466,17 @@ function iaComandoContas(t, original){
   const destino = { acao:"ir", view:"financeiro", alvoId:"fin-contas",
     preparar:{ finContaFilter:filtro },
     rotulo:"Ir para Contas no Financeiro →",
-    mensagem:"Financeiro aberto nas contas " + periodoRotulo + "." };
+    mensagem:filtro === "pagar"
+      ? "Abri Contas a pagar para você decidir; não paguei nem marquei pago."
+      : filtro === "receber"
+        ? "Abri Contas a receber para você decidir; não baixei nem marquei recebido."
+        : "Financeiro aberto nas contas " + periodoRotulo + "." };
+  if(filtro === "pagar" || filtro === "receber"){
+    // Comando/clique do simples (e do PRO): abre destacando conta/total.
+    const info = iaIdentificarContas(original, filtro);
+    destino.preparar.finDestaque = { tipo:filtro, ids:info.ids,
+      totalCitado:info.totalCitado || 0, rotuloTotal:info.rotuloTotal || "" };
+  }
   if(soAbrir) return destino;
   const contas = fin().contas.filter(noPeriodo);
   const somaTipo = tipo => contas.filter(c => c.tipo === tipo)
@@ -5331,6 +5509,14 @@ function iaComandoContas(t, original){
       ? fmtMoney(p.total) + " em " + p.qtd + (p.comVendas ? " conta(s) e venda(s)."
           : p.qtd === 1 ? " conta." : " contas.")
       : "Nada " + periodoRotulo + " — " + fmtMoney(0) + ".").join(" ");
+  if((filtro === "pagar" || filtro === "receber") &&
+     destino.preparar.finDestaque && !destino.preparar.finDestaque.ids.length){
+    const doPeriodo = contas.filter(c => c.tipo === filtro)
+      .slice().sort((a,b) => String(a.vencimento).localeCompare(String(b.vencimento)));
+    destino.preparar.finDestaque = { tipo:filtro,
+      ids:doPeriodo.slice(0, 5).map(c => c.id),
+      totalCitado:somaTipo(filtro), rotuloTotal:periodoRotulo };
+  }
   return { acao:"resposta", titulo, texto,
     total:partes.length === 1 ? fmtMoney(partes[0].total) : "",
     itens, opcoes:[destino] };
@@ -5384,6 +5570,22 @@ function iaInterpretarComando(textoOriginal){
   if(!bruto) return null;
   const t = iaTextoNormalizado(bruto).replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
   if(!t) return null;
+  // 0) data/hora pura: comando simples do PRO, resolvido no aparelho em
+  // America/Sao_Paulo, sem consumir análise. (Na IA incluída do cliente
+  // não existe isso: lá é só comando/dado do sistema.)
+  if(t.split(" ").length <= 9 &&
+     !/\b(venda|conta|liberacao|lembrete|rota|taxa|juros|selic|noticia|vencimento|cobranca|financeiro|empresa|cliente)\b/.test(t) &&
+     (/\b(que dia|qual dia|que data|qual data|dia da semana|que horas|qual horario|horas sao|data de hoje|dia de hoje|hoje e que dia|data atual|hora atual|horario atual)\b/.test(t) ||
+      /^(data|hora|horario|dia)$/.test(t))){
+    const agora = new Date();
+    const tz = "America/Sao_Paulo";
+    const dataExtenso = new Intl.DateTimeFormat("pt-BR",
+      { timeZone:tz, weekday:"long", day:"2-digit", month:"long", year:"numeric" }).format(agora);
+    const hora = new Intl.DateTimeFormat("pt-BR",
+      { timeZone:tz, hour:"2-digit", minute:"2-digit", hourCycle:"h23" }).format(agora);
+    return { acao:"resposta", titulo:"Resposta",
+      texto:"Hoje é " + dataExtenso + ", e são " + hora + " (horário de Brasília)." };
+  }
   const nav = /^(abrir|abre|ir|mostrar|mostra|ver|entrar|acessar|quero|me leva|leva|navegar|buscar|busca|procurar|procura|onde esta|onde fica|cade)\b/.test(t);
   const curto = t.split(" ").length <= 5;
   // 1) contas/total: consulta simples resolvida no aparelho.
@@ -5622,11 +5824,16 @@ function iaExecutarComando(comando){
       docTexto = docGerarTexto(docTipo, docAtual());
     }
     go(comando.view);
+    if(p.finDestaque){
+      finDestaqueIA = p.finDestaque;
+      renderAll();
+      iaDestacarDestino(p.finDestaque.ids && p.finDestaque.ids.length
+        ? "conta-" + p.finDestaque.ids[0] : "fin-ia-aviso", comando.focoId);
+    }else iaDestacarDestino(comando.alvoId, comando.focoId);
     if(p.prefillCliente) setTimeout(() => {
       const campo = document.getElementById("sale-cliente");
       if(campo && !campo.value) campo.value = p.prefillCliente;
     }, 60);
-    iaDestacarDestino(comando.alvoId, comando.focoId);
     if(comando.mensagem) toast(comando.mensagem);
     return true;
   }
@@ -5646,10 +5853,10 @@ function iaComandoDireto(){
   if(comando){ iaExecutarComando(comando); return; }
   iaComandoResultado = { acao:"resposta",
     titulo:"Isso não é um comando direto que eu conheça",
-    texto:"Comando direto abre tela ou responde conta simples, sem consumir IA: " +
-      "“abrir venda de Mario”, “liberação do Mario”, “cadastrar cliente”, " +
-      "“contas a pagar de hoje”, “financeiro”, “empresas”, “documentos”, " +
-      "“tráfego”, “ajustes”. Para analisar a sua pergunta, toque abaixo.",
+    texto:"Comando direto abre tela ou responde conta simples/data-hora: " +
+      "“abrir venda de Mario”, “contas a pagar de hoje”, “que dia é hoje?”, “financeiro”. " +
+      "Pergunta de qualquer tema (curiosidade, taxa, rota, atual, análise) é com o " +
+      "Analisar IA PRO completo — toque abaixo.",
     opcoes:[{ acao:"analisar", rotulo:"✨ Analisar IA PRO" }] };
   iaExecutarComando(iaComandoResultado);
 }
@@ -5676,7 +5883,7 @@ function iaCardComando(){
       r.opcoes.map((op, i) =>
         `<button class="ia-executar" onclick="iaExecutarOpcaoComando(${i})">${esc(op.rotulo || "Ir →")}</button>`).join("") +
       `</div>` : "") +
-    `<small class="ia-acoes-nota">Resolvido no aparelho, sem consumir análise de IA.</small></div>`;
+    `<small class="ia-acoes-nota">Resolvido no aparelho.</small></div>`;
 }
 
 async function analisarIA(forcarIA){
@@ -5691,23 +5898,23 @@ async function analisarIA(forcarIA){
     if(comando){ iaExecutarComando(comando); return; }
   }
   iaComandoResultado = null;
-  iaEstado = { carregando:true, analise:null, exemplo:false, erro:"", uso:iaEstado.uso };
+  iaEstado = { carregando:true, analise:null, exemplo:false, erro:"", uso:iaEstado.uso, naoConsumiu:false };
   renderIA();
   const retrato = iaRetrato();
   try{
     if(!cloudMode){
       // Sem nuvem não há onde guardar a chave: exemplo por regras, rotulado.
       await new Promise(r => setTimeout(r, 350));
-      iaEstado = { carregando:false, analise:iaExemploLocal(retrato), exemplo:true,
-        erro:"", uso:null };
+      iaEstado = { carregando:false, analise:iaExemploLocal(retrato, iaPergunta), exemplo:true,
+        erro:"", uso:null, naoConsumiu:false };
     }else{
       const data = await iaFetch({ foco:iaFoco, pergunta:iaPergunta, retrato });
       iaEstado = { carregando:false, analise:data.analise, exemplo:data.exemplo === true,
-        erro:"", uso:data.uso || null };
+        erro:"", uso:data.uso || null, naoConsumiu:data.naoConsumiu === true };
     }
   }catch(e){
     iaEstado = { carregando:false, analise:null, exemplo:false,
-      erro:e.message || "A IA não respondeu agora.", uso:iaEstado.uso };
+      erro:e.message || "A IA não respondeu agora.", uso:iaEstado.uso, naoConsumiu:false };
   }
   renderIA("ia-resultado");
 }
@@ -5902,9 +6109,15 @@ function excluirLembreteIA(id){
      pronto para o dono conferir e enviar um a um — nunca envia sozinho;
    - registra o ✓ Feito em settings.iaAcoesExecutadas (sincroniza), então
      clique repetido/reabrir/reanalisar no mesmo dia não repete a ação.
-   NUNCA marca pago/recebido, nunca libera/bloqueia acesso e nunca apaga:
-   ação desse tipo vira lembrete "Fazer manualmente: ..." e a venda/
-   liberação fica exatamente como estava até o dono fazer na tela certa.
+   NUNCA marca pago/recebido, nunca libera/bloqueia acesso e nunca apaga.
+   Ação de pagar/receber/baixar conta (ajuste v38, confirmado pelo dono):
+   o Executar só ABRE Financeiro → Contas a pagar/receber destacando a
+   conta/total identificável, para a pessoa decidir e dar baixa na mão;
+   não paga, não marca pago/recebido e não conclui a pendência (lembrete
+   correspondente fica mantido, sem duplicar; lembrete novo só se não
+   houver conta aberta do tipo nem lembrete correspondente).
+   Liberar/bloquear/apagar vira lembrete "Fazer manualmente: ..." e a
+   venda/liberação fica como estava até o dono fazer na tela certa.
    Sem lembrete correspondente, o Executar cria o lembrete (como na v27)
    para a pendência não se perder; lembrete correspondente futuro fica
    agendado (não conclui antes da data, não duplica). */
@@ -5925,10 +6138,8 @@ function iaChavesAcao(texto, classe){
 }
 function iaClassificarAcao(texto, cobranca){
   const t = iaTextoNormalizado(texto);
-  const proibida =
+  const outraProibida =
     /\b(apagar|excluir|remover|deletar)\b/.test(t) ||
-    /\b(confirmar|baixar|registrar|marcar|dar baixa)\b[^.]{0,40}\b(pagamento|recebimento|recebido|pago|baixa)\b/.test(t) ||
-    /\bmarcar como (pago|recebido)\b/.test(t) ||
     /\b(liberar|desbloquear|bloquear|reativar|suspender)\b/.test(t) ||
     /\brenovar\b[^.]{0,30}\b(validade|acesso|liberacao|assinatura)\b/.test(t) ||
     /\bcancelar\b[^.]{0,40}\b(venda|assinatura|liberacao|acesso|empresa|cliente)\b/.test(t);
@@ -5937,9 +6148,167 @@ function iaClassificarAcao(texto, cobranca){
     (/\b(enviar|mandar)\b/.test(t) && /\b(mensagem|whatsapp|e-?mail)\b/.test(t) &&
      /\b(vencimento|pagamento|cobranca|cobrando)\b/.test(t));
   const criarLembrete = /\b(criar|agendar|anotar)\b[^.]{0,20}\blembrete\b/.test(t);
-  if(!proibida && cobrar && String(cobranca || "").trim())
+  if(!outraProibida && cobrar && String(cobranca || "").trim())
     return { tipo:"cobrar", manual:false, criarLembrete:false, rotulo:"Executar" };
+  // Pagar/receber/baixar conta: Executar só abre Contas a pagar/receber
+  // destacando conta/total para a pessoa decidir — nunca baixa sozinho.
+  // "Criar lembrete para pagar..." continua sendo só lembrete.
+  if(!criarLembrete && !outraProibida){
+    const direcao = iaDirecaoContaAcao(texto);
+    if(direcao)
+      return { tipo:"conta-" + direcao, manual:false, criarLembrete:false,
+        rotulo:"Executar", direcao };
+  }
+  const proibida = outraProibida ||
+    /\b(confirmar|baixar|registrar|marcar|dar baixa)\b[^.]{0,40}\b(pagamento|recebimento|recebido|pago|baixa)\b/.test(t) ||
+    /\bmarcar como (pago|recebido)\b/.test(t);
   return { tipo:"lembrete", manual:proibida || cobrar, criarLembrete, rotulo:"Executar" };
+}
+/* Direção da ação de conta: "pagar", "receber" ou "" (não é conta).
+   Baixa sem direção no texto resolve pela conta aberta citada (quem/
+   valor); sem conta identificável, baixar cai em Contas a receber. */
+function iaDirecaoContaAcao(texto){
+  const t = iaTextoNormalizado(texto);
+  if(/\b(nao|nunca|evitar|adiar|segurar)\b[^.]{0,20}\b(pagar|pague|receber|baixar|quitar)\b/.test(t) &&
+     !/\bnao (esquecer|deixar de|perder)\b/.test(t)) return "";
+  const pos = (re) => { const m = t.match(re); return m ? m.index : -1; };
+  const pagar = [pos(/\bcontas? a pagar\b/), pos(/\b(pagar|pague|pagando|quitar)\b/),
+    pos(/\b(marcar\b[^.]{0,30}\bcomo paga?|confirmar (o )?(pagamento|pago)|pagamentos? vencidos?)\b/)];
+  const receber = [pos(/\bcontas? a receber\b/), pos(/\b(receber|receba|recebendo)\b/),
+    pos(/\ba receber\b/),
+    pos(/\b(marcar\b[^.]{0,30}\bcomo recebido|confirmar (o )?(recebimento|recebido)|recebimentos? vencidos?)\b/)];
+  const menor = lista => lista.filter(i => i >= 0).sort((a,b) => a - b)[0];
+  const iPagar = menor(pagar), iReceber = menor(receber);
+  const baixa = /\b(dar baixa|baixar|baixa)\b/.test(t);
+  // Enviar mensagem sobre pagamento não é pagar a conta.
+  if(iPagar === undefined && iReceber === undefined && !baixa) return "";
+  if(/\b(enviar|mandar)\b/.test(t) && /\b(mensagem|whatsapp|e-?mail)\b/.test(t) &&
+     !/\b(pagar|contas? a pagar|receber|contas? a receber)\b/.test(t)) return "";
+  if(iPagar !== undefined && iReceber !== undefined)
+    return iPagar <= iReceber ? "pagar" : "receber";
+  if(iPagar !== undefined) return "pagar";
+  if(iReceber !== undefined) return "receber";
+  // Só "dar baixa/baixar": direção da conta aberta citada, se houver.
+  const citadas = ["pagar", "receber"]
+    .filter(tipo => iaIdentificarContas(texto, tipo).identificadas.length);
+  return citadas.length === 1 ? citadas[0] : "receber";
+}
+/* Valores citados na ação: só R$ ou "reais" (número solto pode ser dia). */
+function iaValoresCitados(texto){
+  const valores = [];
+  const ler = bruto => {
+    let v = String(bruto || "").trim();
+    if(/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(v)) v = v.replace(/\./g, "");
+    const n = finParseMoney(v);
+    if(n > 0 && !valores.some(x => Math.round(x * 100) === Math.round(n * 100)))
+      valores.push(n);
+  };
+  let m;
+  const reRs = /r\$\s*([\d.]+(?:,\d{1,2})?)/gi;
+  while((m = reRs.exec(String(texto || "")))) ler(m[1]);
+  const reReais = /([\d.]+(?:,\d{1,2})?)\s*reais\b/gi;
+  while((m = reReais.exec(String(texto || "")))) ler(m[1]);
+  return valores;
+}
+/* Conta(s) aberta(s) do tipo citada(s) na ação, por quem/descrição/
+   categoria/valor/vencimento. Sem chute: só identifica com coincidência
+   forte (nome citado, 2+ palavras, valor+palavra ou valor único). Total
+   citado que bate com vencidas/hoje/em aberto destaca o total/grupo. */
+function iaIdentificarContas(texto, direcao){
+  const abertas = fin().contas.filter(c => !c.pagoEm && c.tipo === direcao)
+    .sort((a,b) => String(a.vencimento || "9999").localeCompare(String(b.vencimento || "9999")));
+  const totalAberto = abertas.reduce((a,c) => a + c.valor, 0);
+  const valores = iaValoresCitados(texto);
+  const t = iaTextoNormalizado(texto);
+  const sinonimos = { luz:"energia", celular:"telefone", impostos:"imposto",
+    salarios:"salario", mensalidades:"mensalidade" };
+  const normalizarTokens = lista => new Set([...lista].map(w => sinonimos[w] || w));
+  const genericas = new Set(("conta contas pagar receber baixa baixar vencida vencido " +
+    "vencidas vencidos hoje amanha total valor aberto aberta abertas reais").split(" "));
+  const tokensAcao = normalizarTokens([...iaTokensAcao(texto)]
+    .filter(w => !genericas.has(w)));
+  const datasCitadas = [...t.matchAll(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/g)]
+    .map(m => String(m[1]).padStart(2, "0") + "/" + String(m[2]).padStart(2, "0"));
+  const pontuadas = abertas.map(c => {
+    const tokensQuem = normalizarTokens(iaTokensAcao(c.quem));
+    const tokensConta = normalizarTokens(iaTokensAcao(
+      (c.quem || "") + " " + (c.descricao || "") + " " + (c.categoria || "")));
+    const comuns = [...tokensConta].filter(w => tokensAcao.has(w) && !genericas.has(w));
+    const quemCitado = [...tokensQuem].some(w => tokensAcao.has(w) && !genericas.has(w));
+    const valorCitado = valores.some(v => Math.round(v * 100) === Math.round(c.valor * 100));
+    const valorUnico = valorCitado &&
+      abertas.filter(x => Math.round(x.valor * 100) === Math.round(c.valor * 100)).length === 1;
+    const dataCitada = datasCitadas.includes(fmtDate(c.vencimento).slice(0, 5));
+    const forte = quemCitado || comuns.length >= 2 ||
+      (valorCitado && comuns.length >= 1) || valorUnico ||
+      (dataCitada && comuns.length >= 1);
+    let pontos = comuns.length * 2 + (quemCitado ? 4 : 0) + (valorCitado ? 5 : 0) +
+      (dataCitada ? 3 : 0);
+    if(/\bvencid/.test(t) && c.vencimento && daysUntil(c.vencimento) < 0) pontos += 1;
+    if(/\bhoje\b/.test(t) && c.vencimento && daysUntil(c.vencimento) === 0) pontos += 1;
+    return { conta:c, pontos, forte, comuns:comuns.length };
+  }).filter(x => x.forte)
+    .sort((a,b) => b.pontos - a.pontos ||
+      String(a.conta.vencimento || "9999").localeCompare(String(b.conta.vencimento || "9999")));
+  // Total de grupo citado (ex.: "contas a pagar vencidas: R$ 500") sem
+  // nome de conta: destaca o grupo/total, não uma conta qualquer.
+  const grupos = [
+    { rotulo:"vencidas", lista:abertas.filter(c => c.vencimento && daysUntil(c.vencimento) < 0),
+      citado:/\bvencid/.test(t) },
+    { rotulo:"vencendo hoje", lista:abertas.filter(c => c.vencimento && daysUntil(c.vencimento) === 0),
+      citado:/\bhoje\b/.test(t) },
+    { rotulo:"em aberto", lista:abertas, citado:/\b(total|em aberto|abertas?)\b/.test(t) }
+  ];
+  for(const grupo of grupos){
+    if(!grupo.citado || !grupo.lista.length) continue;
+    const soma = grupo.lista.reduce((a,c) => a + c.valor, 0);
+    const valorGrupo = valores.find(v => Math.round(v * 100) === Math.round(soma * 100));
+    const nomeCitado = pontuadas.some(x => x.comuns >= 1 &&
+      Math.round(x.conta.valor * 100) !== Math.round(soma * 100));
+    if(valorGrupo && !nomeCitado){
+      const ids = grupo.rotulo === "em aberto" ? [] : grupo.lista.slice(0, 5).map(c => c.id);
+      return { abertas, totalAberto, ids,
+        identificadas:abertas.filter(c => ids.includes(c.id)),
+        totalCitado:valorGrupo, rotuloTotal:grupo.rotulo };
+    }
+  }
+  let identificadas = [];
+  if(pontuadas.length){
+    const topo = pontuadas[0].pontos;
+    identificadas = pontuadas.filter(x => x.pontos === topo).slice(0, 5)
+      .map(x => x.conta);
+  }
+  return { abertas, totalAberto, ids:identificadas.map(c => c.id), identificadas,
+    totalCitado:identificadas.length ? 0 : (valores[0] || 0), rotuloTotal:"" };
+}
+/* Abre Financeiro filtrado em Contas a pagar/receber com destaque.
+   Só navega/destaca: não paga, não baixa, não conclui pendência. */
+/* Clique no alerta/pendência de conta (comportamento do simples, vale
+   também no PRO): só abre Contas a pagar/receber destacando a conta
+   para a pessoa decidir — sem analisar, sem sugerir, sem baixar. */
+function iaAbrirContaAlerta(id){
+  const conta = fin().contas.find(c => c.id === id && !c.pagoEm);
+  if(!conta){ toast("Essa conta não está mais em aberto."); return; }
+  fecharPopupIA();
+  fecharIA();
+  finContaFilter = conta.tipo;
+  go("financeiro");
+  finDestaqueIA = { tipo:conta.tipo, ids:[conta.id], totalCitado:0, rotuloTotal:"" };
+  renderAll();
+  iaDestacarDestino("conta-" + conta.id);
+  toast(conta.tipo === "pagar"
+    ? "Abri Contas a pagar para você decidir; não paguei nem marquei pago."
+    : "Abri Contas a receber para você decidir; não baixei nem marquei recebido.");
+}
+function iaAbrirContasAcao(texto, direcao){
+  const info = iaIdentificarContas(texto, direcao);
+  finContaFilter = direcao;
+  go("financeiro"); // go limpa destaque antigo; o novo entra depois
+  finDestaqueIA = { tipo:direcao, ids:info.ids,
+    totalCitado:info.totalCitado || 0, rotuloTotal:info.rotuloTotal || "" };
+  renderAll();
+  iaDestacarDestino(info.ids.length ? "conta-" + info.ids[0] : "fin-ia-aviso");
+  return info;
 }
 function iaAcoesExecutadas(){
   return normalizarIaAcoesExecutadas(db.data.settings && db.data.settings.iaAcoesExecutadas);
@@ -6080,6 +6449,69 @@ async function executarAcaoTexto(textoBruto){
   const panel = document.getElementById("ia-panel");
   const rolagem = panel ? panel.scrollTop : 0;
   try{
+    if(classe.tipo === "conta-pagar" || classe.tipo === "conta-receber"){
+      // PRO analisa/sugere; o Executar só abre destacando para decidir.
+      const direcao = classe.direcao;
+      const frase = direcao === "pagar"
+        ? "Abri Contas a pagar para você decidir; não paguei nem marquei pago."
+        : "Abri Contas a receber para você decidir; não baixei nem marquei recebido.";
+      const info = iaIdentificarContas(texto, direcao);
+      const correspondente = iaLembreteCorrespondente(texto);
+      let lembreteId = correspondente ? correspondente.id : "";
+      let parteLembrete;
+      if(correspondente){
+        parteLembrete = " Lembrete correspondente mantido — não concluí nem dupliquei.";
+      }else if(!info.abertas.length){
+        // Sem conta aberta do tipo, a pendência não pode se perder:
+        // lembrete só, sem duplicar (correspondente já foi checado).
+        const parsed = iaParseLembrete(texto) ||
+          { texto, data:todayISO(), hora:"", cliente:"", contato:"" };
+        let textoLembrete = String(parsed.texto || texto).trim() || texto;
+        textoLembrete = (textoLembrete.charAt(0).toUpperCase() +
+          textoLembrete.slice(1)).slice(0, 200);
+        const jaExiste = iaLembretes().find(l =>
+          !l.concluido && l.texto === textoLembrete && l.data === parsed.data);
+        if(jaExiste){
+          lembreteId = jaExiste.id;
+          parteLembrete = " Lembrete já existia — não dupliquei.";
+        }else{
+          const lembrete = tocar({ id:uid(), texto:textoLembrete, data:parsed.data,
+            hora:parsed.hora, cliente:parsed.cliente, contato:parsed.contato,
+            concluido:false, criadoEm:new Date().toISOString(),
+            automaticoId:"", emailStatus:"", whatsappStatus:"" });
+          const lista = iaLembretes();
+          lista.push(lembrete);
+          iaSalvarLembretes(lista);
+          lembreteId = lembrete.id;
+          parteLembrete = " Criei um lembrete para " + fmtDate(parsed.data) +
+            " para a pendência não se perder, sem duplicar.";
+        }
+      }else{
+        parteLembrete = " A conta continua aberta como pendência — não criei lembrete duplicado.";
+      }
+      const parteConta = info.identificadas.length === 1
+        ? " Destacada: " + String(info.identificadas[0].quem || "conta").slice(0, 40) +
+          " — " + fmtMoney(info.identificadas[0].valor) +
+          ", vencimento " + fmtDate(info.identificadas[0].vencimento) + "."
+        : info.identificadas.length > 1
+          ? " Destaquei " + info.identificadas.length + " contas (" +
+            fmtMoney(info.identificadas.reduce((a,c) => a + c.valor, 0)) + ")."
+          : info.totalCitado
+            ? " Total citado: " + fmtMoney(info.totalCitado) +
+              " · total em aberto: " + fmtMoney(info.totalAberto) + "."
+            : info.abertas.length
+              ? " Não identifiquei uma conta específica; total em aberto: " +
+                fmtMoney(info.totalAberto) + "."
+              : " Nenhuma conta a " + direcao + " em aberto encontrada.";
+      iaRegistrarAcaoExecutada({ chave, tipo:classe.tipo, texto,
+        detalhe:(frase + parteConta + parteLembrete).slice(0, 320),
+        feitoEm:new Date().toISOString(), lembreteId });
+      fecharIA();
+      iaAbrirContasAcao(texto, direcao);
+      atualizarBotaoIA();
+      toast(frase);
+      return;
+    }
     if(classe.tipo === "cobrar"){
       const mensagem = String(a.cobranca);
       const destino = iaDestinoCobranca(texto, mensagem);
@@ -6195,8 +6627,10 @@ function iaCardAcoes(acoes, cobranca){
   return `<div class="ia-card acoes"><h4>O que fazer agora</h4><ul>${itens}</ul>` +
     `<small class="ia-acoes-nota">Executar move a pendência: conclui o lembrete correspondente e, ` +
     `na cobrança, copia a mensagem e abre o WhatsApp do telefone cadastrado na venda/liberação ` +
-    `para você conferir e enviar, um a um. Marcar pago, liberar ou bloquear nunca é automático: ` +
-    `vira lembrete para fazer manualmente.</small></div>`;
+    `para você conferir e enviar, um a um. Pagar/receber: o Executar só abre Contas a ` +
+    `pagar/receber destacando a conta/total para você decidir — não paga, não marca ` +
+    `pago/recebido e não conclui a pendência. Liberar, bloquear ou apagar nunca é ` +
+    `automático: vira lembrete para fazer manualmente, sem duplicar.</small></div>`;
 }
 function iaCardCobranca(a){
   if(!a || !String(a.cobranca || "").trim()) return "";
@@ -6221,6 +6655,24 @@ function iaCardCobranca(a){
     `cadastrado na venda/liberação para você conferir e enviar, um a um. ` +
     `Nada é enviado sozinho e a venda continua pendente até você confirmar o pagamento.</small></div>`;
 }
+/* Cartão Resposta (v38): topo do resultado PRO, antes de alertas/ações.
+   Link só de mapa conhecido (Google Maps/Waze), vindo do servidor. */
+function iaCardResposta(a){
+  if(!a || !String(a.resposta || "").trim()) return "";
+  const links = (Array.isArray(a.links) ? a.links : []).filter(l => {
+    try{
+      const u = new URL(String(l && l.url || ""));
+      return u.protocol === "https:" &&
+        ((u.hostname === "www.google.com" && u.pathname.startsWith("/maps")) ||
+         u.hostname === "www.waze.com" || u.hostname === "waze.com");
+    }catch(e){ return false; }
+  }).slice(0, 4);
+  return `<div class="ia-card resposta"><h4>Resposta</h4>` +
+    `<p class="ia-resposta-texto">${esc(a.resposta)}</p>` +
+    (links.length ? `<div class="ia-links">` + links.map(l =>
+      `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.rotulo || "Abrir")} ↗</a>`).join("") +
+      `</div>` : "") + `</div>`;
+}
 function iaCardLista(classe, titulo, itens){
   if(!itens || !itens.length) return "";
   return `<div class="ia-card ${classe}"><h4>${titulo}</h4><ul>` +
@@ -6228,8 +6680,15 @@ function iaCardLista(classe, titulo, itens){
 }
 function iaRolarPara(id){
   requestAnimationFrame(() => {
+    const panel = document.getElementById("ia-panel");
     const alvo = document.getElementById(id);
-    if(alvo) alvo.scrollIntoView({ behavior:"smooth", block:"start" });
+    if(!alvo) return;
+    if(panel){
+      // Desconta o cabeçalho fixo: o cartão Resposta não fica cortado.
+      const topo = alvo.getBoundingClientRect().top -
+        panel.getBoundingClientRect().top + panel.scrollTop;
+      panel.scrollTo({ top:Math.max(0, topo - 118), behavior:"smooth" });
+    }else alvo.scrollIntoView({ behavior:"smooth", block:"start" });
   });
 }
 function renderIA(rolarPara){
@@ -6245,7 +6704,7 @@ function renderIA(rolarPara){
   panel.innerHTML = `
     <div class="ia-head">
       <h3><span class="ia-spark">✨</span> Analisar IA PRO</h3>
-      <small>Ajuda no painel todo: vendas, liberações e financeiro · Tá Conferido<span class="tcp-pro">Pro</span><span class="tcp-check">✓</span></small>
+      <small>Ajuda no painel todo e responde pergunta de qualquer tema · Tá Conferido<span class="tcp-pro">Pro</span><span class="tcp-check">✓</span></small>
       <button class="ia-close" onclick="fecharIA()">Fechar</button>
     </div>
     <div class="ia-body">
@@ -6253,18 +6712,17 @@ function renderIA(rolarPara){
         ${focos.map(([id,label])=>`<button class="ia-foco ${iaFoco===id?"active":""}" onclick="iaFoco='${id}';renderIA()">${label}</button>`).join("")}
       </div>
       <div class="ia-pergunta-row">
-        <input class="ia-input" id="ia-pergunta" placeholder="Pergunta ou comando (opcional): abrir venda de Mario"
+        <input class="ia-input" id="ia-pergunta" placeholder="Pergunte qualquer coisa ou comando: que dia é hoje? rota de… para…"
           value="${esc(iaPergunta)}" oninput="iaPergunta=this.value"
           onkeydown="if(event.key==='Enter')iaPerguntaEnter()">
       </div>
-      <small class="ia-comando-dica"><b>O Analisar IA PRO também faz os comandos simples, sem consumir análises:</b>
-        “abrir venda de Mario”, “liberação do Mario”, “cadastrar cliente”,
-        “contas a pagar de hoje”, “financeiro”, “empresas”, “documentos”,
-        “tráfego”, “ajustes”. Escreva o comando ou a pergunta e toque em
-        Analisar IA PRO.</small>
+      <small class="ia-comando-dica"><b>Pergunte qualquer coisa</b> no campo acima — curiosidade,
+        taxa de juros, melhor rota, notícia atual, análise do painel — e toque em Analisar IA PRO:
+        a resposta vem no cartão Resposta. Comando do sistema também funciona aqui
+        (“abrir venda de Mario”, “contas a pagar de hoje”, “que dia é hoje?”).</small>
       <div class="ia-botoes">
         <button class="ia-analisar" onclick="analisarIA()" ${iaEstado.carregando?"disabled":""}
-          title="Analisar IA PRO: comandos simples sem consumir análises; análises e perguntas complexas consomem">
+          title="Analisar IA PRO completo: pergunte qualquer coisa ou escreva um comando do sistema">
           <span class="ia-spark">✨</span> ${iaEstado.carregando ? "Analisando…" : "Analisar IA PRO"}</button>
       </div>
       ${iaCardComando()}
@@ -6273,6 +6731,7 @@ function renderIA(rolarPara){
       ${iaEstado.erro ? `<div class="ia-erro" id="ia-resultado">${esc(iaEstado.erro)}</div>` : ""}
       ${a ? `<div id="ia-resultado">
         ${iaEstado.exemplo && cloudMode ? `<div class="ia-exemplo"><b>Resposta de exemplo</b> (modo teste ligado no servidor, sem custo).</div>` : ""}
+        ${iaCardResposta(a)}
         ${a.resumo ? `<div class="ia-card resumo"><h4>Resumo</h4>${esc(a.resumo)}</div>` : ""}
         ${(a.acoes && a.acoes.length) ? iaCardLista("alertas","Alertas",a.alertas) : ""}
         ${iaCardAcoes(iaAcoesEfetivas(a), a.cobranca)}
@@ -6327,6 +6786,7 @@ function renderIA(rolarPara){
               <small>${esc(al.detalhe)}</small></div>
               ${link ? `<a class="ia-wa" href="${link}" target="_blank" rel="noopener">WhatsApp pronto</a>` : ""}
               ${al.tipo === "lembrete" ? `<button class="ia-done" onclick="concluirLembreteIA('${al.id}')">Concluir</button>` : ""}
+              ${al.tipo === "conta" ? `<button class="ia-done" onclick="iaAbrirContaAlerta('${al.id}')">Abrir conta →</button>` : ""}
             </div>`;
           }).join("") : `<p style="margin-top:14px">Nenhum alerta agora: nada vencido, vencendo em 7 dias ou lembrete para hoje.</p>`}
         ${proximos.length ? `<h4 style="margin-top:18px">Próximos lembretes</h4>` +

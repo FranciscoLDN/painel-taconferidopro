@@ -196,8 +196,11 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
    local (sem consumir IA) e destaque do destino na tela aberta. */
 .ia-pergunta-row{display:flex;gap:9px;align-items:stretch}
 .ia-pergunta-row .ia-input{flex:1;min-width:0}
-.ia-ir{flex:0 0 auto;background:#1CC75C;color:#052e16;font-weight:800;font-size:15px;padding:0 20px;border-radius:13px;min-height:48px;white-space:nowrap}
-.ia-ir:active{transform:translateY(1px)}
+/* IA exclusiva por empresa (v37): no sistema do cliente aparece só um —
+   ou Analisar IA (incluído) ou Analisar IA PRO. No Painel do dono, só o
+   Analisar IA PRO (ele também faz os comandos simples). */
+.ia-botoes{display:grid;grid-template-columns:1fr;gap:9px;margin-top:11px}
+.ia-botoes .ia-analisar{margin-top:0;min-width:0;padding:15px 6px;white-space:nowrap}
 .ia-comando-dica{display:block;color:var(--muted);font-size:12.5px;line-height:1.55;margin-top:8px}
 .ia-comando-dica b{color:var(--navy)}
 .ia-card.comando{border-left-color:#1CC75C}
@@ -407,7 +410,7 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
   <nav class="bottom-nav" id="bottom-nav"></nav>
 </div>
 
-<button class="ia-fab hidden" id="ia-fab" onclick="abrirIA()" aria-label="Abrir Analisar IA PRO"><span class="ia-spark">✨</span> IA <span class="ia-badge hidden" id="ia-badge"></span></button>
+<button class="ia-fab hidden" id="ia-fab" onclick="abrirIA()" aria-label="Abrir Analisar IA PRO"><span class="ia-spark">✨</span> Analisar IA PRO <span class="ia-badge hidden" id="ia-badge"></span></button>
 <div class="ia-bg" id="ia-bg"><div class="ia-panel" id="ia-panel"></div></div>
 <div class="ia-popup-bg" id="ia-popup-bg" role="dialog" aria-modal="true" aria-labelledby="ia-popup-titulo"><div class="ia-popup" id="ia-popup"></div></div>
 
@@ -2286,11 +2289,13 @@ function selecionarVendaLiberacao(sel){
   pendingReleaseSaleId = sel.value || null;
   renderAll();
 }
-// Opção do cliente na venda (v35, nomes do Francisco): "Analisar IA" vem
-// incluído no plano (comandos simples, navegação até as telas, lembrete
-// simples e pop-up de pendências; não consome análises). "Analisar IA PRO"
-// é o adicional pago: análises e perguntas complexas, executar ações e
-// ajustar tarefas — e o Analisar IA incluído continua junto. Os valores
+// Opção do cliente na venda (v35, nomes do Francisco; regra v37 — IA
+// exclusiva por empresa): aparece só um no sistema da empresa. Sem o
+// adicional, só o "Analisar IA" incluído no plano (comandos simples,
+// navegação até as telas, lembrete simples e pop-up de pendências; não
+// consome análises). Com o "Analisar IA PRO" (adicional pago: análises e
+// perguntas complexas, executar ações e ajustar tarefas), o incluído some
+// e fica só o PRO, que também faz os comandos simples. Os valores
 // internos (navegacao/essencial/completa) NÃO mudam: liberações antigas
 // continuam valendo, só o rótulo muda.
 const IA_PLANOS = {
@@ -2302,7 +2307,7 @@ function iaPlanoDe(r){ return IA_PLANOS[r && r.iaPlano] || IA_PLANOS.navegacao; 
 function iaPlanoOptions(sel){
   if(sel === "sem" || !IA_PLANOS[sel]) sel = "navegacao";
   return Object.entries(IA_PLANOS).map(([k,v])=>
-    `<option value="${k}" ${sel===k?"selected":""}>${v.limite?`${v.nome} — ${v.limite} análises/mês · R$ ${v.preco}/mês`:"✨ Analisar IA — incluído no plano"}</option>`).join("");
+    `<option value="${k}" ${sel===k?"selected":""}>${v.limite?`${v.nome} — ${v.limite} análises/mês · R$ ${v.preco}/mês (só o PRO aparece)`:"✨ Analisar IA — incluído no plano (só ele aparece)"}</option>`).join("");
 }
 function iaTag(r){
   const plano = iaPlanoDe(r);
@@ -2342,15 +2347,15 @@ async function criarLiberacao(saleId){
     try{
       const ok = await aplicarIaLiberacao(rel);
       tocar(rel); saveDb(); renderAll();
-      toast(ok ? (iaPlano === "navegacao" ? "Acesso liberado com Analisar IA incluído no plano."
-          : "Acesso e Analisar IA PRO liberados juntos.") :
+      toast(ok ? (iaPlano === "navegacao" ? "Acesso liberado: no sistema aparece só o Analisar IA incluído."
+          : "Acesso liberado: no sistema aparece só o Analisar IA PRO.") :
         "Acesso liberado. Analisar IA PRO ficou pendente: informe o email da empresa e aplique em Editar/Empresas.");
     }catch(e){
       rel.iaStatus = iaPlano === "navegacao" ? "navegacao" : "pendente"; tocar(rel); saveDb(); renderAll();
       toast("Acesso liberado, mas o Analisar IA PRO não ativou agora: " + (e.message || "tente em Empresas."));
     }
   }else{
-    toast("Acesso liberado com Analisar IA incluído no plano. Envie a credencial ao cliente.");
+    toast("Acesso liberado: no sistema aparece só o Analisar IA incluído. Envie a credencial ao cliente.");
   }
 }
 function releaseMessage(r){
@@ -2359,8 +2364,8 @@ function releaseMessage(r){
     `Usuário: ${r.usuario}\nSenha provisória: ${r.senhaProvisoria}\n`+
     (r.validade ? `Validade: até ${fmtDate(r.validade)} (renova com a mensalidade)\n` : "")+
     (iaPlanoDe(r).limite
-      ? `${iaPlanoDe(r).nome}: até ${iaPlanoDe(r).limite} análises/mês (análises e perguntas complexas, executar ações e ajustar tarefas), com o Analisar IA incluído no plano junto.\n`
-      : `Analisar IA incluído no plano: comandos simples, navegação até as telas, lembrete simples e pop-up de pendências (ex.: "abrir cadastro do cliente", "contas a pagar, total do dia"). O Analisar IA PRO, com análises complexas, dá para contratar depois.\n`) +
+      ? `${iaPlanoDe(r).nome}: até ${iaPlanoDe(r).limite} análises/mês (análises e perguntas complexas, executar ações e ajustar tarefas). No seu sistema aparece só o Analisar IA PRO — ele também faz os comandos simples, a navegação até as telas, o lembrete simples e o pop-up de pendências.\n`
+      : `Analisar IA incluído no plano: comandos simples, navegação até as telas, lembrete simples e pop-up de pendências (ex.: "abrir cadastro do cliente", "contas a pagar, total do dia"). No seu sistema aparece só o Analisar IA. O Analisar IA PRO, com análises complexas, dá para contratar depois — se contratar, ele substitui o incluído e passa a aparecer só o PRO.\n`) +
     `\nNo primeiro acesso, troque a senha. Qualquer dúvida, é só chamar aqui. `+
     `Sistema não precisa ser complicado. Precisa ser eficiente. — Tá ConferidoPro`;
 }
@@ -2396,7 +2401,7 @@ function releaseRow(r){
     ${detailOpen ? `<div class="detail">
       ${r.contato?`<div><b>Contato:</b> ${esc(r.contato)}</div>`:""}
       ${r.emailEmpresa?`<div><b>Email da empresa:</b> ${esc(r.emailEmpresa)}</div>`:""}
-      <div><b>Analisar IA — opção do cliente:</b> ${esc(iaPlanoDe(r).nome)}${r.iaLimite?` · limite ${r.iaLimite} análises/mês · ${r.iaStatus==="ativa"?"ativa":"ativação pendente"} · Analisar IA incluído junto`:" · incluído no plano, não consome análises"}</div>
+      <div><b>Analisar IA — opção do cliente:</b> ${esc(iaPlanoDe(r).nome)}${r.iaLimite?` · limite ${r.iaLimite} análises/mês · ${r.iaStatus==="ativa"?"ativa":"ativação pendente"} · no sistema aparece só o PRO`:" · incluído no plano, não consome análises · no sistema aparece só ele"}</div>
       ${r.obs?`<div><b>Observação:</b> ${esc(r.obs)}</div>`:""}
       <div><b>Histórico de bloqueio/reativação:</b>
         ${(r.bloqueios||[]).length ? r.bloqueios.slice().reverse().map(b=>
@@ -2440,10 +2445,10 @@ function viewLiberacoes(){
           <input id="rel-validade" type="date" value="${editing.validade||""}"></div>
         <div class="field"><label>Email da empresa no sistema</label>
           <input id="rel-email-empresa" type="email" value="${esc(editing.emailEmpresa||"")}" placeholder="empresa@exemplo.com">
-          <span class="hint">É o email de contato/acesso da empresa; usado para ativar o Analisar IA PRO junto.</span></div>
+          <span class="hint">É o email de contato/acesso da empresa; usado para ativar o Analisar IA PRO.</span></div>
         <div class="field"><label>Analisar IA — opção do cliente</label>
           <select id="rel-ia-plano">${iaPlanoOptions(editing.iaPlano||"navegacao")}</select>
-          <span class="hint">Analisar IA já vem incluído no plano (comandos simples, navegação até as telas, lembrete simples e pop-up de pendências). O PRO adiciona análises e perguntas complexas e executar ações/ajustar tarefas. Ao salvar, aplica no ContemplaPro.</span></div>
+          <span class="hint">Aparece só um no sistema da empresa: sem o PRO, só o <b>Analisar IA</b> incluído (comandos simples, navegação até as telas, lembrete simples e pop-up de pendências, sem consumir análises); com o PRO, o incluído some e fica só o <b>Analisar IA PRO</b> (análises e perguntas complexas, executar ações/ajustar tarefas — e também os comandos simples). Ao salvar, aplica no ContemplaPro.</span></div>
         <div class="field"><label>Observação</label><input id="rel-obs" value="${esc(editing.obs||"")}"></div>
       </div>
       <div class="form-actions">
@@ -2473,10 +2478,10 @@ function viewLiberacoes(){
       <div class="form-grid" style="margin-top:12px">
         <div class="field"><label>Email da empresa no sistema</label>
           <input id="rel-email-empresa" type="email" placeholder="empresa@exemplo.com">
-          <span class="hint">Necessário para ativar o Analisar IA PRO junto com o acesso no ContemplaPro (o Analisar IA incluído não precisa).</span></div>
-        <div class="field"><label>Analisar IA — opção do cliente (liberar junto)</label>
+          <span class="hint">Necessário para ativar o Analisar IA PRO no ContemplaPro (o Analisar IA incluído não precisa).</span></div>
+        <div class="field"><label>Analisar IA — opção do cliente (aparece só um)</label>
           <select id="rel-ia-plano">${iaPlanoOptions("navegacao")}</select>
-          <span class="hint">Analisar IA já vem incluído no plano (comandos simples, navegação até as telas, lembrete simples e pop-up de pendências). O PRO adiciona análises e perguntas complexas e executar ações/ajustar tarefas.</span></div>
+          <span class="hint">Aparece só um no sistema da empresa: sem o PRO, só o <b>Analisar IA</b> incluído (comandos simples, navegação até as telas, lembrete simples e pop-up de pendências, sem consumir análises); com o PRO, o incluído some e fica só o <b>Analisar IA PRO</b> (análises e perguntas complexas, executar ações/ajustar tarefas — e também os comandos simples).</span></div>
       </div>
       <div class="form-actions">
         <button class="btn green" onclick="criarLiberacao('${escolhida.id}')">🔑 Gerar liberação</button>
@@ -2519,7 +2524,7 @@ async function saveRelease(){
     try{
       const ok = await aplicarIaLiberacao(r);
       tocar(r); saveDb(); renderAll();
-      toast(ok ? (r.iaPlano === "navegacao" ? "Liberação atualizada: Analisar IA incluído, PRO desligado." : "Liberação e Analisar IA PRO atualizados.") :
+      toast(ok ? (r.iaPlano === "navegacao" ? "Liberação atualizada: PRO desligado, no sistema aparece só o Analisar IA incluído." : "Liberação atualizada: no sistema aparece só o Analisar IA PRO.") :
         "Liberação atualizada. Analisar IA PRO pendente de ativação.");
     }catch(e){
       r.iaStatus = r.iaPlano === "navegacao" ? "navegacao" : "pendente";
@@ -4040,11 +4045,11 @@ function empresaRow(e){
     <div class="form-grid" style="margin-top:12px">
       <div class="field"><label>Analisar IA — opção do cliente</label>
         <select id="empresa-ia-${e.id}">
-          <option value="navegacao" ${!iaAtiva?"selected":""}>✨ Analisar IA — incluído no plano</option>
-          <option value="200" ${iaAtiva&&iaLimite===200?"selected":""}>Analisar IA PRO 200 — 200 análises/mês · R$ 29/mês</option>
-          <option value="500" ${iaAtiva&&iaLimite===500?"selected":""}>Analisar IA PRO 500 — 500 análises/mês · R$ 49/mês</option>
+          <option value="navegacao" ${!iaAtiva?"selected":""}>✨ Analisar IA — incluído no plano (só ele aparece)</option>
+          <option value="200" ${iaAtiva&&iaLimite===200?"selected":""}>Analisar IA PRO 200 — 200 análises/mês · R$ 29/mês (só o PRO aparece)</option>
+          <option value="500" ${iaAtiva&&iaLimite===500?"selected":""}>Analisar IA PRO 500 — 500 análises/mês · R$ 49/mês (só o PRO aparece)</option>
         </select>
-        <span class="hint">Analisar IA incluído: comandos simples, navegação até as telas, lembrete simples e pop-up de pendências, sem consumir análises. Uso do PRO neste mês: ${iaUso} de ${iaAtiva?iaLimite:0}. Gerente e vendedores usam o mesmo limite da empresa.</span></div>
+        <span class="hint">Aparece só um no sistema da empresa: sem o PRO, só o <b>Analisar IA</b> incluído (comandos simples, navegação até as telas, lembrete simples e pop-up de pendências, sem consumir análises); com o PRO, o incluído some e fica só o <b>Analisar IA PRO</b> (análises e perguntas complexas, executar ações/ajustar tarefas — e também os comandos simples). Uso do PRO neste mês: ${iaUso} de ${iaAtiva?iaLimite:0}. Gerente e vendedores usam o mesmo limite da empresa.</span></div>
     </div>
     <div class="row-actions">
       <button class="btn blue small" ${busy?"disabled":""} onclick="salvarEmpresaIa('${e.id}')">${busy?"Salvando…":"✨ Salvar Analisar IA"}</button>
@@ -4075,7 +4080,7 @@ async function salvarEmpresaIa(id){
       }
     });
     saveDb();
-    toast(ativa ? `Analisar IA PRO ${limite} liberado: ${limite} análises/mês (Analisar IA incluído continua junto).` : "Analisar IA PRO desligado; Analisar IA incluído continua.");
+    toast(ativa ? `Analisar IA PRO ${limite} liberado: ${limite} análises/mês. No sistema da empresa aparece só o PRO.` : "Analisar IA PRO desligado: no sistema da empresa volta a aparecer só o Analisar IA incluído.");
   }catch(err){
     toast(err.message || "Não consegui salvar o Analisar IA agora. Republique a função painel-empresas atualizada.");
   }
@@ -5020,7 +5025,7 @@ function renderPopupIA(pendencias){
   const restantes = lista.length - mostrar.length;
   panel.innerHTML = `
     <div class="ia-popup-head">
-      <small class="ia-popup-marca">✨ Analisar IA · Tá Conferido<span class="tcp-pro">Pro</span><span class="tcp-check">✓</span></small>
+      <small class="ia-popup-marca">✨ Analisar IA PRO · Tá Conferido<span class="tcp-pro">Pro</span><span class="tcp-check">✓</span></small>
       <h3 id="ia-popup-titulo">${saudacaoAgora()}, Francisco 👋</h3>
       <p>${lista.length === 1 ? "Você tem 1 pendência pedindo atenção:"
         : lista.length > 1 ? "Você tem " + lista.length + " pendências pedindo atenção:"
@@ -5034,12 +5039,12 @@ function renderPopupIA(pendencias){
           ${al.tipo === "lembrete" ? `<button class="ia-done" onclick="concluirLembretePopupIA('${al.id}')">Concluir</button>` : ""}
         </div>`).join("")
         : `<div class="ia-popup-vazio">✓ Tudo concluído por aqui. Bom trabalho!</div>`}
-      ${restantes > 0 ? `<p class="ia-popup-mais">+ ${restantes} ${restantes === 1 ? "outra pendência" : "outras pendências"} no Analisar IA.</p>` : ""}
+      ${restantes > 0 ? `<p class="ia-popup-mais">+ ${restantes} ${restantes === 1 ? "outra pendência" : "outras pendências"} no Analisar IA PRO.</p>` : ""}
       <div class="ia-popup-acoes">
         <button class="ia-popup-abrir" onclick="abrirAssistenteDoPopupIA()">✨ Abrir Analisar IA PRO</button>
         <button class="ia-popup-entendi" id="ia-popup-entendi" onclick="fecharPopupIA()">Entendi</button>
       </div>
-      <small class="ia-popup-nota">Este aviso do Analisar IA aparece uma vez por dia, no primeiro acesso, e não consome análises.</small>
+      <small class="ia-popup-nota">Este aviso do Analisar IA PRO aparece uma vez por dia, no primeiro acesso, e não consome análises.</small>
     </div>`;
 }
 function talvezMostrarPopupIA(){
@@ -5645,7 +5650,7 @@ function iaComandoDireto(){
       "“abrir venda de Mario”, “liberação do Mario”, “cadastrar cliente”, " +
       "“contas a pagar de hoje”, “financeiro”, “empresas”, “documentos”, " +
       "“tráfego”, “ajustes”. Para analisar a sua pergunta, toque abaixo.",
-    opcoes:[{ acao:"analisar", rotulo:"✨ Analisar com IA" }] };
+    opcoes:[{ acao:"analisar", rotulo:"✨ Analisar IA PRO" }] };
   iaExecutarComando(iaComandoResultado);
 }
 function iaExecutarOpcaoComando(indice){
@@ -6251,15 +6256,18 @@ function renderIA(rolarPara){
         <input class="ia-input" id="ia-pergunta" placeholder="Pergunta ou comando (opcional): abrir venda de Mario"
           value="${esc(iaPergunta)}" oninput="iaPergunta=this.value"
           onkeydown="if(event.key==='Enter')iaPerguntaEnter()">
-        <button class="ia-ir" onclick="iaComandoDireto()" title="Comando simples do Analisar IA incluído, sem consumir análises">Ir →</button>
       </div>
-      <small class="ia-comando-dica"><b>Analisar IA incluído — comando direto no Ir, sem consumir análises:</b>
+      <small class="ia-comando-dica"><b>O Analisar IA PRO também faz os comandos simples, sem consumir análises:</b>
         “abrir venda de Mario”, “liberação do Mario”, “cadastrar cliente”,
         “contas a pagar de hoje”, “financeiro”, “empresas”, “documentos”,
-        “tráfego”, “ajustes”. Análise e pergunta complexa: toque em Analisar IA PRO.</small>
+        “tráfego”, “ajustes”. Escreva o comando ou a pergunta e toque em
+        Analisar IA PRO.</small>
+      <div class="ia-botoes">
+        <button class="ia-analisar" onclick="analisarIA()" ${iaEstado.carregando?"disabled":""}
+          title="Analisar IA PRO: comandos simples sem consumir análises; análises e perguntas complexas consomem">
+          <span class="ia-spark">✨</span> ${iaEstado.carregando ? "Analisando…" : "Analisar IA PRO"}</button>
+      </div>
       ${iaCardComando()}
-      <button class="ia-analisar" onclick="analisarIA()" ${iaEstado.carregando?"disabled":""}>
-        <span class="ia-spark">✨</span> ${iaEstado.carregando ? "Analisando…" : "Analisar IA PRO"}</button>
       ${cloudMode ? "" : `<div class="ia-exemplo"><b>Modo local:</b> a análise abaixo é de exemplo, por regras.
         Entre com email na nuvem para a IA de verdade (a chave fica só nos Secrets do Supabase).</div>`}
       ${iaEstado.erro ? `<div class="ia-erro" id="ia-resultado">${esc(iaEstado.erro)}</div>` : ""}
@@ -6274,7 +6282,7 @@ function renderIA(rolarPara){
       ${iaEstado.uso ? `<div class="ia-uso">IA do painel neste mês: ${iaEstado.uso.usadas} de ${iaEstado.uso.limite} análises (${iaEstado.uso.restantes} restantes)</div>` : ""}
       <div class="ia-agentes" id="ia-agentes">
         <h4>🤖 Agentes de acompanhamento</h4>
-        <p>Peça um lembrete do seu jeito — ele fica salvo, sincroniza na nuvem e vira alerta aqui e no botão IA. Com o aviso automático ligado, ele também chega no seu email na data e hora pedidas. O WhatsApp dos alertas continua pronto para você conferir e enviar, um a um: nada de disparo irregular.</p>
+        <p>Peça um lembrete do seu jeito — ele fica salvo, sincroniza na nuvem e vira alerta aqui e no botão Analisar IA PRO. Com o aviso automático ligado, ele também chega no seu email na data e hora pedidas. O WhatsApp dos alertas continua pronto para você conferir e enviar, um a um: nada de disparo irregular.</p>
         <input class="ia-input" id="ia-lembrete" placeholder="O que lembrar — ex.: ligar para Maria"
           value="${esc(iaPedidoLembrete)}" oninput="iaPedidoLembrete=this.value"
           onkeydown="if(event.key==='Enter')criarLembreteIA()">

@@ -675,9 +675,11 @@ function normalizarDados(data){
     if(!["liberado","bloqueado"].includes(r.status)) r.status = "bloqueado";
     r.obs = String(r.obs || "");
     r.emailEmpresa = String(r.emailEmpresa || "").trim().toLowerCase();
-    r.iaPlano = ["sem","essencial","completa"].includes(r.iaPlano) ? r.iaPlano : "sem";
+    if(r.iaPlano === "sem") r.iaPlano = "navegacao"; // opção antiga "Sem IA" = navegação grátis
+    r.iaPlano = ["navegacao","essencial","completa"].includes(r.iaPlano) ? r.iaPlano : "navegacao";
     r.iaLimite = r.iaPlano === "completa" ? 500 : r.iaPlano === "essencial" ? 200 : 0;
-    r.iaStatus = String(r.iaStatus || (r.iaPlano === "sem" ? "sem" : "pendente"));
+    r.iaStatus = String(r.iaStatus || (r.iaPlano === "navegacao" ? "navegacao" : "pendente"));
+    if(r.iaStatus === "sem") r.iaStatus = "navegacao";
     if(!Array.isArray(r.bloqueios)) r.bloqueios = [];
     r.bloqueios = r.bloqueios.filter(b => b && typeof b === "object")
       .map(b => ({ data:String(b.data || ""), acao:String(b.acao || ""),
@@ -2284,29 +2286,33 @@ function selecionarVendaLiberacao(sel){
   pendingReleaseSaleId = sel.value || null;
   renderAll();
 }
+// Opção do cliente na venda: comandos de navegação são grátis (rodam no
+// aparelho, não consomem análise); o adicional pago é só a análise de IA.
 const IA_PLANOS = {
-  sem:{ nome:"Sem adicional de IA", limite:0, preco:0 },
+  navegacao:{ nome:"Navegação grátis", limite:0, preco:0 },
   essencial:{ nome:"IA Essencial", limite:200, preco:29 },
   completa:{ nome:"IA Completa", limite:500, preco:49 }
 };
+function iaPlanoDe(r){ return IA_PLANOS[r && r.iaPlano] || IA_PLANOS.navegacao; }
 function iaPlanoOptions(sel){
+  if(sel === "sem" || !IA_PLANOS[sel]) sel = "navegacao";
   return Object.entries(IA_PLANOS).map(([k,v])=>
-    `<option value="${k}" ${sel===k?"selected":""}>${v.nome}${v.limite?` — ${v.limite} análises/mês · R$ ${v.preco}/mês`:""}</option>`).join("");
+    `<option value="${k}" ${sel===k?"selected":""}>${v.limite?`${v.nome} — ${v.limite} análises/mês · R$ ${v.preco}/mês`:"🧭 Navegação grátis — comandos no sistema, sem análises de IA"}</option>`).join("");
 }
 function iaTag(r){
-  const plano = IA_PLANOS[r.iaPlano] || IA_PLANOS.sem;
-  if(!plano.limite) return '<span class="tag">✨ Sem IA</span>';
+  const plano = iaPlanoDe(r);
+  if(!plano.limite) return '<span class="tag ok">🧭 Navegação grátis</span>';
   const st = r.iaStatus === "ativa" ? "ativa" : "ativação pendente";
   return `<span class="tag ${r.iaStatus==="ativa"?"ok":"soon"}">✨ ${plano.nome} · ${plano.limite}/mês · ${st}</span>`;
 }
 async function aplicarIaLiberacao(r){
   if(!r || r.produto !== "contemplapro") return false;
-  if(!cloudMode){ r.iaStatus = r.iaPlano === "sem" ? "sem" : "pendente"; return false; }
-  if(!r.emailEmpresa){ r.iaStatus = r.iaPlano === "sem" ? "sem" : "pendente"; return false; }
-  const plano = IA_PLANOS[r.iaPlano] || IA_PLANOS.sem;
+  if(!cloudMode){ r.iaStatus = r.iaPlano === "navegacao" ? "navegacao" : "pendente"; return false; }
+  if(!r.emailEmpresa){ r.iaStatus = r.iaPlano === "navegacao" ? "navegacao" : "pendente"; return false; }
+  const plano = iaPlanoDe(r);
   const data = await empresasFetch({ acao:"ia-email", email:r.emailEmpresa,
     ativa:plano.limite > 0, limite:plano.limite || 200 });
-  r.iaStatus = plano.limite ? "ativa" : "sem";
+  r.iaStatus = plano.limite ? "ativa" : "navegacao";
   r.iaCompanyId = data.companyId || r.iaCompanyId || "";
   return true;
 }
@@ -2315,30 +2321,31 @@ async function criarLiberacao(saleId){
   if(!s) return;
   if(db.data.releases.some(r=>r.vendaId===saleId)){ toast("Esta venda já tem liberação."); return; }
   const validade = s.forma==="recorrencia" && s.proximoVencimento ? s.proximoVencimento : "";
-  const iaPlano = document.getElementById("rel-ia-plano")?.value || "sem";
+  const iaPlano = document.getElementById("rel-ia-plano")?.value || "navegacao";
   const emailEmpresa = (document.getElementById("rel-email-empresa")?.value || "").trim().toLowerCase();
   const rel = tocar({
     id:uid(), exemplo:false, vendaId:s.id, produto:s.produto, empresa:s.cliente, contato:s.contato,
-    emailEmpresa, iaPlano, iaLimite:(IA_PLANOS[iaPlano]||IA_PLANOS.sem).limite,
-    iaStatus:iaPlano === "sem" ? "sem" : "pendente",
+    emailEmpresa, iaPlano, iaLimite:(IA_PLANOS[iaPlano]||IA_PLANOS.navegacao).limite,
+    iaStatus:iaPlano === "navegacao" ? "navegacao" : "pendente",
     usuario:slugify(s.cliente), senhaProvisoria:randomToken(4).toLowerCase()+Math.floor(1000+Math.random()*9000),
     validade, status:"liberado", criadoEm:todayISO(), bloqueios:[], obs:""
   });
   db.data.releases.unshift(rel);
   pendingReleaseSaleId = null;
   saveDb(); renderAll();
-  if(iaPlano !== "sem" && s.produto === "contemplapro"){
+  if(s.produto === "contemplapro" && (iaPlano !== "navegacao" || emailEmpresa)){
     try{
       const ok = await aplicarIaLiberacao(rel);
       tocar(rel); saveDb(); renderAll();
-      toast(ok ? "Acesso e adicional de IA liberados juntos." :
+      toast(ok ? (iaPlano === "navegacao" ? "Acesso liberado com navegação grátis (sem análises de IA)."
+          : "Acesso e adicional de IA liberados juntos.") :
         "Acesso liberado. IA ficou pendente: informe o email da empresa e aplique em Editar/Empresas.");
     }catch(e){
-      rel.iaStatus = "pendente"; tocar(rel); saveDb(); renderAll();
+      rel.iaStatus = iaPlano === "navegacao" ? "navegacao" : "pendente"; tocar(rel); saveDb(); renderAll();
       toast("Acesso liberado, mas a IA não ativou agora: " + (e.message || "tente em Empresas."));
     }
   }else{
-    toast("Acesso liberado. Envie a credencial ao cliente.");
+    toast("Acesso liberado com navegação grátis. Envie a credencial ao cliente.");
   }
 }
 function releaseMessage(r){
@@ -2346,7 +2353,9 @@ function releaseMessage(r){
   return `Olá, ${r.empresa}! Seu acesso ao ${prod.nome} está liberado. ✅\n\n`+
     `Usuário: ${r.usuario}\nSenha provisória: ${r.senhaProvisoria}\n`+
     (r.validade ? `Validade: até ${fmtDate(r.validade)} (renova com a mensalidade)\n` : "")+
-    ((IA_PLANOS[r.iaPlano]||{}).limite ? `Assistente IA: ${(IA_PLANOS[r.iaPlano]).nome}, até ${(IA_PLANOS[r.iaPlano]).limite} análises/mês.\n` : "") +
+    (iaPlanoDe(r).limite
+      ? `Assistente IA: ${iaPlanoDe(r).nome}, até ${iaPlanoDe(r).limite} análises/mês, com comandos de navegação grátis incluídos.\n`
+      : `Assistente: comandos de navegação grátis incluídos (ex.: "abrir cadastro do cliente", "contas a pagar, total do dia"). Análises de IA não incluídas — dá para contratar depois.\n`) +
     `\nNo primeiro acesso, troque a senha. Qualquer dúvida, é só chamar aqui. `+
     `Sistema não precisa ser complicado. Precisa ser eficiente. — Tá ConferidoPro`;
 }
@@ -2382,7 +2391,7 @@ function releaseRow(r){
     ${detailOpen ? `<div class="detail">
       ${r.contato?`<div><b>Contato:</b> ${esc(r.contato)}</div>`:""}
       ${r.emailEmpresa?`<div><b>Email da empresa:</b> ${esc(r.emailEmpresa)}</div>`:""}
-      <div><b>Adicional de IA:</b> ${esc((IA_PLANOS[r.iaPlano]||IA_PLANOS.sem).nome)}${r.iaLimite?` · limite ${r.iaLimite} análises/mês · ${r.iaStatus==="ativa"?"ativa":"ativação pendente"}`:""}</div>
+      <div><b>Assistente IA (opção do cliente):</b> ${esc(iaPlanoDe(r).nome)}${r.iaLimite?` · limite ${r.iaLimite} análises/mês · ${r.iaStatus==="ativa"?"ativa":"ativação pendente"} · navegação grátis incluída`:" · comandos de navegação grátis, sem análises de IA"}</div>
       ${r.obs?`<div><b>Observação:</b> ${esc(r.obs)}</div>`:""}
       <div><b>Histórico de bloqueio/reativação:</b>
         ${(r.bloqueios||[]).length ? r.bloqueios.slice().reverse().map(b=>
@@ -2426,10 +2435,10 @@ function viewLiberacoes(){
           <input id="rel-validade" type="date" value="${editing.validade||""}"></div>
         <div class="field"><label>Email da empresa no sistema</label>
           <input id="rel-email-empresa" type="email" value="${esc(editing.emailEmpresa||"")}" placeholder="empresa@exemplo.com">
-          <span class="hint">É o email de contato/acesso da empresa; usado para ativar a IA junto.</span></div>
-        <div class="field"><label>Adicional de IA</label>
-          <select id="rel-ia-plano">${iaPlanoOptions(editing.iaPlano||"sem")}</select>
-          <span class="hint">Essencial 200/mês · Completa 500/mês. Ao salvar, aplica no ContemplaPro.</span></div>
+          <span class="hint">É o email de contato/acesso da empresa; usado para ativar as análises de IA junto.</span></div>
+        <div class="field"><label>Assistente IA — opção do cliente</label>
+          <select id="rel-ia-plano">${iaPlanoOptions(editing.iaPlano||"navegacao")}</select>
+          <span class="hint">Navegação grátis já vem incluída; o adicional pago é a análise (Essencial 200/mês · Completa 500/mês). Ao salvar, aplica no ContemplaPro.</span></div>
         <div class="field"><label>Observação</label><input id="rel-obs" value="${esc(editing.obs||"")}"></div>
       </div>
       <div class="form-actions">
@@ -2459,10 +2468,10 @@ function viewLiberacoes(){
       <div class="form-grid" style="margin-top:12px">
         <div class="field"><label>Email da empresa no sistema</label>
           <input id="rel-email-empresa" type="email" placeholder="empresa@exemplo.com">
-          <span class="hint">Necessário para ativar a IA junto com o acesso no ContemplaPro.</span></div>
-        <div class="field"><label>Adicional de IA (liberar junto)</label>
-          <select id="rel-ia-plano">${iaPlanoOptions("sem")}</select>
-          <span class="hint">Sem IA, Essencial 200 análises/mês ou Completa 500/mês.</span></div>
+          <span class="hint">Necessário para ativar as análises de IA junto com o acesso no ContemplaPro (navegação grátis não precisa).</span></div>
+        <div class="field"><label>Assistente IA — opção do cliente (liberar junto)</label>
+          <select id="rel-ia-plano">${iaPlanoOptions("navegacao")}</select>
+          <span class="hint">Navegação grátis já vem incluída; o adicional pago é a análise (Essencial 200/mês · Completa 500/mês).</span></div>
       </div>
       <div class="form-actions">
         <button class="btn green" onclick="criarLiberacao('${escolhida.id}')">🔑 Gerar liberação</button>
@@ -2494,9 +2503,9 @@ async function saveRelease(){
   r.validade = document.getElementById("rel-validade").value || "";
   r.obs = document.getElementById("rel-obs").value.trim();
   r.emailEmpresa = (document.getElementById("rel-email-empresa")?.value || "").trim().toLowerCase();
-  r.iaPlano = document.getElementById("rel-ia-plano")?.value || "sem";
-  r.iaLimite = (IA_PLANOS[r.iaPlano]||IA_PLANOS.sem).limite;
-  r.iaStatus = r.iaPlano === "sem" ? "sem" : "pendente";
+  r.iaPlano = document.getElementById("rel-ia-plano")?.value || "navegacao";
+  r.iaLimite = iaPlanoDe(r).limite;
+  r.iaStatus = r.iaPlano === "navegacao" ? "navegacao" : "pendente";
   r.exemplo = false;
   tocar(r);
   editingReleaseId = null;
@@ -2505,10 +2514,10 @@ async function saveRelease(){
     try{
       const ok = await aplicarIaLiberacao(r);
       tocar(r); saveDb(); renderAll();
-      toast(ok ? (r.iaPlano === "sem" ? "Liberação atualizada e IA desligada." : "Liberação e IA atualizadas.") :
+      toast(ok ? (r.iaPlano === "navegacao" ? "Liberação atualizada: navegação grátis, análises de IA desligadas." : "Liberação e IA atualizadas.") :
         "Liberação atualizada. IA pendente de ativação.");
     }catch(e){
-      r.iaStatus = r.iaPlano === "sem" ? "sem" : "pendente";
+      r.iaStatus = r.iaPlano === "navegacao" ? "navegacao" : "pendente";
       tocar(r); saveDb(); renderAll();
       toast("Liberação salva, mas a IA não aplicou: " + (e.message || "tente em Empresas."));
     }
@@ -4011,7 +4020,7 @@ function empresaRow(e){
       <div class="who">
         <b>${esc(e.nome || "Empresa sem nome")}
           <span class="tag ${bloqueada ? "late" : "ok"}">${bloqueada ? "Bloqueada" : "Ativa"}</span>
-          <span class="tag ${iaAtiva ? "ok" : ""}">✨ IA ${iaAtiva ? iaLimite + "/mês · uso " + iaUso : "desligada"}</span></b>
+          <span class="tag ok">${iaAtiva ? "✨ IA " + iaLimite + "/mês · uso " + iaUso : "🧭 Navegação grátis"}</span></b>
         <small>${esc(e.contato || "Sem contato")}${e.emailContato ? " · " + esc(e.emailContato) : ""} · desde ${criada}</small>
         <small>Gerente ${e.gerente ? "cadastrado" : "não cadastrado"} · ${vendedores.length} vendedor(es)</small>
       </div>
@@ -4024,13 +4033,13 @@ function empresaRow(e){
         : `<div><b>Vendedores:</b> nenhum acesso criado ainda</div>`}
     </div>
     <div class="form-grid" style="margin-top:12px">
-      <div class="field"><label>Adicional de IA desta empresa</label>
+      <div class="field"><label>Assistente IA desta empresa — opção do cliente</label>
         <select id="empresa-ia-${e.id}">
-          <option value="sem" ${!iaAtiva?"selected":""}>Sem adicional de IA</option>
+          <option value="navegacao" ${!iaAtiva?"selected":""}>🧭 Navegação grátis — comandos no sistema, sem análises de IA</option>
           <option value="200" ${iaAtiva&&iaLimite===200?"selected":""}>IA Essencial — 200 análises/mês · R$ 29/mês</option>
           <option value="500" ${iaAtiva&&iaLimite===500?"selected":""}>IA Completa — 500 análises/mês · R$ 49/mês</option>
         </select>
-        <span class="hint">Uso neste mês: ${iaUso} de ${iaAtiva?iaLimite:0} análises. Gerente e vendedores usam o mesmo limite da empresa.</span></div>
+        <span class="hint">Comandos de navegação são grátis e não consomem análises. Uso de análises neste mês: ${iaUso} de ${iaAtiva?iaLimite:0}. Gerente e vendedores usam o mesmo limite da empresa.</span></div>
     </div>
     <div class="row-actions">
       <button class="btn blue small" ${busy?"disabled":""} onclick="salvarEmpresaIa('${e.id}')">${busy?"Salvando…":"✨ Salvar IA"}</button>
@@ -4044,7 +4053,7 @@ async function salvarEmpresaIa(id){
   const e = (empresasState.empresas || []).find(x=>x.id === id);
   const sel = document.getElementById("empresa-ia-" + id);
   if(!e || !sel || empresasState.busyId) return;
-  const ativa = sel.value !== "sem";
+  const ativa = sel.value !== "navegacao";
   const limite = ativa ? Number(sel.value) : 200;
   empresasState.busyId = id; renderAll(true);
   try{
@@ -4054,14 +4063,14 @@ async function salvarEmpresaIa(id){
     db.data.releases.forEach(r=>{
       if(r.produto === "contemplapro" && r.emailEmpresa &&
          e.emailContato && r.emailEmpresa === String(e.emailContato).toLowerCase()){
-        r.iaPlano = !ativa ? "sem" : limite === 500 ? "completa" : "essencial";
+        r.iaPlano = !ativa ? "navegacao" : limite === 500 ? "completa" : "essencial";
         r.iaLimite = ativa ? limite : 0;
-        r.iaStatus = ativa ? "ativa" : "sem";
+        r.iaStatus = ativa ? "ativa" : "navegacao";
         tocar(r);
       }
     });
     saveDb();
-    toast(ativa ? `IA liberada: ${limite} análises/mês.` : "Adicional de IA desligado.");
+    toast(ativa ? `IA liberada: ${limite} análises/mês (navegação grátis incluída).` : "Análises de IA desligadas; navegação grátis continua.");
   }catch(err){
     toast(err.message || "Não consegui salvar a IA agora. Republique a função painel-empresas atualizada.");
   }

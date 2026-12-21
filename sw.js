@@ -1,4 +1,4 @@
-const CACHE = "painel-taconferidopro-v29-ia-executar-visivel";
+const CACHE = "painel-taconferidopro-v30-saudacao-clima-noticias";
 const FILES = ["./", "index.html", "config.js", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

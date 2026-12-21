@@ -102,6 +102,22 @@ a{color:inherit}
 .notice.amber{background:var(--amber-bg);border:1px solid #fde68a;color:#92400e}
 .notice.blue{background:var(--blue-bg);border:1px solid #bfdbfe;color:#1e3a8a}
 .notice.green{background:var(--green-bg);border:1px solid #bbf7d0;color:#14532d}
+.dia-card{background:linear-gradient(135deg,#0b1f3a,#123a6b);color:#fff;border-radius:16px;padding:18px;margin-bottom:16px;box-shadow:0 8px 24px rgba(11,31,58,.18)}
+.dia-top{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:flex-start}
+.dia-saud{font-size:22px;font-weight:800;letter-spacing:-.02em}
+.dia-data{opacity:.85;font-size:13.5px;margin-top:3px;text-transform:capitalize}
+.dia-clima{text-align:right}
+.dia-temp{font-size:30px;font-weight:800;color:#1CC75C;line-height:1}
+.dia-clima small{display:block;opacity:.9;margin-top:4px;font-size:12.5px}
+.dia-noticias{margin-top:14px;border-top:1px solid rgba(255,255,255,.22);padding-top:12px}
+.dia-noticias h4{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:#1CC75C;margin:0 0 8px}
+.dia-noticia{display:block;color:#fff;text-decoration:none;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.12)}
+.dia-noticia:last-child{border-bottom:0}
+.dia-noticia b{font-size:14.5px;line-height:1.35}
+.dia-noticia small{display:block;opacity:.75;margin-top:2px}
+.dia-noticia:hover b{text-decoration:underline}
+.dia-vazio{opacity:.85;font-size:13.5px}
+
 .notice b{font-weight:800}
 .empty{background:var(--card);border:1.5px dashed var(--line);border-radius:var(--radius);padding:28px 20px;text-align:center;color:var(--muted);line-height:1.6}
 .empty b{color:var(--ink);display:block;font-size:16px;margin-bottom:4px}
@@ -1689,6 +1705,7 @@ function renderAll(preservarFormulario){
   atualizarBotaoIA();
   if(currentView === "trafego") queueMicrotask(()=>loadTraffic(false));
   if(currentView === "empresas") queueMicrotask(()=>loadEmpresas(false));
+  if(currentView === "resumo") queueMicrotask(()=>carregarDia(false));
 }
 
 function topbar(titulo, sub){
@@ -1700,6 +1717,85 @@ function exemploBanner(){
   return `<div class="notice amber"><b>Dados de exemplo</b> estão no painel para você ver como funciona
     (marcados com a etiqueta “exemplo”). Quando quiser, apague todos em
     <button style="font-weight:800;text-decoration:underline;color:inherit" onclick="go('ajustes')">Ajustes → Apagar dados de exemplo</button>.</div>`;
+}
+
+
+/* ===== saudação + clima Jundiaí + notícias do ramo (Resumo) ===== */
+let diaEstado = { clima:null, noticias:null, carregando:false, erro:"", pronto:false };
+function saudacaoAgora(){
+  const h = Number(new Intl.DateTimeFormat("pt-BR",{hour:"numeric",hour12:false,timeZone:"America/Sao_Paulo"}).format(new Date()));
+  return h >= 5 && h < 12 ? "Bom dia" : h >= 12 && h < 18 ? "Boa tarde" : "Boa noite";
+}
+function condicaoClima(c){
+  if(c===0) return "Céu limpo"; if(c<=2) return "Poucas nuvens"; if(c===3) return "Nublado";
+  if(c===45||c===48) return "Neblina"; if(c>=51&&c<=57) return "Garoa";
+  if(c>=61&&c<=67) return "Chuva"; if(c>=80&&c<=82) return "Pancadas de chuva";
+  if(c>=95) return "Tempestade"; return "Tempo variável";
+}
+function diaCard(){
+  const data = new Intl.DateTimeFormat("pt-BR",{weekday:"long",day:"numeric",month:"long",timeZone:"America/Sao_Paulo"}).format(new Date());
+  const c = diaEstado.clima;
+  const clima = c ? `<div class="dia-temp">${Math.round(c.temp)}°C</div>
+    <small>Jundiaí/SP · ${esc(condicaoClima(c.codigo))}</small>
+    <small>mín ${Math.round(c.min)}° · máx ${Math.round(c.max)}°${c.chuva!=null?` · chuva ${c.chuva}%`:""}</small>`
+    : `<div class="dia-temp">--°C</div><small>Jundiaí/SP · carregando clima…</small>`;
+  let noticias;
+  if(diaEstado.noticias && diaEstado.noticias.length){
+    noticias = diaEstado.noticias.map(n=>`<a class="dia-noticia" href="${esc(n.link)}" target="_blank" rel="noopener">
+      <b>${esc(n.titulo)}</b><small>${esc(n.fonte||"")}${n.data?` · ${esc(n.data)}`:""}</small></a>`).join("");
+  } else if(!cloudMode){
+    noticias = `<div class="dia-vazio">Entre na nuvem para ver as notícias do ramo aqui.</div>`;
+  } else if(diaEstado.erro){
+    noticias = `<div class="dia-vazio">${esc(diaEstado.erro)}</div>`;
+  } else {
+    noticias = `<div class="dia-vazio">Carregando notícias do ramo…</div>`;
+  }
+  return `<div class="dia-card">
+    <div class="dia-top">
+      <div><div class="dia-saud">${saudacaoAgora()}, Francisco 👋</div>
+      <div class="dia-data">${esc(data)} · Painel v30</div></div>
+      <div class="dia-clima">${clima}</div>
+    </div>
+    <div class="dia-noticias"><h4>Notícias do ramo — sistemas de gestão, consórcio e pequenas empresas</h4>
+    ${noticias}
+    <div style="margin-top:10px"><button class="btn ghost small" onclick="carregarDia(true)">↻ Atualizar clima e notícias</button></div>
+    </div></div>`;
+}
+async function carregarDia(forcar){
+  if(diaEstado.carregando) return;
+  const CACHE_KEY = "painel-dia-cache";
+  try{
+    const cache = JSON.parse(localStorage.getItem(CACHE_KEY)||"null");
+    if(!forcar && cache && Date.now()-cache.quando < 30*60*1000){
+      if(diaEstado.pronto) return;
+      diaEstado = { clima:cache.clima, noticias:cache.noticias, carregando:false, erro:"", pronto:true };
+      if(currentView==="resumo") renderAll();
+      return;
+    }
+  }catch(e){}
+  diaEstado.carregando = true;
+  try{
+    const url = "https://api.open-meteo.com/v1/forecast?latitude=-23.18583&longitude=-46.88389" +
+      "&current=temperature_2m,weather_code&daily=temperature_2m_min,temperature_2m_max,precipitation_probability_max" +
+      "&timezone=America%2FSao_Paulo&forecast_days=1";
+    const r = await fetch(url);
+    const d = await r.json();
+    if(d && d.current) diaEstado.clima = { temp:d.current.temperature_2m, codigo:d.current.weather_code,
+      min:d.daily.temperature_2m_min[0], max:d.daily.temperature_2m_max[0],
+      chuva:d.daily.precipitation_probability_max ? d.daily.precipitation_probability_max[0] : null };
+  }catch(e){ /* clima é enfeite: falha não quebra o Resumo */ }
+  if(cloudMode){
+    try{
+      const data = await iaFetch({ acao:"noticias" });
+      diaEstado.noticias = Array.isArray(data.noticias) ? data.noticias.slice(0,4) : [];
+      diaEstado.erro = diaEstado.noticias.length ? "" : "Sem notícias do ramo agora. Tente atualizar em alguns minutos.";
+    }catch(e){
+      diaEstado.erro = "Notícias indisponíveis agora (" + (e.message||"erro") + ").";
+    }
+  }
+  diaEstado.carregando = false; diaEstado.pronto = true;
+  try{ localStorage.setItem(CACHE_KEY, JSON.stringify({ quando:Date.now(), clima:diaEstado.clima, noticias:diaEstado.noticias })); }catch(e){}
+  if(currentView==="resumo") renderAll();
 }
 
 /* ================= resumo ================= */
@@ -1714,6 +1810,7 @@ function viewResumo(){
   return `
     ${topbar("Resumo", "Suas vendas Tá ConferidoPro✓ de relance — "+fmtDate(t))}
     ${exemploBanner()}
+    ${diaCard()}
     <div class="grid kpis">
       <div class="card kpi g"><small>Recebido no mês</small><div class="val in">${fmtMoney(recebidoMes)}</div><div class="hint">confirmado (manual ou webhook)</div></div>
       <div class="card kpi a"><small>A receber</small><div class="val warn">${fmtMoney(aReceber)}</div><div class="hint">${vencidas.length} vencido(s)</div></div>
@@ -5483,7 +5580,7 @@ function renderIA(rolarPara){
   panel.innerHTML = `
     <div class="ia-head">
       <h3><span class="ia-spark">✨</span> Assistente IA</h3>
-      <small>Ajuda no painel todo: vendas, liberações e financeiro · Tá Conferido<span class="tcp-pro">Pro</span><span class="tcp-check">✓</span> · Painel v29</small>
+      <small>Ajuda no painel todo: vendas, liberações e financeiro · Tá Conferido<span class="tcp-pro">Pro</span><span class="tcp-check">✓</span> · Painel v30</small>
       <button class="ia-close" onclick="fecharIA()">Fechar</button>
     </div>
     <div class="ia-body">

@@ -27,6 +27,9 @@
 // Ações (POST JSON):
 // - { acao: "listar" }
 // - { acao: "status", companyId: "<uuid>", status: "ativa" | "bloqueada" }
+// - { acao: "ia", companyId: "<uuid>", ativa: boolean, limite: 200 | 500 }
+// - { acao: "ia-email", email: "...", ativa: boolean, limite: 200 | 500 }
+//   (liberação junto com a venda: encontra a empresa pelo contact_email)
 
 const BANIMENTO_LONGO = "876000h";
 const LIMITE_EMPRESAS = 500;
@@ -216,11 +219,29 @@ function ehUuid(valor) {
 }
 
 async function listarEmpresas(req) {
-  const [companies, profiles] = await Promise.all([
-    rest(
+  let companies;
+  try {
+    companies = await rest(
+      "/rest/v1/companies?select=id,name,contact_name,contact_email,sale_value,status,created_at,ia_ativa,ia_limite_mensal" +
+        `&order=created_at.desc&limit=${LIMITE_EMPRESAS}`,
+    );
+  } catch (_) {
+    // SQL da IA ainda não rodado: lista sem os campos de IA.
+    companies = await rest(
       "/rest/v1/companies?select=id,name,contact_name,contact_email,sale_value,status,created_at" +
         `&order=created_at.desc&limit=${LIMITE_EMPRESAS}`,
-    ),
+    );
+  }
+  const anoMes = new Date().toISOString().slice(0, 7);
+  let usoPorEmpresa = new Map();
+  try {
+    const usos = await rest(
+      `/rest/v1/ia_uso_mensal?select=company_id,quantidade&ano_mes=eq.${anoMes}&limit=5000`,
+    );
+    for (const u of usos || []) usoPorEmpresa.set(u.company_id, Number(u.quantidade) || 0);
+  } catch (_) { /* tabela de uso ainda não existe */ }
+  const [, profiles] = await Promise.all([
+    Promise.resolve(companies),
     rest(
       "/rest/v1/profiles?select=id,role,company_id,display_name,email,access_status,must_change_password" +
         "&role=in.(empresa,vendedor)&limit=5000",
@@ -253,6 +274,9 @@ async function listarEmpresas(req) {
       emailContato: c.contact_email || "",
       valorVenda: c.sale_value,
       status: c.status === "bloqueada" ? "bloqueada" : "ativa",
+      iaAtiva: c.ia_ativa === true,
+      iaLimite: [200, 500].includes(Number(c.ia_limite_mensal)) ? Number(c.ia_limite_mensal) : 200,
+      iaUsoMes: usoPorEmpresa.get(c.id) || 0,
       criadaEm: c.created_at,
       gerente: grupo.gerente,
       vendedores: grupo.vendedores,
@@ -362,6 +386,70 @@ async function mudarStatus(req, user, corpo) {
   });
 }
 
+async function mudarIa(req, user, corpo) {
+  const ativa = corpo.ativa === true;
+  const limite = Number(corpo.limite);
+  if (ativa && ![200, 500].includes(limite)) {
+    return json(req, 400, { ok: false, code: "invalid",
+      message: "Escolha o limite da IA: 200 ou 500 análises/mês." });
+  }
+  let companyId = corpo.companyId;
+  if (corpo.acao === "ia-email") {
+    const email = String(corpo.email || "").trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      return json(req, 400, { ok: false, code: "invalid",
+        message: "Informe o email da empresa para ativar a IA." });
+    }
+    const achadas = await rest(
+      `/rest/v1/companies?select=id,name,contact_email&contact_email=ilike.${encodeURIComponent(email)}&limit=2`,
+    );
+    if (!achadas || achadas.length === 0) {
+      return json(req, 404, { ok: false, code: "company_not_found",
+        message: "Empresa ainda não encontrada no ContemplaPro com esse email. Crie/libere a empresa e aplique a IA em Empresas." });
+    }
+    if (achadas.length > 1) {
+      return json(req, 409, { ok: false, code: "company_ambiguous",
+        message: "Há mais de uma empresa com esse email. Aplique a IA na aba Empresas, na empresa certa." });
+    }
+    companyId = achadas[0].id;
+  }
+  if (!ehUuid(companyId)) {
+    return json(req, 400, { ok: false, code: "invalid", message: "Informe a empresa." });
+  }
+  let atualizadas;
+  try {
+    atualizadas = await rest(`/rest/v1/companies?id=eq.${companyId}`, {
+      method: "PATCH",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({
+        ia_ativa: ativa,
+        ia_limite_mensal: ativa ? limite : 200,
+        updated_at: new Date().toISOString(),
+      }),
+    });
+  } catch (e) {
+    return json(req, 503, { ok: false, code: "ia_not_configured",
+      message: "Falta rodar o SQL da IA (adicionar-analise-ia.sql) no Supabase." });
+  }
+  if (!atualizadas || atualizadas.length === 0) {
+    return json(req, 404, { ok: false, code: "not_found", message: "Empresa não encontrada." });
+  }
+  try {
+    await rest("/rest/v1/company_events", {
+      method: "POST",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({
+        company_id: companyId, actor_id: user.id,
+        event_type: ativa ? "ia_ativada" : "ia_desligada",
+        detail: ativa
+          ? `Adicional de IA ativado pelo Painel: ${limite} análises/mês`
+          : "Adicional de IA desligado pelo Painel",
+      }),
+    });
+  } catch (_) { /* histórico é secundário */ }
+  return json(req, 200, { ok: true, companyId, iaAtiva: ativa, iaLimite: ativa ? limite : 200 });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders(req) });
@@ -399,6 +487,7 @@ Deno.serve(async (req) => {
   try {
     if (corpo.acao === "listar") return await listarEmpresas(req);
     if (corpo.acao === "status") return await mudarStatus(req, dono.user, corpo);
+    if (corpo.acao === "ia" || corpo.acao === "ia-email") return await mudarIa(req, dono.user, corpo);
     return json(req, 400, {
       ok: false,
       code: "invalid",

@@ -575,6 +575,10 @@ function normalizarDados(data){
     r.validade = String(r.validade || "");
     if(!["liberado","bloqueado"].includes(r.status)) r.status = "bloqueado";
     r.obs = String(r.obs || "");
+    r.emailEmpresa = String(r.emailEmpresa || "").trim().toLowerCase();
+    r.iaPlano = ["sem","essencial","completa"].includes(r.iaPlano) ? r.iaPlano : "sem";
+    r.iaLimite = r.iaPlano === "completa" ? 500 : r.iaPlano === "essencial" ? 200 : 0;
+    r.iaStatus = String(r.iaStatus || (r.iaPlano === "sem" ? "sem" : "pendente"));
     if(!Array.isArray(r.bloqueios)) r.bloqueios = [];
     r.bloqueios = r.bloqueios.filter(b => b && typeof b === "object")
       .map(b => ({ data:String(b.data || ""), acao:String(b.acao || ""),
@@ -2086,25 +2090,69 @@ function selecionarVendaLiberacao(sel){
   pendingReleaseSaleId = sel.value || null;
   renderAll();
 }
-function criarLiberacao(saleId){
+const IA_PLANOS = {
+  sem:{ nome:"Sem adicional de IA", limite:0, preco:0 },
+  essencial:{ nome:"IA Essencial", limite:200, preco:29 },
+  completa:{ nome:"IA Completa", limite:500, preco:49 }
+};
+function iaPlanoOptions(sel){
+  return Object.entries(IA_PLANOS).map(([k,v])=>
+    `<option value="${k}" ${sel===k?"selected":""}>${v.nome}${v.limite?` — ${v.limite} análises/mês · R$ ${v.preco}/mês`:""}</option>`).join("");
+}
+function iaTag(r){
+  const plano = IA_PLANOS[r.iaPlano] || IA_PLANOS.sem;
+  if(!plano.limite) return '<span class="tag">✨ Sem IA</span>';
+  const st = r.iaStatus === "ativa" ? "ativa" : "ativação pendente";
+  return `<span class="tag ${r.iaStatus==="ativa"?"ok":"soon"}">✨ ${plano.nome} · ${plano.limite}/mês · ${st}</span>`;
+}
+async function aplicarIaLiberacao(r){
+  if(!r || r.produto !== "contemplapro") return false;
+  if(!cloudMode){ r.iaStatus = r.iaPlano === "sem" ? "sem" : "pendente"; return false; }
+  if(!r.emailEmpresa){ r.iaStatus = r.iaPlano === "sem" ? "sem" : "pendente"; return false; }
+  const plano = IA_PLANOS[r.iaPlano] || IA_PLANOS.sem;
+  const data = await empresasFetch({ acao:"ia-email", email:r.emailEmpresa,
+    ativa:plano.limite > 0, limite:plano.limite || 200 });
+  r.iaStatus = plano.limite ? "ativa" : "sem";
+  r.iaCompanyId = data.companyId || r.iaCompanyId || "";
+  return true;
+}
+async function criarLiberacao(saleId){
   const s = db.data.sales.find(x=>x.id===saleId);
   if(!s) return;
   if(db.data.releases.some(r=>r.vendaId===saleId)){ toast("Esta venda já tem liberação."); return; }
   const validade = s.forma==="recorrencia" && s.proximoVencimento ? s.proximoVencimento : "";
-  db.data.releases.unshift(tocar({
+  const iaPlano = document.getElementById("rel-ia-plano")?.value || "sem";
+  const emailEmpresa = (document.getElementById("rel-email-empresa")?.value || "").trim().toLowerCase();
+  const rel = tocar({
     id:uid(), exemplo:false, vendaId:s.id, produto:s.produto, empresa:s.cliente, contato:s.contato,
+    emailEmpresa, iaPlano, iaLimite:(IA_PLANOS[iaPlano]||IA_PLANOS.sem).limite,
+    iaStatus:iaPlano === "sem" ? "sem" : "pendente",
     usuario:slugify(s.cliente), senhaProvisoria:randomToken(4).toLowerCase()+Math.floor(1000+Math.random()*9000),
     validade, status:"liberado", criadoEm:todayISO(), bloqueios:[], obs:""
-  }));
+  });
+  db.data.releases.unshift(rel);
   pendingReleaseSaleId = null;
   saveDb(); renderAll();
-  toast("Acesso liberado. Envie a credencial ao cliente.");
+  if(iaPlano !== "sem" && s.produto === "contemplapro"){
+    try{
+      const ok = await aplicarIaLiberacao(rel);
+      tocar(rel); saveDb(); renderAll();
+      toast(ok ? "Acesso e adicional de IA liberados juntos." :
+        "Acesso liberado. IA ficou pendente: informe o email da empresa e aplique em Editar/Empresas.");
+    }catch(e){
+      rel.iaStatus = "pendente"; tocar(rel); saveDb(); renderAll();
+      toast("Acesso liberado, mas a IA não ativou agora: " + (e.message || "tente em Empresas."));
+    }
+  }else{
+    toast("Acesso liberado. Envie a credencial ao cliente.");
+  }
 }
 function releaseMessage(r){
   const prod = PRODUTOS[r.produto] || {nome:r.produto};
   return `Olá, ${r.empresa}! Seu acesso ao ${prod.nome} está liberado. ✅\n\n`+
     `Usuário: ${r.usuario}\nSenha provisória: ${r.senhaProvisoria}\n`+
     (r.validade ? `Validade: até ${fmtDate(r.validade)} (renova com a mensalidade)\n` : "")+
+    ((IA_PLANOS[r.iaPlano]||{}).limite ? `Assistente IA: ${(IA_PLANOS[r.iaPlano]).nome}, até ${(IA_PLANOS[r.iaPlano]).limite} análises/mês.\n` : "") +
     `\nNo primeiro acesso, troque a senha. Qualquer dúvida, é só chamar aqui. `+
     `Sistema não precisa ser complicado. Precisa ser eficiente. — Tá ConferidoPro`;
 }
@@ -2120,7 +2168,7 @@ function releaseRow(r){
       <div class="who">
         <b>${esc(r.empresa)} ${r.exemplo?'<span class="tag ex">exemplo</span>':""}
           <span class="tag ${r.status==="liberado"?"ok":"late"}">${r.status==="liberado"?"Liberado":"Bloqueado"}</span>
-          ${vencida && r.status==="liberado"?'<span class="tag soon">validade vencida</span>':""}</b>
+          ${vencida && r.status==="liberado"?'<span class="tag soon">validade vencida</span>':""} ${iaTag(r)}</b>
         <small>${esc(prod.nome)} · liberado em ${fmtDate(r.criadoEm)}
           ${r.validade?` · validade até ${fmtDate(r.validade)}`:" · sem mensalidade"}</small>
       </div>
@@ -2139,6 +2187,8 @@ function releaseRow(r){
     </div>
     ${detailOpen ? `<div class="detail">
       ${r.contato?`<div><b>Contato:</b> ${esc(r.contato)}</div>`:""}
+      ${r.emailEmpresa?`<div><b>Email da empresa:</b> ${esc(r.emailEmpresa)}</div>`:""}
+      <div><b>Adicional de IA:</b> ${esc((IA_PLANOS[r.iaPlano]||IA_PLANOS.sem).nome)}${r.iaLimite?` · limite ${r.iaLimite} análises/mês · ${r.iaStatus==="ativa"?"ativa":"ativação pendente"}`:""}</div>
       ${r.obs?`<div><b>Observação:</b> ${esc(r.obs)}</div>`:""}
       <div><b>Histórico de bloqueio/reativação:</b>
         ${(r.bloqueios||[]).length ? r.bloqueios.slice().reverse().map(b=>
@@ -2180,6 +2230,12 @@ function viewLiberacoes(){
         <div class="field"><label>Senha provisória</label><input id="rel-senha" value="${esc(editing.senhaProvisoria)}"></div>
         <div class="field"><label>Validade (vazio = sem mensalidade)</label>
           <input id="rel-validade" type="date" value="${editing.validade||""}"></div>
+        <div class="field"><label>Email da empresa no sistema</label>
+          <input id="rel-email-empresa" type="email" value="${esc(editing.emailEmpresa||"")}" placeholder="empresa@exemplo.com">
+          <span class="hint">É o email de contato/acesso da empresa; usado para ativar a IA junto.</span></div>
+        <div class="field"><label>Adicional de IA</label>
+          <select id="rel-ia-plano">${iaPlanoOptions(editing.iaPlano||"sem")}</select>
+          <span class="hint">Essencial 200/mês · Completa 500/mês. Ao salvar, aplica no ContemplaPro.</span></div>
         <div class="field"><label>Observação</label><input id="rel-obs" value="${esc(editing.obs||"")}"></div>
       </div>
       <div class="form-actions">
@@ -2206,6 +2262,14 @@ function viewLiberacoes(){
         ${esc((PRODUTOS[escolhida.produto]||{}).nome||escolhida.produto)}${validadeEscolhida?` · validade até <b>${fmtDate(validadeEscolhida)}</b> (próximo vencimento)`:" · sem mensalidade"}</p>
       <p style="margin-top:8px">Ao gerar, o painel cria o <b>usuário e a senha provisória</b> para você enviar
         ao cliente e criar o acesso no sistema. A criação automática da conta em cada sistema é um próximo passo.</p>
+      <div class="form-grid" style="margin-top:12px">
+        <div class="field"><label>Email da empresa no sistema</label>
+          <input id="rel-email-empresa" type="email" placeholder="empresa@exemplo.com">
+          <span class="hint">Necessário para ativar a IA junto com o acesso no ContemplaPro.</span></div>
+        <div class="field"><label>Adicional de IA (liberar junto)</label>
+          <select id="rel-ia-plano">${iaPlanoOptions("sem")}</select>
+          <span class="hint">Sem IA, Essencial 200 análises/mês ou Completa 500/mês.</span></div>
+      </div>
       <div class="form-actions">
         <button class="btn green" onclick="criarLiberacao('${escolhida.id}')">🔑 Gerar liberação</button>
         <button class="btn ghost" onclick="pendingReleaseSaleId=null;renderAll()">Cancelar</button>
@@ -2226,7 +2290,7 @@ function editRelease(id){
   editingReleaseId = id; go("liberacoes");
   window.scrollTo({top:0, behavior:"smooth"});
 }
-function saveRelease(){
+async function saveRelease(){
   const r = db.data.releases.find(x=>x.id===editingReleaseId);
   if(!r) return;
   r.empresa = document.getElementById("rel-empresa").value.trim() || r.empresa;
@@ -2235,10 +2299,26 @@ function saveRelease(){
   r.senhaProvisoria = document.getElementById("rel-senha").value.trim() || r.senhaProvisoria;
   r.validade = document.getElementById("rel-validade").value || "";
   r.obs = document.getElementById("rel-obs").value.trim();
+  r.emailEmpresa = (document.getElementById("rel-email-empresa")?.value || "").trim().toLowerCase();
+  r.iaPlano = document.getElementById("rel-ia-plano")?.value || "sem";
+  r.iaLimite = (IA_PLANOS[r.iaPlano]||IA_PLANOS.sem).limite;
+  r.iaStatus = r.iaPlano === "sem" ? "sem" : "pendente";
   r.exemplo = false;
   tocar(r);
   editingReleaseId = null;
-  saveDb(); renderAll(); toast("Liberação atualizada.");
+  saveDb(); renderAll();
+  if(r.produto === "contemplapro" && r.emailEmpresa){
+    try{
+      const ok = await aplicarIaLiberacao(r);
+      tocar(r); saveDb(); renderAll();
+      toast(ok ? (r.iaPlano === "sem" ? "Liberação atualizada e IA desligada." : "Liberação e IA atualizadas.") :
+        "Liberação atualizada. IA pendente de ativação.");
+    }catch(e){
+      r.iaStatus = r.iaPlano === "sem" ? "sem" : "pendente";
+      tocar(r); saveDb(); renderAll();
+      toast("Liberação salva, mas a IA não aplicou: " + (e.message || "tente em Empresas."));
+    }
+  }else toast("Liberação atualizada.");
 }
 function deleteRelease(id){
   const r = db.data.releases.find(x=>x.id===id);
@@ -3729,11 +3809,15 @@ function empresaRow(e){
   const vendedores = Array.isArray(e.vendedores) ? e.vendedores : [];
   const busy = empresasState.busyId === e.id;
   const criada = e.criadaEm ? fmtDate(String(e.criadaEm).slice(0,10)) : "—";
+  const iaAtiva = e.iaAtiva === true;
+  const iaLimite = [200,500].includes(Number(e.iaLimite)) ? Number(e.iaLimite) : 200;
+  const iaUso = Number(e.iaUsoMes) || 0;
   return `<div class="row ${bloqueada ? "late" : ""}">
     <div class="row-main">
       <div class="who">
         <b>${esc(e.nome || "Empresa sem nome")}
-          <span class="tag ${bloqueada ? "late" : "ok"}">${bloqueada ? "Bloqueada" : "Ativa"}</span></b>
+          <span class="tag ${bloqueada ? "late" : "ok"}">${bloqueada ? "Bloqueada" : "Ativa"}</span>
+          <span class="tag ${iaAtiva ? "ok" : ""}">✨ IA ${iaAtiva ? iaLimite + "/mês · uso " + iaUso : "desligada"}</span></b>
         <small>${esc(e.contato || "Sem contato")}${e.emailContato ? " · " + esc(e.emailContato) : ""} · desde ${criada}</small>
         <small>Gerente ${e.gerente ? "cadastrado" : "não cadastrado"} · ${vendedores.length} vendedor(es)</small>
       </div>
@@ -3745,12 +3829,50 @@ function empresaRow(e){
         ? vendedores.map(v=>empresaPessoa(v, "Vendedor")).join("")
         : `<div><b>Vendedores:</b> nenhum acesso criado ainda</div>`}
     </div>
+    <div class="form-grid" style="margin-top:12px">
+      <div class="field"><label>Adicional de IA desta empresa</label>
+        <select id="empresa-ia-${e.id}">
+          <option value="sem" ${!iaAtiva?"selected":""}>Sem adicional de IA</option>
+          <option value="200" ${iaAtiva&&iaLimite===200?"selected":""}>IA Essencial — 200 análises/mês · R$ 29/mês</option>
+          <option value="500" ${iaAtiva&&iaLimite===500?"selected":""}>IA Completa — 500 análises/mês · R$ 49/mês</option>
+        </select>
+        <span class="hint">Uso neste mês: ${iaUso} de ${iaAtiva?iaLimite:0} análises. Gerente e vendedores usam o mesmo limite da empresa.</span></div>
+    </div>
     <div class="row-actions">
+      <button class="btn blue small" ${busy?"disabled":""} onclick="salvarEmpresaIa('${e.id}')">${busy?"Salvando…":"✨ Salvar IA"}</button>
       ${bloqueada
         ? `<button class="btn green small" ${busy ? "disabled" : ""} onclick="confirmEmpresaStatus('${e.id}','ativa')">${busy ? "Reativando…" : "✓ Reativar acesso"}</button>`
         : `<button class="btn danger-ghost small" ${busy ? "disabled" : ""} onclick="confirmEmpresaStatus('${e.id}','bloqueada')">${busy ? "Bloqueando…" : "⛔ Bloquear acesso"}</button>`}
     </div>
   </div>`;
+}
+async function salvarEmpresaIa(id){
+  const e = (empresasState.empresas || []).find(x=>x.id === id);
+  const sel = document.getElementById("empresa-ia-" + id);
+  if(!e || !sel || empresasState.busyId) return;
+  const ativa = sel.value !== "sem";
+  const limite = ativa ? Number(sel.value) : 200;
+  empresasState.busyId = id; renderAll(true);
+  try{
+    await empresasFetch({ acao:"ia", companyId:id, ativa, limite });
+    e.iaAtiva = ativa; e.iaLimite = limite;
+    // Mantém liberações do painel coerentes com a empresa.
+    db.data.releases.forEach(r=>{
+      if(r.produto === "contemplapro" && r.emailEmpresa &&
+         e.emailContato && r.emailEmpresa === String(e.emailContato).toLowerCase()){
+        r.iaPlano = !ativa ? "sem" : limite === 500 ? "completa" : "essencial";
+        r.iaLimite = ativa ? limite : 0;
+        r.iaStatus = ativa ? "ativa" : "sem";
+        tocar(r);
+      }
+    });
+    saveDb();
+    toast(ativa ? `IA liberada: ${limite} análises/mês.` : "Adicional de IA desligado.");
+  }catch(err){
+    toast(err.message || "Não consegui salvar a IA agora. Republique a função painel-empresas atualizada.");
+  }
+  empresasState.busyId = "";
+  renderAll(true);
 }
 function confirmEmpresaStatus(id, status){
   const e = (empresasState.empresas || []).find(x=>x.id === id);

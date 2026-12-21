@@ -154,6 +154,58 @@ tr.total td{font-weight:800;color:var(--navy);border-top:2px solid var(--line)}
 code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12px;padding:14px;font-size:12.5px;overflow-x:auto;white-space:pre;margin:10px 0;line-height:1.6}
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(20px);background:var(--navy);color:#fff;padding:13px 20px;border-radius:12px;font-weight:650;font-size:14.5px;box-shadow:0 12px 34px rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:.25s;z-index:60;max-width:92vw;text-align:center}
 .toast.show{opacity:1;transform:translateX(-50%)}
+
+/* ---------- assistente IA (v22) ---------- */
+.ia-fab{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;gap:8px;background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;font-weight:800;font-size:15px;padding:13px 18px;border-radius:999px;border:2px solid #1CC75C;box-shadow:0 10px 26px rgba(11,31,58,.35)}
+.ia-fab:hover{transform:translateY(-1px)}
+.ia-fab .ia-spark{color:#1CC75C;font-size:17px}
+.ia-fab .ia-badge{background:var(--red);color:#fff;font-size:11px;font-weight:800;min-width:20px;height:20px;border-radius:10px;display:grid;place-items:center;padding:0 6px}
+.ia-bg{position:fixed;inset:0;background:rgba(11,31,58,.6);backdrop-filter:blur(3px);display:none;place-items:end center;padding:0;z-index:70}
+.ia-bg.open{display:grid}
+.ia-panel{background:linear-gradient(180deg,#eff6ff,#fff 30%);width:100%;max-width:620px;max-height:92dvh;overflow:auto;border-radius:22px 22px 0 0;box-shadow:0 -12px 44px rgba(11,31,58,.4);animation:fade .18s ease}
+@media(min-width:700px){.ia-bg{place-items:center;padding:18px}.ia-panel{border-radius:22px}}
+.ia-head{background:linear-gradient(135deg,var(--navy),var(--navy2) 70%,#14532d);color:#fff;padding:18px 20px 14px;border-bottom:3px solid #1CC75C;position:sticky;top:0;z-index:2}
+.ia-head h3{font-size:19px;display:flex;align-items:center;gap:9px}
+.ia-head .ia-spark{color:#1CC75C}
+.ia-head small{display:block;color:#c6d6ee;margin-top:3px;font-size:12.5px}
+.ia-head .tcp-pro,.ia-head .tcp-check{color:#1CC75C}
+.ia-close{position:absolute;right:14px;top:14px;background:rgba(255,255,255,.14);color:#fff;font-weight:700;padding:8px 13px;border-radius:10px}
+.ia-body{padding:16px 18px 22px}
+.ia-focos{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:12px}
+.ia-foco{background:#fff;border:1.5px solid var(--line);border-radius:13px;padding:12px;font-weight:700;font-size:14px;min-height:46px}
+.ia-foco.active{background:var(--navy);color:#fff;border-color:var(--navy);box-shadow:inset 0 -3px 0 #1CC75C}
+.ia-input{width:100%;border:1.5px solid var(--line);border-radius:13px;padding:12px 14px;font-size:15px;background:#fff}
+.ia-input:focus{outline:none;border-color:#1CC75C;box-shadow:0 0 0 3px rgba(28,199,92,.25)}
+.ia-analisar{width:100%;margin-top:11px;background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;font-weight:800;font-size:16px;padding:15px;border-radius:14px;border-bottom:3px solid #1CC75C}
+.ia-analisar:disabled{opacity:.6}
+.ia-analisar .ia-spark{color:#1CC75C}
+.ia-card{background:#fff;border:1px solid var(--line);border-left:5px solid var(--blue);border-radius:14px;padding:13px 15px;margin-top:11px;font-size:14.5px;line-height:1.55}
+.ia-card h4{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.ia-card ul{margin-left:18px}
+.ia-card.resumo{background:var(--navy);color:#eaf2ff;border-color:var(--navy)}
+.ia-card.resumo h4{color:#1CC75C}
+.ia-card.alertas{border-left-color:var(--amber)}
+.ia-card.acoes{border-left-color:#1CC75C}
+.ia-card.lembretes{border-left-color:var(--blue)}
+.ia-exemplo{background:var(--green-bg);border:1px solid #bbf7d0;color:#14532d;border-radius:12px;padding:10px 13px;font-size:13px;margin-top:11px}
+.ia-erro{background:var(--red-bg);border:1px solid #fecaca;color:#7f1d1d;border-radius:12px;padding:11px 13px;font-size:14px;margin-top:11px;line-height:1.5}
+.ia-uso{color:var(--muted);font-size:12.5px;margin-top:10px;text-align:center}
+.ia-agentes{margin-top:20px;border-top:1.5px dashed var(--line);padding-top:16px}
+.ia-agentes h4{font-size:15px;color:var(--navy)}
+.ia-agentes p{color:var(--muted);font-size:13px;margin:4px 0 10px;line-height:1.5}
+.ia-alerta{display:flex;gap:10px;align-items:flex-start;background:#fff;border:1px solid var(--line);border-radius:13px;padding:11px 13px;margin-top:9px;font-size:14px;line-height:1.45}
+.ia-alerta .grow{flex:1;min-width:0}
+.ia-alerta small{display:block;color:var(--muted)}
+.ia-wa{background:#1CC75C;color:#052e16;font-weight:800;font-size:13px;padding:9px 12px;border-radius:10px;text-decoration:none;white-space:nowrap}
+.ia-done{background:var(--green-bg);color:var(--green-d);font-weight:800;font-size:13px;padding:9px 12px;border-radius:10px;white-space:nowrap}
+.ia-auto{background:#fff;border:1.5px solid var(--line);border-radius:13px;padding:12px 14px;margin-top:11px;display:grid;gap:9px}
+.ia-check{display:flex;gap:10px;align-items:flex-start;font-weight:700;font-size:14.5px;line-height:1.45;cursor:pointer}
+.ia-check input{width:20px;height:20px;flex:0 0 20px;margin-top:1px;accent-color:#1CC75C}
+.ia-check input:disabled{cursor:not-allowed}
+.ia-auto small{color:var(--muted);font-size:12.5px;line-height:1.5;display:block}
+.ia-auto .ia-auto-aviso{background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:10px;padding:9px 11px}
+.ia-auto .ia-input{margin-top:0}
+@media(max-width:760px){.ia-fab{bottom:calc(84px + env(safe-area-inset-bottom))}}
 .modal-bg{position:fixed;inset:0;background:rgba(11,31,58,.55);display:none;place-items:center;padding:18px;z-index:50}
 .modal-bg.open{display:grid}
 .modal{background:#fff;border-radius:18px;padding:24px;width:100%;max-width:440px;max-height:92dvh;overflow-y:auto}
@@ -297,6 +349,9 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
   <nav class="bottom-nav" id="bottom-nav"></nav>
 </div>
 
+<button class="ia-fab hidden" id="ia-fab" onclick="abrirIA()" aria-label="Abrir assistente IA"><span class="ia-spark">✨</span> IA <span class="ia-badge hidden" id="ia-badge"></span></button>
+<div class="ia-bg" id="ia-bg"><div class="ia-panel" id="ia-panel"></div></div>
+
 <div class="modal-bg" id="modal-bg"><div class="modal" id="modal-box"></div></div>
 <div class="toast" id="toast"></div>
 
@@ -397,6 +452,35 @@ function idSeguro(v){
   return id || uid();
 }
 function financeiroVazio(){ return { bancos:[], contas:[], extrato:[] }; }
+/* Lembretes dos agentes de acompanhamento da IA: moram em settings.lembretes,
+   sincronizam pela painel_config que já existe (sem SQL novo p/ lembrete). */
+function normalizarLembretes(lista){
+  return (Array.isArray(lista) ? lista : [])
+    .filter(l => l && typeof l === "object")
+    .map(l => ({ id:idSeguro(l.id), texto:String(l.texto || "").slice(0, 200),
+      data:String(l.data || ""), hora:String(l.hora || ""),
+      cliente:String(l.cliente || ""), contato:String(l.contato || ""),
+      concluido:l.concluido === true, criadoEm:String(l.criadoEm || ""),
+      atualizadoEm:String(l.atualizadoEm || ""),
+      // Lembrete automático (v22): id/status devolvidos pela função
+      // lembretes-automaticos; preservar na sincronização p/ poder cancelar.
+      automaticoId:String(l.automaticoId || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64),
+      emailStatus:String(l.emailStatus || "").slice(0, 40),
+      whatsappStatus:String(l.whatsappStatus || "").slice(0, 40) }))
+    .filter(l => l.texto && /^\d{4}-\d{2}-\d{2}$/.test(l.data));
+}
+/* Preferência do lembrete automático (v22) em settings.lembreteAutomatico:
+   sincroniza pela painel_config que já existe. Telefone guardado só com
+   dígitos e DDD (sem o 55); atualizadoEm decide o conflito entre aparelhos. */
+function normalizarLembreteAutomatico(pref){
+  const base = (pref && typeof pref === "object") ? pref : {};
+  let telefone = String(base.telefone || "").replace(/\D/g, "");
+  if((telefone.length === 12 || telefone.length === 13) && telefone.startsWith("55"))
+    telefone = telefone.slice(2);
+  return { email:base.email !== false, whatsapp:base.whatsapp === true,
+    telefone:telefone.slice(0, 11), consentimento:base.consentimento === true,
+    atualizadoEm:String(base.atualizadoEm || "") };
+}
 function normalizarFinanceiro(fin){
   const base = (fin && typeof fin === "object") ? fin : {};
   const bancos = (Array.isArray(base.bancos) ? base.bancos : [])
@@ -455,6 +539,8 @@ function normalizarDados(data){
     .filter(r => r && typeof r === "object");
   if(!data.settings || typeof data.settings !== "object") data.settings = {};
   data.settings.documentos = normalizarDocumentos(data.settings.documentos);
+  data.settings.lembretes = normalizarLembretes(data.settings.lembretes);
+  data.settings.lembreteAutomatico = normalizarLembreteAutomatico(data.settings.lembreteAutomatico);
   data.financeiro = normalizarFinanceiro(data.financeiro);
   data.sales.forEach(s => {
     s.id = idSeguro(s.id);
@@ -526,7 +612,7 @@ function seedExamples(){
       criadoEm:s1.dataVenda, bloqueios:[], obs:"Liberação de exemplo." }],
     financeiro:financeiroVazio(),
     settings:{ umamiId:"edcd4a9d-54f7-4445-bad4-718b1d083bc0", umamiUrl:"", umamiShareUrl:"", toleranciaDias:5,
-      excluidos:{ sales:{}, releases:{}, bancos:{}, contas:{}, extrato:{}, documentos:{} } }
+      excluidos:{ sales:{}, releases:{}, bancos:{}, contas:{}, extrato:{}, documentos:{}, lembretes:{} } }
   };
 }
 
@@ -835,8 +921,8 @@ function forcaDoItem(item){
    sincronizam: o merge ignora o id dos dois lados e o push apaga a linha
    da nuvem. Outro aparelho com cópia antiga também respeita a exclusão. */
 function normalizarExcluidos(excluidos){
-  const limpo = { sales:{}, releases:{}, bancos:{}, contas:{}, extrato:{}, documentos:{} };
-  ["sales","releases","bancos","contas","extrato","documentos"].forEach(tipo => {
+  const limpo = { sales:{}, releases:{}, bancos:{}, contas:{}, extrato:{}, documentos:{}, lembretes:{} };
+  ["sales","releases","bancos","contas","extrato","documentos","lembretes"].forEach(tipo => {
     const origem = excluidos && excluidos[tipo];
     if(origem && typeof origem === "object"){
       Object.keys(origem).forEach(id => {
@@ -850,7 +936,7 @@ function normalizarExcluidos(excluidos){
 function unirExcluidos(a, b){
   const uniao = normalizarExcluidos(a);
   const outro = normalizarExcluidos(b);
-  ["sales","releases","bancos","contas","extrato","documentos"].forEach(tipo => {
+  ["sales","releases","bancos","contas","extrato","documentos","lembretes"].forEach(tipo => {
     Object.keys(outro[tipo]).forEach(id => {
       uniao[tipo][id] = Math.max(uniao[tipo][id] || 0, outro[tipo][id]);
     });
@@ -871,8 +957,9 @@ function limparExclusao(tipo, id){
 }
 function settingsPadrao(){
   return { umamiId:"edcd4a9d-54f7-4445-bad4-718b1d083bc0", umamiUrl:"", umamiShareUrl:"",
-    toleranciaDias:5, documentos:[],
-    excluidos:{ sales:{}, releases:{}, bancos:{}, contas:{}, extrato:{}, documentos:{} } };
+    toleranciaDias:5, documentos:[], lembretes:[],
+    lembreteAutomatico:{ email:true, whatsapp:false, telefone:"", consentimento:false, atualizadoEm:"" },
+    excluidos:{ sales:{}, releases:{}, bancos:{}, contas:{}, extrato:{}, documentos:{}, lembretes:{} } };
 }
 // Ajustes do lado principal vencem nos campos comuns, mas o registro de
 // exclusões é sempre a união dos dois lados (excluir num aparelho vale no outro).
@@ -883,6 +970,17 @@ function juntarSettings(principal, secundario){
   // Documentos (propostas/contratos) moram nos ajustes e sincronizam pela
   // tabela painel_config que já existe — sem SQL novo. Junta por id, quem
   // editou por último vence, exclusão respeitada dos dois lados.
+  settings.lembretes = mergeById(
+    normalizarLembretes(principal && principal.lembretes),
+    normalizarLembretes(secundario && secundario.lembretes),
+    settings.excluidos.lembretes);
+  const autoPrincipal = normalizarLembreteAutomatico(principal && principal.lembreteAutomatico);
+  const autoSecundario = normalizarLembreteAutomatico(secundario && secundario.lembreteAutomatico);
+  const tAutoP = Date.parse(autoPrincipal.atualizadoEm || "") || 0;
+  const tAutoS = Date.parse(autoSecundario.atualizadoEm || "") || 0;
+  settings.lembreteAutomatico = tAutoS > tAutoP ? autoSecundario : autoPrincipal;
+  if(!settings.lembreteAutomatico.telefone && autoSecundario.telefone && tAutoS >= tAutoP)
+    settings.lembreteAutomatico = { ...settings.lembreteAutomatico, telefone:autoSecundario.telefone };
   settings.documentos = mergeById(
     normalizarDocumentos(principal && principal.documentos),
     normalizarDocumentos(secundario && secundario.documentos),
@@ -1542,6 +1640,7 @@ function renderAll(preservarFormulario){
         try{ if(selInicio != null) el.setSelectionRange(selInicio, selFim); }catch(e){} }
     }
   }
+  atualizarBotaoIA();
   if(currentView === "trafego") queueMicrotask(()=>loadTraffic(false));
   if(currentView === "empresas") queueMicrotask(()=>loadEmpresas(false));
 }
@@ -4382,6 +4481,573 @@ function wipeAll(){
       saveDb(); renderAll(); toast("Dados apagados.");
     });
 }
+
+/* ================= assistente IA + agentes (v22) =================
+   Mesmo padrão do ContemplaPro: botão flutuante ✨ IA (verde do Pro),
+   focos + pergunta livre, IA de verdade pela Edge Function painel-ia
+   (chave só nos Secrets, limite mensal, só o dono logado na nuvem).
+   Agentes de acompanhamento: lembrete criado por texto, alertas de
+   vencimento/liberação/conta/lembrete, WhatsApp pronto um a um e
+   (v22) lembrete automático por email/WhatsApp oficial pela função
+   lembretes-automaticos — email vai para o email do login (derivado no
+   servidor, nunca mandamos email de cliente) e WhatsApp só com telefone
+   + consentimento explícito, aguardando a Meta Cloud API/template
+   aprovado (status aguardando_configuracao: registrado, não enviado).
+   Nada de disparo irregular. Para a IA vai só retrato resumido: totais,
+   valores, datas e primeiros nomes (sem telefone/email/senha). */
+let iaFoco = "resumo";
+let iaEstado = { carregando:false, analise:null, exemplo:false, erro:"", uso:null };
+let iaPergunta = "";
+let iaPedidoLembrete = "";
+let iaCriandoLembrete = false;
+
+function iaLembretes(){ return normalizarLembretes(db.data.settings && db.data.settings.lembretes); }
+function iaSalvarLembretes(lista){
+  if(!db.data.settings || typeof db.data.settings !== "object") db.data.settings = {};
+  db.data.settings.lembretes = normalizarLembretes(lista);
+  saveDb();
+}
+function iaPreferenciaAutomatica(){
+  return normalizarLembreteAutomatico(db.data.settings && db.data.settings.lembreteAutomatico);
+}
+function iaSalvarPreferenciaAutomatica(parcial){
+  if(!db.data.settings || typeof db.data.settings !== "object") db.data.settings = {};
+  db.data.settings.lembreteAutomatico = normalizarLembreteAutomatico(
+    { ...iaPreferenciaAutomatica(), ...parcial, atualizadoEm:new Date().toISOString() });
+  saveDb();
+}
+/* Chamada à função lembretes-automaticos (mesmo projeto Supabase).
+   Verify JWT fica DESLIGADO nela: a função valida por dentro o JWT do
+   usuário (ou o segredo do cron). Daqui vai sempre apikey + Bearer. */
+async function lembreteAutomaticoFetch(corpo){
+  try{ await refreshCloudSessionIfNeeded(); }
+  catch(e){
+    if(e.status === 400 || e.status === 401)
+      throw new Error("Sessão expirada. Saia e entre no painel de novo com email e senha.");
+    throw new Error("Falha de conexão ao renovar a sessão. Confira a internet e tente de novo.");
+  }
+  const session = loadCloudSession();
+  if(!session || !session.access_token) throw new Error("Sessão expirada. Entre no painel de novo.");
+  let res;
+  try{
+    res = await fetch(CLOUD_URL + "/functions/v1/lembretes-automaticos", {
+      method:"POST",
+      headers:{ "apikey":CLOUD_ANON, "Authorization":"Bearer " + session.access_token,
+        "Content-Type":"application/json" },
+      body: JSON.stringify(corpo)
+    });
+  }catch(rede){
+    const err = new Error("Falha de conexão com a função lembretes-automaticos (rede ou CORS).");
+    err.code = "SEM_CONEXAO"; throw err;
+  }
+  const data = await res.json().catch(()=>null);
+  if(res.status === 404 && data && data.code === "NOT_FOUND"){
+    const err = new Error("A função lembretes-automaticos ainda não foi publicada no Supabase.");
+    err.code = "NAO_PUBLICADA"; throw err;
+  }
+  if(!res.ok || !data || data.ok !== true)
+    throw new Error((data && (data.message || data.erro)) ||
+      "O lembrete automático não respondeu agora (erro " + res.status + ").");
+  return data;
+}
+function iaStatusAutomatico(l){
+  const rotulo = st => ({
+    agendado:"agendado ✓", enviado:"enviado ✓", cancelado:"cancelado",
+    aguardando_configuracao:"aguardando configuração oficial (ainda não envia)",
+    pendente_ativacao:"pendente de ativação", erro:"erro no agendamento"
+  }[st] || String(st || "").replace(/_/g, " "));
+  const partes = [];
+  if(l.emailStatus) partes.push("📧 Email automático: " + rotulo(l.emailStatus));
+  if(l.whatsappStatus) partes.push("WhatsApp oficial: " + rotulo(l.whatsappStatus));
+  return partes.join(" · ");
+}
+/* Cancelar o automático ao concluir/excluir: best effort, nunca trava a
+   tela nem desfaz o que já foi feito no painel. */
+function cancelarLembreteAutomatico(automaticoId){
+  if(!cloudMode || !automaticoId) return;
+  lembreteAutomaticoFetch({ acao:"cancelar", origem:"painel", id:automaticoId })
+    .catch(()=>{});
+}
+function iaPrimeiroNome(nome){ return String(nome || "").trim().split(/\s+/)[0] || ""; }
+function iaProdutoNome(id){ return (PRODUTOS[id] && PRODUTOS[id].nome) || id || "Sistema"; }
+
+/* Alertas dos agentes: vencidos e de hoje/7 dias, com WhatsApp pronto
+   quando há contato. Calculado no aparelho, sem custo de IA. */
+function iaAlertas(){
+  const lista = [];
+  const hoje = todayISO();
+  iaLembretes().filter(l => !l.concluido && daysUntil(l.data) <= 0).forEach(l => {
+    lista.push({ tipo:"lembrete", id:l.id, titulo:"⏰ " + l.texto,
+      detalhe:(daysUntil(l.data) < 0 ? "Lembrete vencido" : "Lembrete de hoje") +
+        " · " + fmtDate(l.data) + (l.hora ? " às " + l.hora : "") +
+        (iaStatusAutomatico(l) ? " · " + iaStatusAutomatico(l) : ""),
+      contato:l.contato,
+      mensagem:"Olá" + (l.cliente ? ", " + iaPrimeiroNome(l.cliente) : "") + "! " + l.texto });
+  });
+  db.data.sales.filter(s => s.status === "pendente" && s.proximoVencimento && daysUntil(s.proximoVencimento) <= 7)
+    .sort((a,b)=>String(a.proximoVencimento).localeCompare(String(b.proximoVencimento)))
+    .forEach(s => {
+      const dias = daysUntil(s.proximoVencimento);
+      lista.push({ tipo:"venda", titulo:"💰 " + iaProdutoNome(s.produto) + " — " + fmtMoney(s.valor),
+        detalhe:(dias < 0 ? "Vencido há " + Math.abs(dias) + " dia(s)" : dias === 0 ? "Vence hoje" : "Vence em " + dias + " dia(s)") +
+          " · " + fmtDate(s.proximoVencimento) + " · " + (s.cliente || ""),
+        contato:s.contato,
+        mensagem:"Olá, " + iaPrimeiroNome(s.cliente) + "! Passando para lembrar do vencimento do " +
+          iaProdutoNome(s.produto) + " de " + fmtMoney(s.valor) + " (" + fmtDate(s.proximoVencimento) +
+          "). Qualquer dúvida me chama aqui. Obrigado!" });
+    });
+  db.data.releases.filter(r => r.validade && daysUntil(r.validade) <= 7)
+    .sort((a,b)=>String(a.validade).localeCompare(String(b.validade)))
+    .forEach(r => {
+      const dias = daysUntil(r.validade);
+      lista.push({ tipo:"liberacao", titulo:"🔑 Liberação " + iaProdutoNome(r.produto) + " — " + (r.empresa || ""),
+        detalhe:(dias < 0 ? "Validade vencida há " + Math.abs(dias) + " dia(s)" : dias === 0 ? "Validade vence hoje" : "Validade em " + dias + " dia(s)") +
+          " · " + fmtDate(r.validade) + (r.status === "bloqueado" ? " · bloqueada" : ""),
+        contato:r.contato,
+        mensagem:"Olá, " + iaPrimeiroNome(r.empresa) + "! Seu acesso ao " + iaProdutoNome(r.produto) +
+          " vence em " + fmtDate(r.validade) + ". Quer que eu renove para não parar? Obrigado!" });
+    });
+  fin().contas.filter(c => !c.pagoEm && c.vencimento && daysUntil(c.vencimento) <= 7)
+    .sort((a,b)=>String(a.vencimento).localeCompare(String(b.vencimento)))
+    .forEach(c => {
+      const dias = daysUntil(c.vencimento);
+      lista.push({ tipo:"conta", titulo:(c.tipo === "receber" ? "📥 Receber " : "📤 Pagar ") + fmtMoney(c.valor),
+        detalhe:(dias < 0 ? "Vencida há " + Math.abs(dias) + " dia(s)" : dias === 0 ? "Vence hoje" : "Vence em " + dias + " dia(s)") +
+          " · " + fmtDate(c.vencimento) + " · " + (c.quem || "") + (c.descricao ? " — " + c.descricao : ""),
+        contato:"", mensagem:"" });
+    });
+  void hoje;
+  return lista.slice(0, 30);
+}
+function atualizarBotaoIA(){
+  const fab = document.getElementById("ia-fab");
+  if(!fab) return;
+  const appAberto = !document.getElementById("app").classList.contains("hidden");
+  fab.classList.toggle("hidden", !appAberto);
+  const n = appAberto ? iaAlertas().length : 0;
+  const badge = document.getElementById("ia-badge");
+  badge.textContent = n > 9 ? "9+" : String(n);
+  badge.classList.toggle("hidden", !n);
+}
+
+/* Retrato resumido para a IA: sem telefone, email, senha ou documento. */
+function iaRetrato(){
+  const mes = todayISO().slice(0, 7);
+  const vendas = db.data.sales;
+  const pendentes = vendas.filter(s => s.status === "pendente");
+  const itemVenda = s => ({ cliente:iaPrimeiroNome(s.cliente), produto:iaProdutoNome(s.produto),
+    valor:Number(s.valor) || 0, vencimento:s.proximoVencimento || "",
+    dias:s.proximoVencimento ? daysUntil(s.proximoVencimento) : 0 });
+  const porProduto = {};
+  vendas.filter(s => s.status !== "cancelado").forEach(s => {
+    const nome = iaProdutoNome(s.produto);
+    porProduto[nome] = porProduto[nome] || { produto:nome, quantidade:0, valor:0 };
+    porProduto[nome].quantidade++;
+    porProduto[nome].valor += Number(s.valor) || 0;
+  });
+  const contas = fin().contas.filter(c => !c.pagoEm);
+  const itemConta = c => ({ quem:iaPrimeiroNome(c.quem), descricao:String(c.descricao || "").slice(0, 60),
+    valor:Number(c.valor) || 0, vencimento:c.vencimento || "",
+    dias:c.vencimento ? daysUntil(c.vencimento) : 0 });
+  const soma = lista => Math.round(lista.reduce((a,x)=>a+(Number(x.valor)||0),0)*100)/100;
+  const lembretes = iaLembretes().filter(l => !l.concluido);
+  return {
+    hoje: todayISO(),
+    vendas: {
+      total: vendas.length,
+      pagas: vendas.filter(s => s.status === "pago").length,
+      pendentes: pendentes.length,
+      canceladas: vendas.filter(s => s.status === "cancelado").length,
+      recebidoMes: Math.round(vendas.reduce((a,s)=>a+(s.historico||[])
+        .filter(h => String(h.data||"").slice(0,7) === mes)
+        .reduce((b,h)=>b+(Number(h.valor)||0),0),0)*100)/100,
+      aReceberVencido: soma(pendentes.filter(s => s.proximoVencimento && daysUntil(s.proximoVencimento) < 0)),
+      aReceber7Dias: soma(pendentes.filter(s => s.proximoVencimento && daysUntil(s.proximoVencimento) >= 0 && daysUntil(s.proximoVencimento) <= 7)),
+      porProduto: Object.values(porProduto),
+      vencidas: pendentes.filter(s => s.proximoVencimento && daysUntil(s.proximoVencimento) < 0)
+        .sort((a,b)=>String(a.proximoVencimento).localeCompare(String(b.proximoVencimento))).slice(0,15).map(itemVenda),
+      vencendo7Dias: pendentes.filter(s => s.proximoVencimento && daysUntil(s.proximoVencimento) >= 0 && daysUntil(s.proximoVencimento) <= 7)
+        .sort((a,b)=>String(a.proximoVencimento).localeCompare(String(b.proximoVencimento))).slice(0,15).map(itemVenda)
+    },
+    liberacoes: {
+      total: db.data.releases.length,
+      liberadas: db.data.releases.filter(r => r.status === "liberado").length,
+      bloqueadas: db.data.releases.filter(r => r.status === "bloqueado").length,
+      vencendo7Dias: db.data.releases.filter(r => r.validade && daysUntil(r.validade) <= 7)
+        .sort((a,b)=>String(a.validade).localeCompare(String(b.validade))).slice(0,15)
+        .map(r => ({ empresa:iaPrimeiroNome(r.empresa), produto:iaProdutoNome(r.produto), validade:r.validade }))
+    },
+    financeiro: {
+      saldoBancos: Math.round(fin().bancos.filter(b => b.ativo !== false)
+        .reduce((a,b)=>a+(Number(b.saldo)||0),0)*100)/100,
+      pagarVencido: soma(contas.filter(c => c.tipo === "pagar" && c.vencimento && daysUntil(c.vencimento) < 0)),
+      pagar7Dias: soma(contas.filter(c => c.tipo === "pagar" && c.vencimento && daysUntil(c.vencimento) >= 0 && daysUntil(c.vencimento) <= 7)),
+      receberVencido: soma(contas.filter(c => c.tipo === "receber" && c.vencimento && daysUntil(c.vencimento) < 0)),
+      receber7Dias: soma(contas.filter(c => c.tipo === "receber" && c.vencimento && daysUntil(c.vencimento) >= 0 && daysUntil(c.vencimento) <= 7)),
+      naoConciliados: fin().extrato.filter(e => !e.conciliado && !e.ignorado).length,
+      contasVencidas: contas.filter(c => c.vencimento && daysUntil(c.vencimento) < 0)
+        .sort((a,b)=>String(a.vencimento).localeCompare(String(b.vencimento))).slice(0,15).map(itemConta),
+      contas7Dias: contas.filter(c => c.vencimento && daysUntil(c.vencimento) >= 0 && daysUntil(c.vencimento) <= 7)
+        .sort((a,b)=>String(a.vencimento).localeCompare(String(b.vencimento))).slice(0,15).map(itemConta)
+    },
+    lembretes: {
+      vencidos: lembretes.filter(l => daysUntil(l.data) < 0).length,
+      hoje: lembretes.filter(l => daysUntil(l.data) === 0).length,
+      proximos7Dias: lembretes.filter(l => daysUntil(l.data) > 0 && daysUntil(l.data) <= 7).length
+    }
+  };
+}
+
+/* Exemplo por regras (modo local/sem nuvem): rotulado, sem custo. */
+function iaExemploLocal(retrato){
+  const v = retrato.vendas, f = retrato.financeiro, l = retrato.liberacoes;
+  const alertas = [];
+  if(v.aReceberVencido > 0) alertas.push("Vendas vencidas a receber: " + fmtMoney(v.aReceberVencido) + ".");
+  if(f.pagarVencido > 0) alertas.push("Contas a pagar vencidas: " + fmtMoney(f.pagarVencido) + ".");
+  if(l.bloqueadas > 0) alertas.push(l.bloqueadas + " liberação(ões) bloqueada(s).");
+  if(retrato.lembretes.vencidos > 0) alertas.push(retrato.lembretes.vencidos + " lembrete(s) vencido(s).");
+  if(!alertas.length) alertas.push("Nada vencido pedindo atenção agora.");
+  const primeira = v.vencidas[0];
+  return {
+    resumo: v.pendentes + " venda(s) pendente(s), " + fmtMoney(v.recebidoMes) +
+      " recebido no mês e saldo em bancos de " + fmtMoney(f.saldoBancos) + ".",
+    alertas,
+    acoes: [v.aReceberVencido > 0 ? "Cobrar primeiro quem está vencido há mais tempo."
+      : "Conferir os vencimentos dos próximos 7 dias."],
+    lembretes: retrato.lembretes.hoje ? [retrato.lembretes.hoje + " lembrete(s) para hoje."]
+      : ["Nenhum lembrete para hoje."],
+    cobranca: primeira ? "Olá, " + (primeira.cliente || "tudo bem") +
+      "! Passando para lembrar do vencimento de " + fmtMoney(primeira.valor) +
+      " (" + primeira.produto + "). Qualquer dúvida me chama aqui. Obrigado!" : ""
+  };
+}
+
+async function iaFetch(corpo){
+  try{ await refreshCloudSessionIfNeeded(); }
+  catch(e){
+    if(e.status === 400 || e.status === 401)
+      throw new Error("Sessão expirada. Saia e entre no painel de novo com email e senha.");
+    throw new Error("Falha de conexão ao renovar a sessão. Confira a internet e tente de novo.");
+  }
+  const session = loadCloudSession();
+  if(!session || !session.access_token) throw new Error("Sessão expirada. Entre no painel de novo.");
+  let res;
+  try{
+    res = await fetch(CLOUD_URL + "/functions/v1/painel-ia", {
+      method:"POST",
+      headers:{ "apikey":CLOUD_ANON, "Authorization":"Bearer " + session.access_token,
+        "Content-Type":"application/json" },
+      body: JSON.stringify(corpo)
+    });
+  }catch(rede){
+    throw new Error("Falha de conexão com a função painel-ia (rede ou CORS). " +
+      "Confira a internet; se repetir, no Supabase → Edge Functions confira se a função " +
+      "painel-ia existe publicada (sem hífen no fim), com Verify JWT ligado.");
+  }
+  const data = await res.json().catch(()=>null);
+  if(res.status === 404 && data && data.code === "NOT_FOUND")
+    throw new Error("A função painel-ia ainda não foi publicada no Supabase. " +
+      "Siga o PASSO-A-PASSO-IA.md do pacote (nome exato painel-ia, sem hífen no fim).");
+  if(!res.ok || !data || data.ok !== true)
+    throw new Error((data && data.message) || "A IA não respondeu agora (erro " + res.status + ").");
+  return data;
+}
+
+async function analisarIA(){
+  if(iaEstado.carregando) return;
+  const campo = document.getElementById("ia-pergunta");
+  iaPergunta = campo ? campo.value.trim() : iaPergunta;
+  iaEstado = { carregando:true, analise:null, exemplo:false, erro:"", uso:iaEstado.uso };
+  renderIA();
+  const retrato = iaRetrato();
+  try{
+    if(!cloudMode){
+      // Sem nuvem não há onde guardar a chave: exemplo por regras, rotulado.
+      await new Promise(r => setTimeout(r, 350));
+      iaEstado = { carregando:false, analise:iaExemploLocal(retrato), exemplo:true,
+        erro:"", uso:null };
+    }else{
+      const data = await iaFetch({ foco:iaFoco, pergunta:iaPergunta, retrato });
+      iaEstado = { carregando:false, analise:data.analise, exemplo:data.exemplo === true,
+        erro:"", uso:data.uso || null };
+    }
+  }catch(e){
+    iaEstado = { carregando:false, analise:null, exemplo:false,
+      erro:e.message || "A IA não respondeu agora.", uso:iaEstado.uso };
+  }
+  renderIA();
+}
+
+/* Agente lembrete: entende hoje/amanhã/depois de amanhã/daqui a X dias/
+   dd/mm/dia da semana e hora. Ex.: "me lembra amanhã às 9h de ligar para Maria" */
+function iaParseLembrete(textoOriginal){
+  const original = String(textoOriginal || "").trim();
+  if(!original) return null;
+  const t = original.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  const hoje = new Date(); hoje.setHours(0,0,0,0);
+  let data = null;
+  const somaDias = n => { const d = new Date(hoje); d.setDate(d.getDate() + n); return d; };
+  let m;
+  if(/depois de amanha/.test(t)) data = somaDias(2);
+  else if(/\bamanha\b/.test(t)) data = somaDias(1);
+  else if(/\bhoje\b/.test(t)) data = somaDias(0);
+  else if((m = t.match(/daqui a (\d{1,3}) dias?/))) data = somaDias(parseInt(m[1],10));
+  else if((m = t.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/))){
+    const ano = m[3] ? (m[3].length === 2 ? 2000 + parseInt(m[3],10) : parseInt(m[3],10)) : hoje.getFullYear();
+    data = new Date(ano, parseInt(m[2],10) - 1, parseInt(m[1],10));
+    if(!m[3] && data < hoje) data.setFullYear(ano + 1);
+  }else{
+    const diasSemana = { domingo:0, segunda:1, terca:2, quarta:3, quinta:4, sexta:5, sabado:6 };
+    for(const nome of Object.keys(diasSemana)){
+      if(new RegExp("\\b" + nome + "\\b").test(t)){
+        let diff = (diasSemana[nome] - hoje.getDay() + 7) % 7;
+        if(diff === 0) diff = 7;
+        data = somaDias(diff);
+        break;
+      }
+    }
+  }
+  if(!data) data = somaDias(1);
+  let hora = "";
+  if((m = t.match(/(?:as|às)?\s*(\d{1,2})(?::(\d{2}))?\s*h(?:oras?)?\b/)) ||
+     (m = t.match(/\b(\d{1,2}):(\d{2})\b/))){
+    const h = Math.min(23, parseInt(m[1],10)), min = m[2] ? Math.min(59, parseInt(m[2],10)) : 0;
+    hora = String(h).padStart(2,"0") + ":" + String(min).padStart(2,"0");
+  }
+  let textoLimpo = original
+    .replace(/^(me\s+)?lembr(a|e|ar)\s+(de\s+)?/i, "")
+    .replace(/(depois de amanhã|depois de amanha|amanhã|amanha|hoje)/gi, "")
+    .replace(/\bdaqui a \d{1,3} dias?\b/gi, "")
+    .replace(/\b\d{1,2}\/\d{1,2}(\/\d{2,4})?\b/g, "")
+    .replace(/(domingo|segunda|terça|terca|quarta|quinta|sexta|sábado|sabado)(-feira)?/gi, "")
+    .replace(/(às|as)?\s*\d{1,2}(:\d{2})?\s*h(oras?)?\b/gi, "")
+    .replace(/\s+/g, " ").replace(/^[\s,.-]+|[\s,.-]+$/g, "").replace(/^de\s+/i, "").trim();
+  if(!textoLimpo) textoLimpo = original;
+  textoLimpo = textoLimpo.charAt(0).toUpperCase() + textoLimpo.slice(1);
+  const iso = data.getFullYear() + "-" + String(data.getMonth()+1).padStart(2,"0") +
+    "-" + String(data.getDate()).padStart(2,"0");
+  // Cliente conhecido citado no pedido: guarda contato p/ WhatsApp pronto.
+  let cliente = "", contato = "";
+  const candidatos = db.data.sales.map(s => ({ nome:s.cliente, contato:s.contato }))
+    .concat(db.data.releases.map(r => ({ nome:r.empresa, contato:r.contato })));
+  for(const c of candidatos){
+    const primeiro = iaPrimeiroNome(c.nome).toLowerCase();
+    if(primeiro && primeiro.length >= 3 && t.includes(primeiro.normalize("NFD").replace(/[̀-ͯ]/g,""))){
+      cliente = c.nome; contato = c.contato || ""; break;
+    }
+  }
+  return { texto:textoLimpo, data:iso, hora, cliente, contato };
+}
+async function criarLembreteIA(){
+  if(iaCriandoLembrete) return;
+  const campo = document.getElementById("ia-lembrete");
+  iaPedidoLembrete = campo ? campo.value.trim() : iaPedidoLembrete;
+  const parsed = iaParseLembrete(iaPedidoLembrete);
+  if(!parsed){ toast("Escreva o lembrete, ex.: me lembra amanhã às 9h de ligar para Maria."); return; }
+  // Canais do aviso automático (v22): no modo local ficam desligados.
+  const pref = iaPreferenciaAutomatica();
+  const campoEmail = document.getElementById("ia-auto-email");
+  const campoWhatsapp = document.getElementById("ia-auto-whatsapp");
+  const campoTelefone = document.getElementById("ia-auto-telefone");
+  const campoConsentimento = document.getElementById("ia-auto-consentimento");
+  const canalEmail = cloudMode && (campoEmail ? campoEmail.checked : pref.email);
+  const canalWhatsapp = cloudMode && (campoWhatsapp ? campoWhatsapp.checked : pref.whatsapp);
+  const telefoneWhatsapp = normalizeRecoveryPhone(
+    campoTelefone ? campoTelefone.value : pref.telefone);
+  const consentimentoWhatsapp = campoConsentimento
+    ? campoConsentimento.checked : pref.consentimento;
+  if(canalWhatsapp && !validRecoveryPhone(telefoneWhatsapp)){
+    toast("Para o WhatsApp oficial, informe seu telefone com DDD, ex.: (11) 99999-9999.");
+    return;
+  }
+  if(canalWhatsapp && !consentimentoWhatsapp){
+    toast("Marque a autorização para receber este lembrete no seu WhatsApp.");
+    return;
+  }
+  if(cloudMode) iaSalvarPreferenciaAutomatica({ email:canalEmail,
+    whatsapp:canalWhatsapp, telefone:telefoneWhatsapp,
+    consentimento:consentimentoWhatsapp });
+  // Lembrete local primeiro, como sempre: o automático é um a mais.
+  const lembrete = tocar({ id:uid(), texto:parsed.texto, data:parsed.data,
+    hora:parsed.hora, cliente:parsed.cliente, contato:parsed.contato,
+    concluido:false, criadoEm:new Date().toISOString(),
+    automaticoId:"", emailStatus:"", whatsappStatus:"" });
+  const lista = iaLembretes();
+  lista.push(lembrete);
+  iaSalvarLembretes(lista);
+  iaPedidoLembrete = "";
+  atualizarBotaoIA();
+  const quando = fmtDate(parsed.data) + (parsed.hora ? " às " + parsed.hora : "");
+  if(!cloudMode || (!canalEmail && !canalWhatsapp)){
+    toast("Lembrete criado para " + quando + ".");
+    renderIA();
+    return;
+  }
+  iaCriandoLembrete = true;
+  renderIA();
+  try{
+    // Sem hora no pedido: 09:00 America/Sao_Paulo (offset -03:00).
+    const enviarEm = parsed.data + "T" + (parsed.hora || "09:00") + ":00-03:00";
+    const data = await lembreteAutomaticoFetch({
+      acao:"criar", origem:"painel", titulo:parsed.texto,
+      detalhe:parsed.cliente ? "Cliente citado: " + parsed.cliente : "",
+      clienteNome:parsed.cliente || "", enviarEm,
+      canalEmail, canalWhatsapp,
+      telefoneWhatsapp:canalWhatsapp ? "55" + telefoneWhatsapp : "",
+      consentimentoWhatsapp:canalWhatsapp ? consentimentoWhatsapp : false
+    });
+    iaSalvarLembretes(iaLembretes().map(l => l.id === lembrete.id
+      ? tocar({ ...l, automaticoId:String(data.id || ""),
+          emailStatus:canalEmail ? String(data.emailStatus || "agendado") : "",
+          whatsappStatus:canalWhatsapp
+            ? String(data.whatsappStatus || "aguardando_configuracao") : "" })
+      : l));
+    const statusEmail = canalEmail ? String(data.emailStatus || "agendado") : "";
+    const statusWhatsapp = canalWhatsapp
+      ? String(data.whatsappStatus || "aguardando_configuracao") : "";
+    toast("Lembrete criado para " + quando +
+      (canalEmail ? " · email automático " +
+        (statusEmail === "agendado" ? "agendado ✓" : statusEmail.replace(/_/g, " ")) : "") +
+      (canalWhatsapp ? " · WhatsApp oficial " +
+        (statusWhatsapp === "aguardando_configuracao"
+          ? "aguardando configuração (ainda não envia)"
+          : statusWhatsapp.replace(/_/g, " ")) : "") + ".");
+  }catch(e){
+    iaSalvarLembretes(iaLembretes().map(l => l.id === lembrete.id
+      ? tocar({ ...l,
+          emailStatus:canalEmail ? "pendente_ativacao" : "",
+          whatsappStatus:canalWhatsapp ? "pendente_ativacao" : "" })
+      : l));
+    toast(e.code === "NAO_PUBLICADA"
+      ? "Lembrete criado para " + quando + ". O aviso automático ainda está pendente de ativação (função não publicada)."
+      : "Lembrete criado para " + quando + ". O aviso automático ficou pendente: " + (e.message || "tente de novo depois."));
+  }finally{
+    iaCriandoLembrete = false;
+    atualizarBotaoIA();
+    renderIA();
+  }
+}
+function concluirLembreteIA(id){
+  const alvo = iaLembretes().find(l => l.id === id);
+  const lista = iaLembretes().map(l => l.id === id ? tocar({ ...l, concluido:true }) : l);
+  iaSalvarLembretes(lista);
+  if(alvo) cancelarLembreteAutomatico(alvo.automaticoId);
+  atualizarBotaoIA();
+  renderIA();
+}
+function excluirLembreteIA(id){
+  const alvo = iaLembretes().find(l => l.id === id);
+  registrarExclusao("lembretes", id);
+  iaSalvarLembretes(iaLembretes().filter(l => l.id !== id));
+  if(alvo) cancelarLembreteAutomatico(alvo.automaticoId);
+  atualizarBotaoIA();
+  renderIA();
+}
+
+function iaCardLista(classe, titulo, itens){
+  if(!itens || !itens.length) return "";
+  return `<div class="ia-card ${classe}"><h4>${titulo}</h4><ul>` +
+    itens.map(i => `<li>${esc(i)}</li>`).join("") + `</ul></div>`;
+}
+function renderIA(){
+  const panel = document.getElementById("ia-panel");
+  if(!panel) return;
+  const focos = [["resumo","Resumo do dia"],["vendas","Vendas e liberações"],
+    ["financeiro","Financeiro"],["cobranca","Cobrança sugerida"]];
+  const a = iaEstado.analise;
+  const alertas = iaAlertas();
+  const prefAuto = iaPreferenciaAutomatica();
+  const proximos = iaLembretes().filter(l => !l.concluido && daysUntil(l.data) > 0)
+    .sort((x,y)=>String(x.data).localeCompare(String(y.data))).slice(0, 8);
+  panel.innerHTML = `
+    <div class="ia-head">
+      <h3><span class="ia-spark">✨</span> Assistente IA</h3>
+      <small>Ajuda no painel todo: vendas, liberações e financeiro · Tá Conferido<span class="tcp-pro">Pro</span><span class="tcp-check">✓</span></small>
+      <button class="ia-close" onclick="fecharIA()">Fechar</button>
+    </div>
+    <div class="ia-body">
+      <div class="ia-focos">
+        ${focos.map(([id,label])=>`<button class="ia-foco ${iaFoco===id?"active":""}" onclick="iaFoco='${id}';renderIA()">${label}</button>`).join("")}
+      </div>
+      <input class="ia-input" id="ia-pergunta" placeholder="Pergunta (opcional): quem devo cobrar primeiro?"
+        value="${esc(iaPergunta)}" oninput="iaPergunta=this.value"
+        onkeydown="if(event.key==='Enter')analisarIA()">
+      <button class="ia-analisar" onclick="analisarIA()" ${iaEstado.carregando?"disabled":""}>
+        <span class="ia-spark">✨</span> ${iaEstado.carregando ? "Analisando…" : "Analisar com IA"}</button>
+      ${cloudMode ? "" : `<div class="ia-exemplo"><b>Modo local:</b> a análise abaixo é de exemplo, por regras.
+        Entre com email na nuvem para a IA de verdade (a chave fica só nos Secrets do Supabase).</div>`}
+      ${iaEstado.erro ? `<div class="ia-erro">${esc(iaEstado.erro)}</div>` : ""}
+      ${a ? `
+        ${iaEstado.exemplo && cloudMode ? `<div class="ia-exemplo"><b>Resposta de exemplo</b> (modo teste ligado no servidor, sem custo).</div>` : ""}
+        ${a.resumo ? `<div class="ia-card resumo"><h4>Resumo</h4>${esc(a.resumo)}</div>` : ""}
+        ${iaCardLista("alertas","Alertas",a.alertas)}
+        ${iaCardLista("acoes","O que fazer agora",a.acoes)}
+        ${iaCardLista("lembretes","Lembretes",a.lembretes)}
+        ${a.cobranca ? `<div class="ia-card acoes"><h4>Cobrança sugerida</h4>
+          <p>${esc(a.cobranca)}</p>
+          <div class="form-actions"><button class="btn green small" onclick="copyText(${JSON.stringify(a.cobranca).replace(/"/g,"&quot;")},'Cobrança copiada.')">Copiar cobrança</button></div></div>` : ""}
+      ` : ""}
+      ${iaEstado.uso ? `<div class="ia-uso">IA do painel neste mês: ${iaEstado.uso.usadas} de ${iaEstado.uso.limite} análises (${iaEstado.uso.restantes} restantes)</div>` : ""}
+      <div class="ia-agentes">
+        <h4>🤖 Agentes de acompanhamento</h4>
+        <p>Peça um lembrete do seu jeito — ele fica salvo, sincroniza na nuvem e vira alerta aqui e no botão IA. Com o aviso automático ligado, ele também chega no seu email na data e hora pedidas. O WhatsApp dos alertas continua pronto para você conferir e enviar, um a um: nada de disparo irregular.</p>
+        <input class="ia-input" id="ia-lembrete" placeholder="Ex.: me lembra amanhã às 9h de ligar para Maria"
+          value="${esc(iaPedidoLembrete)}" oninput="iaPedidoLembrete=this.value"
+          onkeydown="if(event.key==='Enter')criarLembreteIA()">
+        <div class="ia-auto">
+          <label class="ia-check"><input type="checkbox" id="ia-auto-email"
+            ${cloudMode && prefAuto.email ? "checked" : ""} ${cloudMode ? "" : "disabled"}
+            onchange="iaSalvarPreferenciaAutomatica({email:this.checked})">
+            Avisar por email automaticamente</label>
+          <small>Vai para o email do seu login na nuvem, na data e hora do lembrete. Sem hora no pedido, sai às <b>09:00</b> (horário de Brasília).</small>
+          <label class="ia-check"><input type="checkbox" id="ia-auto-whatsapp"
+            ${cloudMode && prefAuto.whatsapp ? "checked" : ""} ${cloudMode ? "" : "disabled"}
+            onchange="iaSalvarPreferenciaAutomatica({whatsapp:this.checked});renderIA()">
+            Avisar também no WhatsApp oficial</label>
+          ${cloudMode && prefAuto.whatsapp ? `
+          <input class="ia-input" id="ia-auto-telefone" type="tel" inputmode="tel"
+            placeholder="Seu WhatsApp com DDD, ex.: (11) 99999-9999"
+            value="${esc(prefAuto.telefone ? formatRecoveryPhone(prefAuto.telefone) : "")}"
+            oninput="db.data.settings.lembreteAutomatico={...iaPreferenciaAutomatica(),telefone:this.value.replace(/\D/g,'').slice(0,13)}"
+            onchange="iaSalvarPreferenciaAutomatica({telefone:this.value})">
+          <label class="ia-check"><input type="checkbox" id="ia-auto-consentimento"
+            ${prefAuto.consentimento ? "checked" : ""}
+            onchange="iaSalvarPreferenciaAutomatica({consentimento:this.checked})">
+            Autorizo receber este lembrete no meu WhatsApp pela Tá ConferidoPro</label>` : ""}
+          <small class="ia-auto-aviso">⚠️ <b>WhatsApp oficial ainda aguardando configuração</b> da Meta Cloud API e template aprovado: por enquanto ele fica registrado como <b>aguardando configuração</b> e <b>não é enviado</b>. O email automático é o canal que já avisa.</small>
+          ${cloudMode ? "" : `<small class="ia-auto-aviso"><b>Modo local:</b> o aviso automático fica desligado — entre com email na nuvem para ativar. Aqui o lembrete fica só neste aparelho.</small>`}
+        </div>
+        <button class="ia-analisar" onclick="criarLembreteIA()" ${iaCriandoLembrete ? "disabled" : ""}>${iaCriandoLembrete ? "Criando lembrete…" : "Criar lembrete"}</button>
+        ${alertas.length ? `<h4 style="margin-top:18px">Alertas agora (${alertas.length})</h4>` +
+          alertas.map(al => {
+            const link = al.contato && al.mensagem ? waLink(al.contato, al.mensagem) : "";
+            return `<div class="ia-alerta"><div class="grow"><b>${esc(al.titulo)}</b>
+              <small>${esc(al.detalhe)}</small></div>
+              ${link ? `<a class="ia-wa" href="${link}" target="_blank" rel="noopener">WhatsApp pronto</a>` : ""}
+              ${al.tipo === "lembrete" ? `<button class="ia-done" onclick="concluirLembreteIA('${al.id}')">Concluir</button>` : ""}
+            </div>`;
+          }).join("") : `<p style="margin-top:14px">Nenhum alerta agora: nada vencido, vencendo em 7 dias ou lembrete para hoje.</p>`}
+        ${proximos.length ? `<h4 style="margin-top:18px">Próximos lembretes</h4>` +
+          proximos.map(l => `<div class="ia-alerta"><div class="grow"><b>⏰ ${esc(l.texto)}</b>
+            <small>${fmtDate(l.data)}${l.hora ? " às " + esc(l.hora) : ""}${l.cliente ? " · " + esc(l.cliente) : ""}${iaStatusAutomatico(l) ? "<br>" + esc(iaStatusAutomatico(l)) : ""}</small></div>
+            <button class="ia-done" onclick="concluirLembreteIA('${l.id}')">Concluir</button>
+            <button class="ia-done" style="background:var(--red-bg);color:var(--red)" onclick="excluirLembreteIA('${l.id}')">Excluir</button>
+          </div>`).join("") : ""}
+      </div>
+    </div>`;
+}
+function abrirIA(){
+  document.getElementById("ia-bg").classList.add("open");
+  renderIA();
+}
+function fecharIA(){
+  document.getElementById("ia-bg").classList.remove("open");
+  atualizarBotaoIA();
+}
+document.getElementById("ia-bg").addEventListener("click", e=>{
+  if(e.target.id === "ia-bg") fecharIA();
+});
+
 
 /* ================= início ================= */
 (async function init(){

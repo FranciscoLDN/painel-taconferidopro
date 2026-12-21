@@ -192,6 +192,20 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
 .ia-foco.active{background:var(--navy);color:#fff;border-color:var(--navy);box-shadow:inset 0 -3px 0 #1CC75C}
 .ia-input{width:100%;border:1.5px solid var(--line);border-radius:13px;padding:12px 14px;font-size:15px;background:#fff}
 .ia-input:focus{outline:none;border-color:#1CC75C;box-shadow:0 0 0 3px rgba(28,199,92,.25)}
+/* Comando direto na pergunta opcional (v33): campo + botão Ir, resultado
+   local (sem consumir IA) e destaque do destino na tela aberta. */
+.ia-pergunta-row{display:flex;gap:9px;align-items:stretch}
+.ia-pergunta-row .ia-input{flex:1;min-width:0}
+.ia-ir{flex:0 0 auto;background:#1CC75C;color:#052e16;font-weight:800;font-size:15px;padding:0 20px;border-radius:13px;min-height:48px;white-space:nowrap}
+.ia-ir:active{transform:translateY(1px)}
+.ia-comando-dica{display:block;color:var(--muted);font-size:12.5px;line-height:1.55;margin-top:8px}
+.ia-comando-dica b{color:var(--navy)}
+.ia-card.comando{border-left-color:#1CC75C}
+.ia-comando-total{font-size:26px;font-weight:800;color:var(--navy);letter-spacing:-.02em;margin:2px 0}
+.ia-comando-itens{margin:8px 0 0 18px;color:var(--muted);font-size:13.5px}
+.ia-comando-opcoes{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
+.ia-destino{outline:3px solid #1CC75C!important;outline-offset:3px;border-radius:14px;animation:iaDestino 1s ease 2}
+@keyframes iaDestino{0%,100%{outline-color:#1CC75C}50%{outline-color:rgba(28,199,92,.25)}}
 .ia-analisar{width:100%;margin-top:11px;background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;font-weight:800;font-size:16px;padding:15px;border-radius:14px;border-bottom:3px solid #1CC75C}
 .ia-analisar:disabled{opacity:.6}
 .ia-analisar .ia-spark{color:#1CC75C}
@@ -2029,7 +2043,7 @@ function viewVendas(){
       </div>
     </div>
 
-    <div class="section-title">3 · Vendas cadastradas</div>
+    <div class="section-title" id="vendas-lista">3 · Vendas cadastradas</div>
     <div class="chips">
       ${filters.map(([k,v])=>`<button class="chip ${saleFilter===k?"active":""}" onclick="saleFilter='${k}';renderAll()">${v}</button>`).join("")}
     </div>
@@ -2423,7 +2437,7 @@ function viewLiberacoes(){
         <button class="btn ghost" onclick="editingReleaseId=null;renderAll()">Cancelar edição</button>
       </div>
     </div>` : `
-    <div class="card" style="margin-bottom:16px">
+    <div class="card" style="margin-bottom:16px" id="liberacao-nova">
       <div class="section-title" style="margin-top:0">Nova liberação de acesso</div>
       ${semLiberacao.length ? `
       <div class="form-grid">
@@ -3389,7 +3403,7 @@ function viewFinanceiro(){
       </div>
     </div>
 
-    <div class="section-title fin-no-print">Contas a pagar e receber</div>
+    <div class="section-title fin-no-print" id="fin-contas">Contas a pagar e receber</div>
     <div class="chips fin-no-print">
       ${[["todas","Todas"],["pagar","A pagar"],["receber","A receber"],["vencidas","Vencidas"],["baixadas","Baixadas"]]
         .map(([k,v]) => `<button class="chip ${finContaFilter === k ? "active" : ""}" onclick="finContaFilter='${k}';renderAll()">${v}</button>`).join("")}
@@ -3513,7 +3527,7 @@ function viewFinanceiro(){
       }).join("")}</div>` : ""}
     </div>` : ""}
 
-    <div class="section-title">Relatório financeiro</div>
+    <div class="section-title" id="fin-relatorio">Relatório financeiro</div>
     <div class="print-only" style="margin-bottom:14px">
       <h2 style="color:var(--navy)">Tá Conferido<span class="tcp-pro">Pro</span><span class="tcp-check" aria-hidden="true">✓</span> — Relatório financeiro</h2>
       <p>${esc(r.label)} · gerado em ${fmtDate(todayISO())}</p>
@@ -4562,7 +4576,7 @@ function viewAjustes(){
         Checkout automático (Mercado Pago) e tráfego do Umami já funcionam em teste.</p>
     </div>
 
-    <div class="card">
+    <div class="card" id="ajustes-backup">
       <div class="section-title" style="margin-top:0">Backup dos dados</div>
       <p style="color:var(--muted);font-size:14px;line-height:1.6">
         O backup guarda vendas, liberações, financeiro, documentos e ajustes em um arquivo JSON — <b>sem a sua senha
@@ -4630,7 +4644,7 @@ function viewAjustes(){
       <div class="form-actions"><button class="btn green" onclick="changePassword()">Trocar senha</button></div>
     </div>`}
 
-    <div class="card" style="margin-top:16px">
+    <div class="card" style="margin-top:16px" id="ajustes-limpeza">
       <div class="section-title" style="margin-top:0">Limpeza</div>
       <div class="form-actions" style="margin-top:0">
         ${temExemplo ? `<button class="btn blue" onclick="deleteExamples()">Apagar dados de exemplo</button>` : ""}
@@ -4798,7 +4812,14 @@ function wipeAll(){
    servidor, nunca mandamos email de cliente) e WhatsApp só com telefone
    + consentimento explícito, aguardando a Meta Cloud API/template
    aprovado (status aguardando_configuracao: registrado, não enviado).
-   Nada de disparo irregular. (v28) Cada ação do card "O que fazer agora"
+   Nada de disparo irregular. (v33) A pergunta opcional também aceita
+   comando direto resolvido no aparelho, sem consumir análise de IA:
+   "abrir venda de Mario", "liberação do Mario", "cadastrar cliente",
+   "contas a pagar de hoje" (total calculado aqui), "financeiro",
+   "empresas", "documentos", "tráfego", "ajustes" etc. — botão Ir ao
+   lado do campo, Enter e até o Analisar reconhecem o comando antes de
+   chamar a IA; pergunta de análise continua indo para a IA.
+   (v28) Cada ação do card "O que fazer agora"
    tem o botão Executar, que move a pendência: conclui o lembrete/tarefa
    correspondente (vencido ou de hoje), na cobrança copia a mensagem e
    abre o WhatsApp do telefone cadastrado na venda/liberação para o dono
@@ -4809,6 +4830,7 @@ function wipeAll(){
 let iaFoco = "resumo";
 let iaEstado = { carregando:false, analise:null, exemplo:false, erro:"", uso:null };
 let iaPergunta = "";
+let iaComandoResultado = null; // resposta de comando direto (v33), sem IA
 let iaPedidoLembrete = "";
 let iaDataLembrete = "", iaHoraLembrete = "", iaEmailLembrete = "";
 let iaCriandoLembrete = false;
@@ -5168,10 +5190,488 @@ async function iaFetch(corpo){
   return data;
 }
 
-async function analisarIA(){
+/* ===== comando direto na pergunta opcional (v33) =====
+   Interpretado no aparelho, sem chamar a Edge Function painel-ia:
+   não consome análise. Só reconhece comando claro de navegação/
+   consulta simples; pergunta de análise ("quem devo cobrar?",
+   "como está o financeiro?") devolve null e segue para a IA.
+   Nunca salva, libera, bloqueia, marca pago nem apaga: abre a tela/
+   cartão certo (com destaque), prepara o formulário (nome preenchido,
+   sem salvar) ou responde o total e oferece o botão Ir. */
+function iaNomeBonito(nome){
+  return String(nome || "").trim().split(/\s+/)
+    .map(w => w.length <= 2 ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+}
+function iaLimparNomeComando(bruto){
+  let nome = String(bruto || "").trim()
+    .replace(/^(o|a|os|as|um|uma|cliente|empresa)\s+/, "")
+    .replace(/\s+(por favor|pra mim|para mim|agora|ai|aqui|mesmo)$/, "")
+    .replace(/\s+(venda|liberacao|acesso|cadastro)$/, "").trim();
+  if(/^(nova|novo|todas|todos|vencidas?|pendentes?|pagas?|canceladas?|bloqueadas?|ativas?)$/.test(nome)) return "";
+  return nome;
+}
+/* Busca por nome (sem acento/caixa): exato > começa com > primeiro nome
+   > todas as palavras > pedaço de palavra. Devolve [{item, pontos}]
+   ordenado; empate no topo = quem chamou oferece as opções, sem chutar. */
+function iaBuscarPorNome(lista, campo, nome){
+  const alvo = iaTextoNormalizado(nome).trim();
+  if(alvo.length < 3) return [];
+  const palavrasAlvo = alvo.split(/\s+/).filter(Boolean);
+  return (lista || []).map(item => {
+    const nomeItem = iaTextoNormalizado(item && item[campo]).trim();
+    if(!nomeItem) return null;
+    const palavras = nomeItem.split(/[^a-z0-9]+/).filter(Boolean);
+    let pontos = 0;
+    if(nomeItem === alvo) pontos = 100;
+    else if(nomeItem.startsWith(alvo)) pontos = 90;
+    else if(palavras[0] === palavrasAlvo[0] && palavrasAlvo.length === 1) pontos = 80;
+    else if(palavrasAlvo.every(w => palavras.includes(w))) pontos = 70;
+    else if(palavrasAlvo.every(w => palavras.some(p => p.startsWith(w)))) pontos = 55;
+    else if(nomeItem.includes(alvo)) pontos = 50;
+    return pontos ? { item, pontos } : null;
+  }).filter(Boolean).sort((a,b) => b.pontos - a.pontos);
+}
+function iaTopoUnico(achados){
+  if(!achados.length) return null;
+  if(achados.length === 1 || achados[0].pontos > achados[1].pontos) return achados[0].item;
+  return null; // empate: oferecer opções
+}
+function iaRotuloVenda(s){
+  return "Venda de " + (s.cliente || "cliente") + " — " +
+    iaProdutoNome(s.produto) + " · " + fmtMoney(s.valor) +
+    (s.proximoVencimento ? " · vence " + fmtDate(s.proximoVencimento) : "") +
+    (s.exemplo ? " (exemplo)" : "");
+}
+function iaRotuloLiberacao(r){
+  return "Liberação de " + (r.empresa || "cliente") + " — " +
+    iaProdutoNome(r.produto) + " · " + (r.status === "bloqueado" ? "bloqueada" : "liberada") +
+    (r.validade ? " · validade " + fmtDate(r.validade) : "") +
+    (r.exemplo ? " (exemplo)" : "");
+}
+/* Total de contas (pagar/receber) calculado no aparelho. */
+function iaComandoContas(t, original){
+  const querPagar = /\b(pagar|pagamento|despesa|despesas)\b/.test(t);
+  const querReceber = /\b(receber|recebimento)\b/.test(t);
+  if(!querPagar && !querReceber && !/\bcontas?\b/.test(t)) return null;
+  const perguntaTotal = /\b(quanto|total|valor|soma|tenho|preciso)\b/.test(t) ||
+    /\b(hoje|amanha|vencid|semana|mes|aberto|abertas?)\b/.test(t);
+  const soAbrir = /^(abrir|abre|ir|mostrar|mostra|ver|entrar|acessar)\b/.test(t) && !perguntaTotal;
+  // Sem período dito, o total é o em aberto; "de hoje/do dia" limita ao dia.
+  let periodo = "aberto", periodoRotulo = "em aberto";
+  if(/\bvencid/.test(t)){ periodo = "vencidas"; periodoRotulo = "vencidas"; }
+  else if(/\bamanha\b/.test(t)){ periodo = "amanha"; periodoRotulo = "de amanhã"; }
+  else if(/\b(semana|7 dias|proximos dias)\b/.test(t)){ periodo = "semana"; periodoRotulo = "dos próximos 7 dias"; }
+  else if(/\b(mes|este mes|no mes)\b/.test(t)){ periodo = "mes"; periodoRotulo = "deste mês"; }
+  else if(/\b(hoje|do dia|no dia)\b/.test(t)){ periodo = "hoje"; periodoRotulo = "de hoje"; }
+  const noPeriodo = c => {
+    if(c.pagoEm || !c.vencimento) return false;
+    const dias = daysUntil(c.vencimento);
+    if(periodo === "hoje") return dias === 0;
+    if(periodo === "amanha") return dias === 1;
+    if(periodo === "vencidas") return dias < 0;
+    if(periodo === "semana") return dias >= 0 && dias <= 7;
+    if(periodo === "mes") return String(c.vencimento).slice(0,7) === todayISO().slice(0,7);
+    return true;
+  };
+  const filtro = querPagar && !querReceber ? "pagar"
+    : querReceber && !querPagar ? "receber"
+    : periodo === "vencidas" ? "vencidas" : "todas";
+  const destino = { acao:"ir", view:"financeiro", alvoId:"fin-contas",
+    preparar:{ finContaFilter:filtro },
+    rotulo:"Ir para Contas no Financeiro →",
+    mensagem:"Financeiro aberto nas contas " + periodoRotulo + "." };
+  if(soAbrir) return destino;
+  const contas = fin().contas.filter(noPeriodo);
+  const somaTipo = tipo => contas.filter(c => c.tipo === tipo)
+    .reduce((a,c) => a + (Number(c.valor) || 0), 0);
+  const qtdTipo = tipo => contas.filter(c => c.tipo === tipo).length;
+  // "quanto a receber" sem falar "contas" inclui venda pendente vencendo
+  // no período (é o a receber do Financeiro); "contas a receber" é só conta.
+  const incluiVendas = querReceber && !/\bcontas?\b/.test(t) && periodo !== "aberto";
+  const vendasPeriodo = incluiVendas ? db.data.sales.filter(s =>
+    s.status === "pendente" && s.proximoVencimento &&
+    noPeriodo({ vencimento:s.proximoVencimento, pagoEm:"" })) : [];
+  const totalVendas = vendasPeriodo.reduce((a,s) => a + (Number(s.valor) || 0), 0);
+  const partes = [];
+  if(querPagar || !querReceber)
+    partes.push({ rotulo:"Contas a pagar " + periodoRotulo, total:somaTipo("pagar"), qtd:qtdTipo("pagar") });
+  if(querReceber || !querPagar)
+    partes.push({ rotulo:"Contas a receber " + periodoRotulo,
+      total:somaTipo("receber") + totalVendas, qtd:qtdTipo("receber") + vendasPeriodo.length,
+      comVendas:vendasPeriodo.length > 0 });
+  const itens = contas
+    .filter(c => (!querPagar && !querReceber) ||
+      (querPagar && c.tipo === "pagar") || (querReceber && c.tipo === "receber"))
+    .slice().sort((a,b) => String(a.vencimento).localeCompare(String(b.vencimento)))
+    .slice(0, 5).map(c => (c.tipo === "pagar" ? "Pagar " : "Receber ") + fmtMoney(c.valor) +
+      " — " + (c.quem || c.descricao || "conta") + " · " + fmtDate(c.vencimento));
+  if(vendasPeriodo.length) itens.push(vendasPeriodo.length +
+    " venda(s) pendente(s) no período: " + fmtMoney(totalVendas) + ".");
+  const titulo = partes.map(p => p.rotulo).join(" e ");
+  const texto = partes.map(p => p.qtd
+      ? fmtMoney(p.total) + " em " + p.qtd + (p.comVendas ? " conta(s) e venda(s)."
+          : p.qtd === 1 ? " conta." : " contas.")
+      : "Nada " + periodoRotulo + " — " + fmtMoney(0) + ".").join(" ");
+  return { acao:"resposta", titulo, texto,
+    total:partes.length === 1 ? fmtMoney(partes[0].total) : "",
+    itens, opcoes:[destino] };
+}
+function iaComandoVendaPorNome(nome){
+  const achados = iaBuscarPorNome(db.data.sales, "cliente", nome);
+  const unico = iaTopoUnico(achados);
+  if(unico) return { acao:"venda", id:unico.id,
+    mensagem:"Venda de " + (unico.cliente || nome) + " aberta." };
+  if(achados.length) return { acao:"resposta",
+    titulo:"Qual venda de " + iaNomeBonito(nome) + "?",
+    texto:"Achei " + achados.length + " vendas com esse nome. Toque na certa:",
+    opcoes:achados.slice(0, 6).map(a => ({ acao:"venda", id:a.item.id, rotulo:iaRotuloVenda(a.item) })) };
+  return { acao:"resposta",
+    titulo:"Não achei venda de " + iaNomeBonito(nome),
+    texto:"Confira o nome ou cadastre a venda — o formulário abre com o nome preenchido, sem salvar nada.",
+    opcoes:[
+      { acao:"ir", view:"vendas", alvoId:"sale-form-card", focoId:"sale-cliente",
+        preparar:{ novaVenda:true, prefillCliente:iaNomeBonito(nome) },
+        rotulo:"Cadastrar venda de " + iaNomeBonito(nome) + " →" },
+      { acao:"ir", view:"vendas", alvoId:"vendas-lista", rotulo:"Ir para Vendas →" } ] };
+}
+function iaComandoLiberacaoPorNome(nome){
+  const achados = iaBuscarPorNome(db.data.releases, "empresa", nome);
+  const unico = iaTopoUnico(achados);
+  if(unico) return { acao:"liberacao", id:unico.id,
+    mensagem:"Liberação de " + (unico.empresa || nome) + " aberta." };
+  if(achados.length) return { acao:"resposta",
+    titulo:"Qual liberação de " + iaNomeBonito(nome) + "?",
+    texto:"Achei " + achados.length + " liberações com esse nome. Toque na certa:",
+    opcoes:achados.slice(0, 6).map(a => ({ acao:"liberacao", id:a.item.id, rotulo:iaRotuloLiberacao(a.item) })) };
+  const venda = iaTopoUnico(iaBuscarPorNome(db.data.sales, "cliente", nome));
+  if(venda) return { acao:"resposta",
+    titulo:(venda.cliente || iaNomeBonito(nome)) + " ainda não tem liberação",
+    texto:"A venda existe (" + iaProdutoNome(venda.produto) + " · " + fmtMoney(venda.valor) +
+      "). Posso deixar a liberação preparada na tela — quem gera é você, no botão Gerar liberação. Nada é liberado sozinho.",
+    opcoes:[
+      { acao:"liberar-venda", id:venda.id, rotulo:"Preparar liberação de " + iaNomeBonito(nome) + " →" },
+      { acao:"venda", id:venda.id, rotulo:iaRotuloVenda(venda) } ] };
+  return { acao:"resposta",
+    titulo:"Não achei liberação nem venda de " + iaNomeBonito(nome),
+    texto:"A liberação nasce de uma venda já cadastrada. Cadastre a venda primeiro — o formulário abre com o nome preenchido, sem salvar nada.",
+    opcoes:[
+      { acao:"ir", view:"vendas", alvoId:"sale-form-card", focoId:"sale-cliente",
+        preparar:{ novaVenda:true, prefillCliente:iaNomeBonito(nome) },
+        rotulo:"Cadastrar venda de " + iaNomeBonito(nome) + " →" },
+      { acao:"ir", view:"liberacoes", alvoId:"liberacao-nova", rotulo:"Ir para Liberações →" } ] };
+}
+function iaInterpretarComando(textoOriginal){
+  const bruto = String(textoOriginal || "").trim();
+  if(!bruto) return null;
+  const t = iaTextoNormalizado(bruto).replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+  if(!t) return null;
+  const nav = /^(abrir|abre|ir|mostrar|mostra|ver|entrar|acessar|quero|me leva|leva|navegar|buscar|busca|procurar|procura|onde esta|onde fica|cade)\b/.test(t);
+  const curto = t.split(" ").length <= 5;
+  // 1) contas/total: consulta simples resolvida no aparelho.
+  if(/\bcontas?\s+a\s+(pagar|receber)\b/.test(t) ||
+     (/\b(pagar|receber)\b/.test(t) &&
+      /\b(quanto|total|hoje|amanha|vencid|semana|mes|aberto|abertas?|contas?)\b/.test(t)) ||
+     (/\bcontas?\b/.test(t) && /\b(hoje|amanha|vencid|semana|mes|aberto|abertas?)\b/.test(t)) ||
+     (nav && curto && /\bcontas\b/.test(t))){
+    const contas = iaComandoContas(t, bruto);
+    if(contas) return contas;
+  }
+  // Pergunta de análise não é comando: vai para a IA.
+  if(/^(quem|qual|quais|como|por ?que|o que|analis|avalie|compare|devo|vale|estrategia|me ajuda|ajuda)\b/.test(t) &&
+     !nav) return null;
+  let m;
+  // 2) venda/liberação/cliente pelo nome.
+  if((m = t.match(/\b(?:venda|compra|pedido)\s+(?:de|do|da|para|cliente)\s+(.+)$/)) ||
+     (m = t.match(/^(?:abrir|abre|mostrar|mostra|ver|buscar|busca|procurar|procura|onde esta|onde fica|cade)\s+(?:a\s+)?venda\s+(.+)$/))){
+    const nome = iaLimparNomeComando(m[1]);
+    if(nome) return iaComandoVendaPorNome(nome);
+  }
+  if((m = t.match(/\b(?:liberacao|acesso)\s+(?:de|do|da|para|cliente)\s+(.+)$/)) ||
+     (m = t.match(/\bliberar\s+(?:o\s+)?acesso\s+(?:de|do|da|para)\s+(.+)$/)) ||
+     (m = t.match(/^(?:abrir|abre|mostrar|mostra|ver|buscar|busca|procurar|procura|onde esta|onde fica|cade)\s+(?:a\s+)?(?:liberacao|acesso)\s+(.+)$/))){
+    const nome = iaLimparNomeComando(m[1]);
+    if(nome) return iaComandoLiberacaoPorNome(nome);
+  }
+  if((m = t.match(/\bempresa\s+(?:de|do|da)\s+(.+)$/)) && nav){
+    const nome = iaLimparNomeComando(m[1]);
+    if(nome && iaBuscarPorNome(db.data.releases, "empresa", nome).length)
+      return iaComandoLiberacaoPorNome(nome);
+    return { acao:"ir", view:"empresas", mensagem:"Empresas do ContemplaPro abertas." };
+  }
+  // 3) cadastros: abre o formulário certo, nome preenchido, sem salvar.
+  if(/\b(nova|novo|cadastrar|cadastro|criar|adicionar|registrar|lancar)\b/.test(t)){
+    if(/\bliberacao\b|\bliberar\b/.test(t)){
+      const nome = iaLimparNomeComando((t.match(/(?:liberacao|liberar(?:\s+acesso)?)\s+(?:de|do|da|para)?\s*(.*)$/) || [])[1]);
+      if(nome) return iaComandoLiberacaoPorNome(nome);
+      return { acao:"ir", view:"liberacoes", alvoId:"liberacao-nova",
+        preparar:{ novaLiberacao:true }, mensagem:"Nova liberação: escolha a venda já cadastrada." };
+    }
+    if(/\b(proposta|contrato|documento)\b/.test(t)){
+      const tipo = /\bcontrato\b/.test(t) ? "contrato" : "proposta";
+      const nome = iaLimparNomeComando((t.match(/(?:proposta|contrato|documento)\s+(?:de|do|da|para)\s+(.+)$/) || [])[1]);
+      return { acao:"ir", view:"documentos", focoId:"doc-cliente",
+        preparar:{ docTipo:tipo, prefillDocCliente:nome ? iaNomeBonito(nome) : "" },
+        mensagem:(tipo === "contrato" ? "Contrato" : "Proposta") + " aberta em Documentos." };
+    }
+    if(/\bbanco\b/.test(t))
+      return { acao:"ir", view:"financeiro", alvoId:"fin-painel-bancos", focoId:"fin-banco-nome",
+        preparar:{ novoBanco:true }, mensagem:"Cadastro de bancos aberto no Financeiro." };
+    if(/\bconta\b|\blancamento\b/.test(t))
+      return { acao:"ir", view:"financeiro", alvoId:"fin-painel-lancamento", focoId:"fin-quem",
+        preparar:{ novaConta:true }, mensagem:"Lançamento manual aberto: conta a pagar/receber." };
+    if(/\blembrete\b/.test(t)) return { acao:"foco-lembrete" };
+    if(/\b(venda|cliente)\b/.test(t) || /^(cadastrar|cadastro|criar|adicionar|registrar)\s+\S+/.test(t)){
+      const nome = iaLimparNomeComando((t.match(/(?:venda|cliente)\s+(?:de|do|da|para)?\s*(.*)$/) || [])[1] ||
+        (t.match(/^(?:cadastrar|cadastro|criar|adicionar|registrar)\s+(.+)$/) || [])[1]);
+      return { acao:"ir", view:"vendas", alvoId:"sale-form-card", focoId:"sale-cliente",
+        preparar:{ novaVenda:true, prefillCliente:nome ? iaNomeBonito(nome) : "" },
+        mensagem:"Cadastro de venda aberto" + (nome ? " com o nome preenchido — confira e salve você." : ".") };
+    }
+  }
+  if(/\bliberar\b/.test(t) && nav){
+    const nome = iaLimparNomeComando((t.match(/\bliberar\s+(?:o\s+)?(?:acesso\s+)?(?:de|do|da|para)?\s*(.+)$/) || [])[1]);
+    if(nome) return iaComandoLiberacaoPorNome(nome);
+  }
+  // 4) cliente pelo nome, sem dizer venda/liberação.
+  if((m = t.match(/\bcliente\s+(.+)$/)) && (nav || curto)){
+    const nome = iaLimparNomeComando(m[1]);
+    if(nome){
+      const vendas = iaBuscarPorNome(db.data.sales, "cliente", nome);
+      const liberacoes = iaBuscarPorNome(db.data.releases, "empresa", nome);
+      if(vendas.length && liberacoes.length) return { acao:"resposta",
+        titulo:"O que abrir de " + iaNomeBonito(nome) + "?",
+        texto:"Achei venda e liberação com esse nome:",
+        opcoes:[{ acao:"venda", id:vendas[0].item.id, rotulo:iaRotuloVenda(vendas[0].item) },
+                { acao:"liberacao", id:liberacoes[0].item.id, rotulo:iaRotuloLiberacao(liberacoes[0].item) }] };
+      if(vendas.length) return iaComandoVendaPorNome(nome);
+      if(liberacoes.length) return iaComandoLiberacaoPorNome(nome);
+      return iaComandoVendaPorNome(nome); // resposta honesta + cadastro
+    }
+  }
+  // 5) telas do painel (nome curto ou com verbo de navegação).
+  if(nav || curto){
+    if(/\b(conciliacao|extrato|ofx)\b/.test(t))
+      return { acao:"ir", view:"financeiro", alvoId:"fin-conciliacao", mensagem:"Conciliação bancária aberta." };
+    if(/\bbancos?\b/.test(t))
+      return { acao:"ir", view:"financeiro", alvoId:"fin-painel-bancos", mensagem:"Cadastro de bancos aberto." };
+    if(/\blancamentos?\b/.test(t))
+      return { acao:"ir", view:"financeiro", alvoId:"fin-painel-lancamento", mensagem:"Lançamento bancário aberto." };
+    if(/\brelatorio financeiro\b/.test(t))
+      return { acao:"ir", view:"financeiro", alvoId:"fin-relatorio", mensagem:"Relatório financeiro aberto." };
+    if(/\bfinanceiro\b|\bfinancas\b|\bcaixa\b/.test(t))
+      return { acao:"ir", view:"financeiro", mensagem:"Financeiro aberto." };
+    if(/\bvendas?\b/.test(t)){
+      if(/\blink\b|\bcheckout\b|\bpagamento\b/.test(t))
+        return { acao:"ir", view:"vendas", mensagem:"Vendas aberto no gerar link de pagamento." };
+      const filtro = /\bvencidas?\b/.test(t) ? "vencido" : /\bpendentes?\b/.test(t) ? "pendente"
+        : /\bpagas?\b/.test(t) ? "pago" : /\brecorrencias?\b/.test(t) ? "recorrencia"
+        : /\bcanceladas?\b/.test(t) ? "cancelado" : "todas";
+      return { acao:"ir", view:"vendas", alvoId:"vendas-lista",
+        preparar:{ saleFilter:filtro }, mensagem:"Vendas abertas." };
+    }
+    if(/\bliberacoes\b|\bliberacao\b|\bacessos?\b|\bcredenciais\b/.test(t))
+      return { acao:"ir", view:"liberacoes", mensagem:"Liberações abertas." };
+    if(/\bempresas?\b/.test(t)){
+      const filtro = /\bbloqueadas?\b/.test(t) ? "bloqueadas" : /\bativas?\b/.test(t) ? "ativas" : "todas";
+      return { acao:"ir", view:"empresas", preparar:{ empresasFilter:filtro },
+        mensagem:"Empresas do ContemplaPro abertas." };
+    }
+    if(/\bdocumentos?\b|\bproposta\b|\bcontrato\b/.test(t)){
+      const tipo = /\bcontrato\b/.test(t) ? "contrato" : /\bproposta\b/.test(t) ? "proposta" : "";
+      const nome = iaLimparNomeComando((t.match(/(?:proposta|contrato|documento)\s+(?:de|do|da|para)\s+(.+)$/) || [])[1]);
+      return { acao:"ir", view:"documentos", focoId:"doc-cliente",
+        preparar:{ docTipo:tipo, prefillDocCliente:nome ? iaNomeBonito(nome) : "" },
+        mensagem:"Documentos abertos." };
+    }
+    if(/\btrafego\b|\bvisitas?\b|\bvisitantes\b|\bumami\b/.test(t))
+      return { acao:"ir", view:"trafego", mensagem:"Tráfego do site aberto." };
+    if(/\bsite\b/.test(t))
+      return { acao:"url", url:"https://taconferidopro.com.br",
+        mensagem:"Site da empresa aberto em outra aba." };
+    if(/\brelatorios?\b/.test(t)){
+      const periodo = /\bano\b/.test(t) ? "ano" : /\b30 dias\b/.test(t) ? "30d"
+        : /\btudo\b|\btodo\b/.test(t) ? "tudo" : "mes";
+      return { acao:"ir", view:"relatorio", preparar:{ reportPeriod:periodo },
+        mensagem:"Relatório de vendas aberto." };
+    }
+    if(/\bbackup\b/.test(t))
+      return { acao:"ir", view:"ajustes", alvoId:"ajustes-backup", mensagem:"Backup aberto em Ajustes." };
+    if(/\blimpeza\b|\bapagar exemplos?\b/.test(t))
+      return { acao:"ir", view:"ajustes", alvoId:"ajustes-limpeza", mensagem:"Limpeza aberta em Ajustes." };
+    if(/\bajustes?\b|\bconfiguracoes\b|\bconfig\b|\bsenha\b/.test(t))
+      return { acao:"ir", view:"ajustes", mensagem:"Ajustes abertos." };
+    if(/\bresumo\b|\binicio\b|\bhome\b/.test(t))
+      return { acao:"ir", view:"resumo", mensagem:"Resumo aberto." };
+    if(/\blembretes?\b|\balertas?\b|\bagentes?\b/.test(t))
+      return { acao:"foco-lembrete" };
+  }
+  // 6) "abrir Mario": nome de cliente conhecido, sem dizer a tela.
+  if(nav){
+    const nome = iaLimparNomeComando(t.replace(/^(abrir|abre|mostrar|mostra|ver|buscar|busca|procurar|procura|onde esta|onde fica|cade)\s+(o\s+|a\s+)?/, ""));
+    if(nome && nome.split(" ").length <= 4){
+      const vendas = iaBuscarPorNome(db.data.sales, "cliente", nome);
+      const liberacoes = iaBuscarPorNome(db.data.releases, "empresa", nome);
+      if(vendas.length && liberacoes.length) return { acao:"resposta",
+        titulo:"O que abrir de " + iaNomeBonito(nome) + "?",
+        texto:"Achei venda e liberação com esse nome:",
+        opcoes:[{ acao:"venda", id:vendas[0].item.id, rotulo:iaRotuloVenda(vendas[0].item) },
+                { acao:"liberacao", id:liberacoes[0].item.id, rotulo:iaRotuloLiberacao(liberacoes[0].item) }] };
+      if(vendas.length) return iaComandoVendaPorNome(nome);
+      if(liberacoes.length) return iaComandoLiberacaoPorNome(nome);
+    }
+  }
+  return null;
+}
+function iaDestacarDestino(alvoId, focoId){
+  setTimeout(() => {
+    const alvo = alvoId ? document.getElementById(alvoId) : null;
+    if(alvo){
+      alvo.scrollIntoView({ behavior:"smooth", block:"center" });
+      alvo.classList.add("ia-destino");
+      setTimeout(() => alvo.classList.remove("ia-destino"), 2600);
+    }
+    if(focoId){
+      const campo = document.getElementById(focoId);
+      if(campo) setTimeout(() => campo.focus({ preventScroll:true }), alvo ? 450 : 0);
+    }
+  }, 90);
+}
+function iaExecutarComando(comando){
+  if(!comando) return false;
+  if(comando.acao === "resposta"){
+    iaComandoResultado = comando;
+    renderIA();
+    requestAnimationFrame(() => {
+      const panel = document.getElementById("ia-panel");
+      const alvo = document.getElementById("ia-comando-resultado");
+      if(panel && alvo){
+        const topo = alvo.getBoundingClientRect().top -
+          panel.getBoundingClientRect().top + panel.scrollTop;
+        panel.scrollTo({ top:Math.max(0, topo - 118), behavior:"smooth" });
+      }
+    });
+    return true;
+  }
+  if(comando.acao === "analisar"){ analisarIA(true); return true; }
+  if(comando.acao === "foco-lembrete"){
+    iaComandoResultado = null;
+    renderIA("ia-agentes");
+    setTimeout(() => document.getElementById("ia-lembrete")?.focus({ preventScroll:true }), 350);
+    return true;
+  }
+  iaComandoResultado = null;
+  fecharIA();
+  if(comando.acao === "url"){
+    window.open(comando.url, "_blank", "noopener");
+    toast(comando.mensagem || "Aberto em outra aba.");
+    return true;
+  }
+  if(comando.acao === "venda"){
+    saleFilter = "todas";
+    openDetails.add(comando.id);
+    go("vendas");
+    iaDestacarDestino("sale-" + comando.id);
+    toast(comando.mensagem || "Venda aberta.");
+    return true;
+  }
+  if(comando.acao === "liberacao"){
+    openDetails.add(comando.id);
+    go("liberacoes");
+    iaDestacarDestino("release-" + comando.id);
+    toast(comando.mensagem || "Liberação aberta.");
+    return true;
+  }
+  if(comando.acao === "liberar-venda"){
+    releaseAccess(comando.id); // só prepara a tela; gerar continua manual
+    iaDestacarDestino("liberacao-nova");
+    toast("Liberação preparada: confira e toque em Gerar liberação. Nada foi liberado ainda.");
+    return true;
+  }
+  if(comando.acao === "ir"){
+    const p = comando.preparar || {};
+    if(p.saleFilter) saleFilter = p.saleFilter;
+    if(p.finContaFilter) finContaFilter = p.finContaFilter;
+    if(p.empresasFilter) empresasFilter = p.empresasFilter;
+    if(p.reportPeriod) reportPeriod = p.reportPeriod;
+    if(p.novaVenda) editingSaleId = null;
+    if(p.novaLiberacao){ pendingReleaseSaleId = null; editingReleaseId = null; }
+    if(p.novaConta){ finOrigem = "manual"; editingContaId = null; editingExtratoId = null; }
+    if(p.novoBanco) editingBancoId = null;
+    if(p.docTipo && p.docTipo !== docTipo){ docTipo = p.docTipo; editingDocId = null; }
+    if(p.prefillDocCliente && !editingDocId && !docAtual().cliente){
+      docAtual().cliente = p.prefillDocCliente;
+      docTexto = docGerarTexto(docTipo, docAtual());
+    }
+    go(comando.view);
+    if(p.prefillCliente) setTimeout(() => {
+      const campo = document.getElementById("sale-cliente");
+      if(campo && !campo.value) campo.value = p.prefillCliente;
+    }, 60);
+    iaDestacarDestino(comando.alvoId, comando.focoId);
+    if(comando.mensagem) toast(comando.mensagem);
+    return true;
+  }
+  return false;
+}
+/* Botão Ir: comando direto, sem consumir IA. Se não reconhecer, avisa e
+   oferece analisar com IA — nunca chama a IA escondido pelo botão Ir. */
+function iaComandoDireto(){
+  const campo = document.getElementById("ia-pergunta");
+  iaPergunta = campo ? campo.value.trim() : iaPergunta;
+  if(!iaPergunta){
+    toast("Escreva um comando: abrir venda de Mario, contas a pagar de hoje, financeiro…");
+    if(campo) campo.focus();
+    return;
+  }
+  const comando = iaInterpretarComando(iaPergunta);
+  if(comando){ iaExecutarComando(comando); return; }
+  iaComandoResultado = { acao:"resposta",
+    titulo:"Isso não é um comando direto que eu conheça",
+    texto:"Comando direto abre tela ou responde conta simples, sem consumir IA: " +
+      "“abrir venda de Mario”, “liberação do Mario”, “cadastrar cliente”, " +
+      "“contas a pagar de hoje”, “financeiro”, “empresas”, “documentos”, " +
+      "“tráfego”, “ajustes”. Para analisar a sua pergunta, toque abaixo.",
+    opcoes:[{ acao:"analisar", rotulo:"✨ Analisar com IA" }] };
+  iaExecutarComando(iaComandoResultado);
+}
+function iaExecutarOpcaoComando(indice){
+  const opcao = iaComandoResultado && (iaComandoResultado.opcoes || [])[indice];
+  if(opcao) iaExecutarComando(opcao);
+}
+function iaPerguntaEnter(){
+  const campo = document.getElementById("ia-pergunta");
+  iaPergunta = campo ? campo.value.trim() : iaPergunta;
+  const comando = iaPergunta ? iaInterpretarComando(iaPergunta) : null;
+  if(comando) iaExecutarComando(comando);
+  else analisarIA();
+}
+function iaCardComando(){
+  const r = iaComandoResultado;
+  if(!r) return "";
+  return `<div class="ia-card comando" id="ia-comando-resultado"><h4>${esc(r.titulo || "Comando direto")}</h4>` +
+    (r.total ? `<div class="ia-comando-total">${esc(r.total)}</div>` : "") +
+    (r.texto ? `<p>${esc(r.texto)}</p>` : "") +
+    (r.itens && r.itens.length
+      ? `<ul class="ia-comando-itens">${r.itens.map(i => `<li>${esc(i)}</li>`).join("")}</ul>` : "") +
+    ((r.opcoes || []).length ? `<div class="ia-comando-opcoes">` +
+      r.opcoes.map((op, i) =>
+        `<button class="ia-executar" onclick="iaExecutarOpcaoComando(${i})">${esc(op.rotulo || "Ir →")}</button>`).join("") +
+      `</div>` : "") +
+    `<small class="ia-acoes-nota">Resolvido no aparelho, sem consumir análise de IA.</small></div>`;
+}
+
+async function analisarIA(forcarIA){
   if(iaEstado.carregando) return;
   const campo = document.getElementById("ia-pergunta");
   iaPergunta = campo ? campo.value.trim() : iaPergunta;
+  // Comando direto (v33) resolve no aparelho e não consome análise,
+  // mesmo tocando em Analisar com IA. forcarIA vem do botão de análise
+  // do card de comando não reconhecido.
+  if(!forcarIA && iaPergunta){
+    const comando = iaInterpretarComando(iaPergunta);
+    if(comando){ iaExecutarComando(comando); return; }
+  }
+  iaComandoResultado = null;
   iaEstado = { carregando:true, analise:null, exemplo:false, erro:"", uso:iaEstado.uso };
   renderIA();
   const retrato = iaRetrato();
@@ -5733,9 +6233,17 @@ function renderIA(rolarPara){
       <div class="ia-focos">
         ${focos.map(([id,label])=>`<button class="ia-foco ${iaFoco===id?"active":""}" onclick="iaFoco='${id}';renderIA()">${label}</button>`).join("")}
       </div>
-      <input class="ia-input" id="ia-pergunta" placeholder="Pergunta (opcional): quem devo cobrar primeiro?"
-        value="${esc(iaPergunta)}" oninput="iaPergunta=this.value"
-        onkeydown="if(event.key==='Enter')analisarIA()">
+      <div class="ia-pergunta-row">
+        <input class="ia-input" id="ia-pergunta" placeholder="Pergunta ou comando (opcional): abrir venda de Mario"
+          value="${esc(iaPergunta)}" oninput="iaPergunta=this.value"
+          onkeydown="if(event.key==='Enter')iaPerguntaEnter()">
+        <button class="ia-ir" onclick="iaComandoDireto()" title="Executar comando direto, sem consumir IA">Ir →</button>
+      </div>
+      <small class="ia-comando-dica"><b>Comando direto no Ir, sem consumir IA:</b>
+        “abrir venda de Mario”, “liberação do Mario”, “cadastrar cliente”,
+        “contas a pagar de hoje”, “financeiro”, “empresas”, “documentos”,
+        “tráfego”, “ajustes”. Pergunta de análise: toque em Analisar com IA.</small>
+      ${iaCardComando()}
       <button class="ia-analisar" onclick="analisarIA()" ${iaEstado.carregando?"disabled":""}>
         <span class="ia-spark">✨</span> ${iaEstado.carregando ? "Analisando…" : "Analisar com IA"}</button>
       ${cloudMode ? "" : `<div class="ia-exemplo"><b>Modo local:</b> a análise abaixo é de exemplo, por regras.

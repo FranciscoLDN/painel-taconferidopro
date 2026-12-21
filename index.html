@@ -4779,7 +4779,7 @@ async function analisarIA(){
     iaEstado = { carregando:false, analise:null, exemplo:false,
       erro:e.message || "A IA não respondeu agora.", uso:iaEstado.uso };
   }
-  renderIA();
+  renderIA("ia-resultado");
 }
 
 /* Agente lembrete: entende hoje/amanhã/depois de amanhã/daqui a X dias/
@@ -4899,7 +4899,7 @@ async function criarLembreteIA(){
   const quando = fmtDate(parsed.data) + (parsed.hora ? " às " + parsed.hora : "");
   if(!cloudMode || (!canalEmail && !canalWhatsapp)){
     toast("Lembrete criado para " + quando + ".");
-    renderIA();
+    renderIA("ia-lembretes-info");
     return;
   }
   iaCriandoLembrete = true;
@@ -4943,7 +4943,7 @@ async function criarLembreteIA(){
   }finally{
     iaCriandoLembrete = false;
     atualizarBotaoIA();
-    renderIA();
+    renderIA("ia-lembretes-info");
   }
 }
 function concluirLembreteIA(id){
@@ -4968,7 +4968,13 @@ function iaCardLista(classe, titulo, itens){
   return `<div class="ia-card ${classe}"><h4>${titulo}</h4><ul>` +
     itens.map(i => `<li>${esc(i)}</li>`).join("") + `</ul></div>`;
 }
-function renderIA(){
+function iaRolarPara(id){
+  requestAnimationFrame(() => {
+    const alvo = document.getElementById(id);
+    if(alvo) alvo.scrollIntoView({ behavior:"smooth", block:"start" });
+  });
+}
+function renderIA(rolarPara){
   const panel = document.getElementById("ia-panel");
   if(!panel) return;
   const focos = [["resumo","Resumo do dia"],["vendas","Vendas e liberações"],
@@ -4995,8 +5001,8 @@ function renderIA(){
         <span class="ia-spark">✨</span> ${iaEstado.carregando ? "Analisando…" : "Analisar com IA"}</button>
       ${cloudMode ? "" : `<div class="ia-exemplo"><b>Modo local:</b> a análise abaixo é de exemplo, por regras.
         Entre com email na nuvem para a IA de verdade (a chave fica só nos Secrets do Supabase).</div>`}
-      ${iaEstado.erro ? `<div class="ia-erro">${esc(iaEstado.erro)}</div>` : ""}
-      ${a ? `
+      ${iaEstado.erro ? `<div class="ia-erro" id="ia-resultado">${esc(iaEstado.erro)}</div>` : ""}
+      ${a ? `<div id="ia-resultado">
         ${iaEstado.exemplo && cloudMode ? `<div class="ia-exemplo"><b>Resposta de exemplo</b> (modo teste ligado no servidor, sem custo).</div>` : ""}
         ${a.resumo ? `<div class="ia-card resumo"><h4>Resumo</h4>${esc(a.resumo)}</div>` : ""}
         ${iaCardLista("alertas","Alertas",a.alertas)}
@@ -5005,9 +5011,9 @@ function renderIA(){
         ${a.cobranca ? `<div class="ia-card acoes"><h4>Cobrança sugerida</h4>
           <p>${esc(a.cobranca)}</p>
           <div class="form-actions"><button class="btn green small" onclick="copyText(${JSON.stringify(a.cobranca).replace(/"/g,"&quot;")},'Cobrança copiada.')">Copiar cobrança</button></div></div>` : ""}
-      ` : ""}
+      </div>` : ""}
       ${iaEstado.uso ? `<div class="ia-uso">IA do painel neste mês: ${iaEstado.uso.usadas} de ${iaEstado.uso.limite} análises (${iaEstado.uso.restantes} restantes)</div>` : ""}
-      <div class="ia-agentes">
+      <div class="ia-agentes" id="ia-agentes">
         <h4>🤖 Agentes de acompanhamento</h4>
         <p>Peça um lembrete do seu jeito — ele fica salvo, sincroniza na nuvem e vira alerta aqui e no botão IA. Com o aviso automático ligado, ele também chega no seu email na data e hora pedidas. O WhatsApp dos alertas continua pronto para você conferir e enviar, um a um: nada de disparo irregular.</p>
         <input class="ia-input" id="ia-lembrete" placeholder="O que lembrar — ex.: ligar para Maria"
@@ -5047,7 +5053,7 @@ function renderIA(){
           ${cloudMode ? "" : `<small class="ia-auto-aviso"><b>Modo local:</b> o aviso automático fica desligado — entre com email na nuvem para ativar. Aqui o lembrete fica só neste aparelho.</small>`}
         </div>
         <button class="ia-analisar" onclick="criarLembreteIA()" ${iaCriandoLembrete ? "disabled" : ""}>${iaCriandoLembrete ? "Criando lembrete…" : "Criar lembrete"}</button>
-        ${alertas.length ? `<h4 style="margin-top:18px">Alertas agora (${alertas.length})</h4>` +
+        <div id="ia-lembretes-info">${alertas.length ? `<h4 style="margin-top:18px">Alertas agora (${alertas.length})</h4>` +
           alertas.map(al => {
             const link = al.contato && al.mensagem ? waLink(al.contato, al.mensagem) : "";
             return `<div class="ia-alerta"><div class="grow"><b>${esc(al.titulo)}</b>
@@ -5061,9 +5067,10 @@ function renderIA(){
             <small>${fmtDate(l.data)}${l.hora ? " às " + esc(l.hora) : ""}${l.cliente ? " · " + esc(l.cliente) : ""}${iaStatusAutomatico(l) ? "<br>" + esc(iaStatusAutomatico(l)) : ""}</small></div>
             <button class="ia-done" onclick="concluirLembreteIA('${l.id}')">Concluir</button>
             <button class="ia-done" style="background:var(--red-bg);color:var(--red)" onclick="excluirLembreteIA('${l.id}')">Excluir</button>
-          </div>`).join("") : ""}
+          </div>`).join("") : ""}</div>
       </div>
     </div>`;
+  if(rolarPara) iaRolarPara(rolarPara);
 }
 function abrirIA(){
   document.getElementById("ia-bg").classList.add("open");

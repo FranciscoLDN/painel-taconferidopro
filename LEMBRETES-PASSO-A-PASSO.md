@@ -1,6 +1,6 @@
 # Lembrete automático por email (+ WhatsApp oficial preparado)
 
-ContemplaPro **v84** e Painel **v22**, mesmo backend (mesmo projeto Supabase).
+ContemplaPro **v87** e Painel **v24** (campos data/horário/email/WhatsApp; base v84/v22), mesmo backend (mesmo projeto Supabase).
 
 Como ficou:
 
@@ -114,3 +114,19 @@ Pré-requisitos da Meta (não é só ligar uma chave):
   Causas comuns: segredo do Vault diferente do Secret (passo 3),
   Verify JWT ligado por engano (passo 4), spam.
 - WhatsApp não chegou → esperado até a seção acima ser concluída.
+
+## Campos do lembrete (v87/v24)
+
+Na tela: **O que lembrar**, **Data**, **Horário**, **Email do aviso** e
+**WhatsApp do aviso**. Data/horário preenchidos valem mais que o texto;
+em branco, vale o texto ("amanhã às 9h"; sem hora = 09:00). Email em
+branco = email de login; preenchido, o aviso vai para ele (servidor
+valida o formato). Data/hora já passada é recusada na tela.
+
+⚠️ Diagnóstico 2026-12-20 21:33: o erro "Failed to send a request to
+the Edge Function" era porque a função `lembretes-automaticos` **ainda
+não existe** no Supabase (conferido: 404; `painel-ia` e
+`analisar-simulacao-ia` existem). Criar com nome exato
+`lembretes-automaticos` (sem hífen no começo/fim), colar
+`supabase/funcoes-para-colar/lembretes-automaticos.ts`, **Verify JWT
+DESLIGADO**, Deploy — além do SQL (passo 2) e do segredo (passo 3).

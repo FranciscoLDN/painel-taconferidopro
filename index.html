@@ -305,6 +305,9 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
 /* Padrão logo Tá ConferidoPro: Pro + check verdes */
 .tcp-pro{color:#00a85c !important;display:inline !important}
 .tcp-check{color:#17c964 !important;font-weight:900;margin-left:1px;display:inline !important}
+.ia-campos{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.ia-campos label{display:grid;gap:4px;font-weight:700}
+.ia-campo-largo{grid-column:1/-1}
 </style>
 </head>
 <body>
@@ -4499,6 +4502,7 @@ let iaFoco = "resumo";
 let iaEstado = { carregando:false, analise:null, exemplo:false, erro:"", uso:null };
 let iaPergunta = "";
 let iaPedidoLembrete = "";
+let iaDataLembrete = "", iaHoraLembrete = "", iaEmailLembrete = "";
 let iaCriandoLembrete = false;
 
 function iaLembretes(){ return normalizarLembretes(db.data.settings && db.data.settings.lembretes); }
@@ -4821,6 +4825,7 @@ function iaParseLembrete(textoOriginal){
     .replace(/\b\d{1,2}\/\d{1,2}(\/\d{2,4})?\b/g, "")
     .replace(/(domingo|segunda|terça|terca|quarta|quinta|sexta|sábado|sabado)(-feira)?/gi, "")
     .replace(/(às|as)?\s*\d{1,2}(:\d{2})?\s*h(oras?)?\b/gi, "")
+    .replace(/\b(no|pelo|via)?\s*e-?mail\s+[^\s@]+@[^\s@]+\.[^\s@]{2,}/gi, "")
     .replace(/\s+/g, " ").replace(/^[\s,.-]+|[\s,.-]+$/g, "").replace(/^de\s+/i, "").trim();
   if(!textoLimpo) textoLimpo = original;
   textoLimpo = textoLimpo.charAt(0).toUpperCase() + textoLimpo.slice(1);
@@ -4843,7 +4848,21 @@ async function criarLembreteIA(){
   const campo = document.getElementById("ia-lembrete");
   iaPedidoLembrete = campo ? campo.value.trim() : iaPedidoLembrete;
   const parsed = iaParseLembrete(iaPedidoLembrete);
-  if(!parsed){ toast("Escreva o lembrete, ex.: me lembra amanhã às 9h de ligar para Maria."); return; }
+  if(!parsed){ toast("Escreva o lembrete, ex.: ligar para Maria."); return; }
+  const campoData = document.getElementById("ia-lembrete-data");
+  const campoHora = document.getElementById("ia-lembrete-hora");
+  const campoEmailDestino = document.getElementById("ia-lembrete-email");
+  iaDataLembrete = campoData ? campoData.value : iaDataLembrete;
+  iaHoraLembrete = campoHora ? campoHora.value : iaHoraLembrete;
+  iaEmailLembrete = campoEmailDestino ? campoEmailDestino.value.trim().toLowerCase() : iaEmailLembrete;
+  if(iaDataLembrete) parsed.data = iaDataLembrete;
+  if(iaHoraLembrete) parsed.hora = iaHoraLembrete;
+  if(iaEmailLembrete && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(iaEmailLembrete)){
+    toast("Confira o email do aviso: formato inválido."); return;
+  }
+  if(cloudMode && new Date(parsed.data + "T" + (parsed.hora || "09:00") + ":00-03:00").getTime() <= Date.now()){
+    toast("Essa data/hora já passou. Escolha um horário futuro para o aviso automático."); return;
+  }
   // Canais do aviso automático (v22): no modo local ficam desligados.
   const pref = iaPreferenciaAutomatica();
   const campoEmail = document.getElementById("ia-auto-email");
@@ -4892,7 +4911,7 @@ async function criarLembreteIA(){
       acao:"criar", origem:"painel", titulo:parsed.texto,
       detalhe:parsed.cliente ? "Cliente citado: " + parsed.cliente : "",
       clienteNome:parsed.cliente || "", enviarEm,
-      canalEmail, canalWhatsapp,
+      canalEmail, emailDestino:iaEmailLembrete, canalWhatsapp,
       telefoneWhatsapp:canalWhatsapp ? "55" + telefoneWhatsapp : "",
       consentimentoWhatsapp:canalWhatsapp ? consentimentoWhatsapp : false
     });
@@ -4991,9 +5010,24 @@ function renderIA(){
       <div class="ia-agentes">
         <h4>🤖 Agentes de acompanhamento</h4>
         <p>Peça um lembrete do seu jeito — ele fica salvo, sincroniza na nuvem e vira alerta aqui e no botão IA. Com o aviso automático ligado, ele também chega no seu email na data e hora pedidas. O WhatsApp dos alertas continua pronto para você conferir e enviar, um a um: nada de disparo irregular.</p>
-        <input class="ia-input" id="ia-lembrete" placeholder="Ex.: me lembra amanhã às 9h de ligar para Maria"
+        <input class="ia-input" id="ia-lembrete" placeholder="O que lembrar — ex.: ligar para Maria"
           value="${esc(iaPedidoLembrete)}" oninput="iaPedidoLembrete=this.value"
           onkeydown="if(event.key==='Enter')criarLembreteIA()">
+        <div class="ia-campos">
+          <label>Data<input class="ia-input" type="date" id="ia-lembrete-data"
+            value="${esc(iaDataLembrete)}" onchange="iaDataLembrete=this.value"></label>
+          <label>Horário<input class="ia-input" type="time" id="ia-lembrete-hora"
+            value="${esc(iaHoraLembrete)}" onchange="iaHoraLembrete=this.value"></label>
+          <label class="ia-campo-largo">Email do aviso<input class="ia-input" type="email" id="ia-lembrete-email"
+            placeholder="seu@email.com" value="${esc(iaEmailLembrete)}"
+            oninput="iaEmailLembrete=this.value"></label>
+          <label class="ia-campo-largo">WhatsApp do aviso (oficial)<input class="ia-input" type="tel" inputmode="tel" id="ia-auto-telefone"
+            placeholder="Seu WhatsApp com DDD, ex.: (11) 99999-9999"
+            value="${esc(prefAuto.telefone ? formatRecoveryPhone(prefAuto.telefone) : "")}"
+            oninput="db.data.settings.lembreteAutomatico={...iaPreferenciaAutomatica(),telefone:this.value.replace(/\D/g,'').slice(0,13)}"
+            onchange="iaSalvarPreferenciaAutomatica({telefone:this.value})"></label>
+        </div>
+        <small>Data/horário em branco: vale o texto (ex.: “amanhã às 9h”; sem hora = 09:00). Email em branco: vai para o email do seu login.</small>
         <div class="ia-auto">
           <label class="ia-check"><input type="checkbox" id="ia-auto-email"
             ${cloudMode && prefAuto.email ? "checked" : ""} ${cloudMode ? "" : "disabled"}
@@ -5003,13 +5037,8 @@ function renderIA(){
           <label class="ia-check"><input type="checkbox" id="ia-auto-whatsapp"
             ${cloudMode && prefAuto.whatsapp ? "checked" : ""} ${cloudMode ? "" : "disabled"}
             onchange="iaSalvarPreferenciaAutomatica({whatsapp:this.checked});renderIA()">
-            Avisar também no WhatsApp oficial</label>
+            Avisar também no WhatsApp oficial (preencha o número abaixo)</label>
           ${cloudMode && prefAuto.whatsapp ? `
-          <input class="ia-input" id="ia-auto-telefone" type="tel" inputmode="tel"
-            placeholder="Seu WhatsApp com DDD, ex.: (11) 99999-9999"
-            value="${esc(prefAuto.telefone ? formatRecoveryPhone(prefAuto.telefone) : "")}"
-            oninput="db.data.settings.lembreteAutomatico={...iaPreferenciaAutomatica(),telefone:this.value.replace(/\D/g,'').slice(0,13)}"
-            onchange="iaSalvarPreferenciaAutomatica({telefone:this.value})">
           <label class="ia-check"><input type="checkbox" id="ia-auto-consentimento"
             ${prefAuto.consentimento ? "checked" : ""}
             onchange="iaSalvarPreferenciaAutomatica({consentimento:this.checked})">

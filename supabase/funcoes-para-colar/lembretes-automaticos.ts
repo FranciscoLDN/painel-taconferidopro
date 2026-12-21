@@ -215,8 +215,11 @@ async function criar(req: Request, corpo: Record<string, unknown>): Promise<Resp
   if (!canalEmail && !canalWhatsapp) {
     return json(req, 400, { ok: false, error: 'Marque email e/ou WhatsApp para o aviso automático.' });
   }
-  if (canalEmail && !emailValido(quem.email)) {
-    return json(req, 400, { ok: false, error: 'Seu login não tem email válido para receber o lembrete.' });
+  // Email do campo da tela (v87/v24); vazio = email de login. Validado
+  // aqui e com teto anti-abuso abaixo — lembrete é individual, de quem criou.
+  const emailDestino = texto(corpo.emailDestino, 254).toLowerCase() || quem.email;
+  if (canalEmail && !emailValido(emailDestino)) {
+    return json(req, 400, { ok: false, error: 'Confira o email do aviso: formato inválido.' });
   }
   let whatsappDestino = '';
   if (canalWhatsapp) {
@@ -253,7 +256,7 @@ async function criar(req: Request, corpo: Record<string, unknown>): Promise<Resp
     cliente_nome: texto(corpo.clienteNome, 80),
     enviar_em: enviarEm.toISOString(),
     canal_email: canalEmail,
-    email_destino: canalEmail ? quem.email : '',
+    email_destino: canalEmail ? emailDestino : '',
     email_status: canalEmail ? 'pendente' : 'nao_solicitado',
     canal_whatsapp: canalWhatsapp,
     whatsapp_destino: whatsappDestino,

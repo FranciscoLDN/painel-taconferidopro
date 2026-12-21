@@ -407,7 +407,7 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
   <nav class="bottom-nav" id="bottom-nav"></nav>
 </div>
 
-<button class="ia-fab hidden" id="ia-fab" onclick="abrirIA()" aria-label="Abrir assistente IA"><span class="ia-spark">✨</span> IA <span class="ia-badge hidden" id="ia-badge"></span></button>
+<button class="ia-fab hidden" id="ia-fab" onclick="abrirIA()" aria-label="Abrir Analisar IA PRO"><span class="ia-spark">✨</span> IA <span class="ia-badge hidden" id="ia-badge"></span></button>
 <div class="ia-bg" id="ia-bg"><div class="ia-panel" id="ia-panel"></div></div>
 <div class="ia-popup-bg" id="ia-popup-bg" role="dialog" aria-modal="true" aria-labelledby="ia-popup-titulo"><div class="ia-popup" id="ia-popup"></div></div>
 
@@ -675,7 +675,7 @@ function normalizarDados(data){
     if(!["liberado","bloqueado"].includes(r.status)) r.status = "bloqueado";
     r.obs = String(r.obs || "");
     r.emailEmpresa = String(r.emailEmpresa || "").trim().toLowerCase();
-    if(r.iaPlano === "sem") r.iaPlano = "navegacao"; // opção antiga "Sem IA" = navegação grátis
+    if(r.iaPlano === "sem") r.iaPlano = "navegacao"; // opção antiga "Sem IA" = Analisar IA incluído
     r.iaPlano = ["navegacao","essencial","completa"].includes(r.iaPlano) ? r.iaPlano : "navegacao";
     r.iaLimite = r.iaPlano === "completa" ? 500 : r.iaPlano === "essencial" ? 200 : 0;
     r.iaStatus = String(r.iaStatus || (r.iaPlano === "navegacao" ? "navegacao" : "pendente"));
@@ -2286,22 +2286,27 @@ function selecionarVendaLiberacao(sel){
   pendingReleaseSaleId = sel.value || null;
   renderAll();
 }
-// Opção do cliente na venda: comandos de navegação são grátis (rodam no
-// aparelho, não consomem análise); o adicional pago é só a análise de IA.
+// Opção do cliente na venda (v35, nomes do Francisco): "Analisar IA" vem
+// incluído no plano (comandos simples, navegação até as telas, lembrete
+// simples e pop-up de pendências; não consome análises). "Analisar IA PRO"
+// é o adicional pago: análises e perguntas complexas, executar ações e
+// ajustar tarefas — e o Analisar IA incluído continua junto. Os valores
+// internos (navegacao/essencial/completa) NÃO mudam: liberações antigas
+// continuam valendo, só o rótulo muda.
 const IA_PLANOS = {
-  navegacao:{ nome:"Navegação grátis", limite:0, preco:0 },
-  essencial:{ nome:"IA Essencial", limite:200, preco:29 },
-  completa:{ nome:"IA Completa", limite:500, preco:49 }
+  navegacao:{ nome:"Analisar IA", limite:0, preco:0 },
+  essencial:{ nome:"Analisar IA PRO 200", limite:200, preco:29 },
+  completa:{ nome:"Analisar IA PRO 500", limite:500, preco:49 }
 };
 function iaPlanoDe(r){ return IA_PLANOS[r && r.iaPlano] || IA_PLANOS.navegacao; }
 function iaPlanoOptions(sel){
   if(sel === "sem" || !IA_PLANOS[sel]) sel = "navegacao";
   return Object.entries(IA_PLANOS).map(([k,v])=>
-    `<option value="${k}" ${sel===k?"selected":""}>${v.limite?`${v.nome} — ${v.limite} análises/mês · R$ ${v.preco}/mês`:"🧭 Navegação grátis — comandos no sistema, sem análises de IA"}</option>`).join("");
+    `<option value="${k}" ${sel===k?"selected":""}>${v.limite?`${v.nome} — ${v.limite} análises/mês · R$ ${v.preco}/mês`:"✨ Analisar IA — incluído no plano"}</option>`).join("");
 }
 function iaTag(r){
   const plano = iaPlanoDe(r);
-  if(!plano.limite) return '<span class="tag ok">🧭 Navegação grátis</span>';
+  if(!plano.limite) return '<span class="tag ok">✨ Analisar IA · incluído</span>';
   const st = r.iaStatus === "ativa" ? "ativa" : "ativação pendente";
   return `<span class="tag ${r.iaStatus==="ativa"?"ok":"soon"}">✨ ${plano.nome} · ${plano.limite}/mês · ${st}</span>`;
 }
@@ -2337,15 +2342,15 @@ async function criarLiberacao(saleId){
     try{
       const ok = await aplicarIaLiberacao(rel);
       tocar(rel); saveDb(); renderAll();
-      toast(ok ? (iaPlano === "navegacao" ? "Acesso liberado com navegação grátis (sem análises de IA)."
-          : "Acesso e adicional de IA liberados juntos.") :
-        "Acesso liberado. IA ficou pendente: informe o email da empresa e aplique em Editar/Empresas.");
+      toast(ok ? (iaPlano === "navegacao" ? "Acesso liberado com Analisar IA incluído no plano."
+          : "Acesso e Analisar IA PRO liberados juntos.") :
+        "Acesso liberado. Analisar IA PRO ficou pendente: informe o email da empresa e aplique em Editar/Empresas.");
     }catch(e){
       rel.iaStatus = iaPlano === "navegacao" ? "navegacao" : "pendente"; tocar(rel); saveDb(); renderAll();
-      toast("Acesso liberado, mas a IA não ativou agora: " + (e.message || "tente em Empresas."));
+      toast("Acesso liberado, mas o Analisar IA PRO não ativou agora: " + (e.message || "tente em Empresas."));
     }
   }else{
-    toast("Acesso liberado com navegação grátis. Envie a credencial ao cliente.");
+    toast("Acesso liberado com Analisar IA incluído no plano. Envie a credencial ao cliente.");
   }
 }
 function releaseMessage(r){
@@ -2354,8 +2359,8 @@ function releaseMessage(r){
     `Usuário: ${r.usuario}\nSenha provisória: ${r.senhaProvisoria}\n`+
     (r.validade ? `Validade: até ${fmtDate(r.validade)} (renova com a mensalidade)\n` : "")+
     (iaPlanoDe(r).limite
-      ? `Assistente IA: ${iaPlanoDe(r).nome}, até ${iaPlanoDe(r).limite} análises/mês, com comandos de navegação grátis incluídos.\n`
-      : `Assistente: comandos de navegação grátis incluídos (ex.: "abrir cadastro do cliente", "contas a pagar, total do dia"). Análises de IA não incluídas — dá para contratar depois.\n`) +
+      ? `${iaPlanoDe(r).nome}: até ${iaPlanoDe(r).limite} análises/mês (análises e perguntas complexas, executar ações e ajustar tarefas), com o Analisar IA incluído no plano junto.\n`
+      : `Analisar IA incluído no plano: comandos simples, navegação até as telas, lembrete simples e pop-up de pendências (ex.: "abrir cadastro do cliente", "contas a pagar, total do dia"). O Analisar IA PRO, com análises complexas, dá para contratar depois.\n`) +
     `\nNo primeiro acesso, troque a senha. Qualquer dúvida, é só chamar aqui. `+
     `Sistema não precisa ser complicado. Precisa ser eficiente. — Tá ConferidoPro`;
 }
@@ -2391,7 +2396,7 @@ function releaseRow(r){
     ${detailOpen ? `<div class="detail">
       ${r.contato?`<div><b>Contato:</b> ${esc(r.contato)}</div>`:""}
       ${r.emailEmpresa?`<div><b>Email da empresa:</b> ${esc(r.emailEmpresa)}</div>`:""}
-      <div><b>Assistente IA (opção do cliente):</b> ${esc(iaPlanoDe(r).nome)}${r.iaLimite?` · limite ${r.iaLimite} análises/mês · ${r.iaStatus==="ativa"?"ativa":"ativação pendente"} · navegação grátis incluída`:" · comandos de navegação grátis, sem análises de IA"}</div>
+      <div><b>Analisar IA — opção do cliente:</b> ${esc(iaPlanoDe(r).nome)}${r.iaLimite?` · limite ${r.iaLimite} análises/mês · ${r.iaStatus==="ativa"?"ativa":"ativação pendente"} · Analisar IA incluído junto`:" · incluído no plano, não consome análises"}</div>
       ${r.obs?`<div><b>Observação:</b> ${esc(r.obs)}</div>`:""}
       <div><b>Histórico de bloqueio/reativação:</b>
         ${(r.bloqueios||[]).length ? r.bloqueios.slice().reverse().map(b=>
@@ -2435,10 +2440,10 @@ function viewLiberacoes(){
           <input id="rel-validade" type="date" value="${editing.validade||""}"></div>
         <div class="field"><label>Email da empresa no sistema</label>
           <input id="rel-email-empresa" type="email" value="${esc(editing.emailEmpresa||"")}" placeholder="empresa@exemplo.com">
-          <span class="hint">É o email de contato/acesso da empresa; usado para ativar as análises de IA junto.</span></div>
-        <div class="field"><label>Assistente IA — opção do cliente</label>
+          <span class="hint">É o email de contato/acesso da empresa; usado para ativar o Analisar IA PRO junto.</span></div>
+        <div class="field"><label>Analisar IA — opção do cliente</label>
           <select id="rel-ia-plano">${iaPlanoOptions(editing.iaPlano||"navegacao")}</select>
-          <span class="hint">Navegação grátis já vem incluída; o adicional pago é a análise (Essencial 200/mês · Completa 500/mês). Ao salvar, aplica no ContemplaPro.</span></div>
+          <span class="hint">Analisar IA já vem incluído no plano (comandos simples, navegação até as telas, lembrete simples e pop-up de pendências). O PRO adiciona análises e perguntas complexas e executar ações/ajustar tarefas. Ao salvar, aplica no ContemplaPro.</span></div>
         <div class="field"><label>Observação</label><input id="rel-obs" value="${esc(editing.obs||"")}"></div>
       </div>
       <div class="form-actions">
@@ -2468,10 +2473,10 @@ function viewLiberacoes(){
       <div class="form-grid" style="margin-top:12px">
         <div class="field"><label>Email da empresa no sistema</label>
           <input id="rel-email-empresa" type="email" placeholder="empresa@exemplo.com">
-          <span class="hint">Necessário para ativar as análises de IA junto com o acesso no ContemplaPro (navegação grátis não precisa).</span></div>
-        <div class="field"><label>Assistente IA — opção do cliente (liberar junto)</label>
+          <span class="hint">Necessário para ativar o Analisar IA PRO junto com o acesso no ContemplaPro (o Analisar IA incluído não precisa).</span></div>
+        <div class="field"><label>Analisar IA — opção do cliente (liberar junto)</label>
           <select id="rel-ia-plano">${iaPlanoOptions("navegacao")}</select>
-          <span class="hint">Navegação grátis já vem incluída; o adicional pago é a análise (Essencial 200/mês · Completa 500/mês).</span></div>
+          <span class="hint">Analisar IA já vem incluído no plano (comandos simples, navegação até as telas, lembrete simples e pop-up de pendências). O PRO adiciona análises e perguntas complexas e executar ações/ajustar tarefas.</span></div>
       </div>
       <div class="form-actions">
         <button class="btn green" onclick="criarLiberacao('${escolhida.id}')">🔑 Gerar liberação</button>
@@ -2514,12 +2519,12 @@ async function saveRelease(){
     try{
       const ok = await aplicarIaLiberacao(r);
       tocar(r); saveDb(); renderAll();
-      toast(ok ? (r.iaPlano === "navegacao" ? "Liberação atualizada: navegação grátis, análises de IA desligadas." : "Liberação e IA atualizadas.") :
-        "Liberação atualizada. IA pendente de ativação.");
+      toast(ok ? (r.iaPlano === "navegacao" ? "Liberação atualizada: Analisar IA incluído, PRO desligado." : "Liberação e Analisar IA PRO atualizados.") :
+        "Liberação atualizada. Analisar IA PRO pendente de ativação.");
     }catch(e){
       r.iaStatus = r.iaPlano === "navegacao" ? "navegacao" : "pendente";
       tocar(r); saveDb(); renderAll();
-      toast("Liberação salva, mas a IA não aplicou: " + (e.message || "tente em Empresas."));
+      toast("Liberação salva, mas o Analisar IA PRO não aplicou: " + (e.message || "tente em Empresas."));
     }
   }else toast("Liberação atualizada.");
 }
@@ -4020,7 +4025,7 @@ function empresaRow(e){
       <div class="who">
         <b>${esc(e.nome || "Empresa sem nome")}
           <span class="tag ${bloqueada ? "late" : "ok"}">${bloqueada ? "Bloqueada" : "Ativa"}</span>
-          <span class="tag ok">${iaAtiva ? "✨ IA " + iaLimite + "/mês · uso " + iaUso : "🧭 Navegação grátis"}</span></b>
+          <span class="tag ok">${iaAtiva ? "✨ Analisar IA PRO " + iaLimite + " · uso " + iaUso + "/" + iaLimite : "✨ Analisar IA · incluído"}</span></b>
         <small>${esc(e.contato || "Sem contato")}${e.emailContato ? " · " + esc(e.emailContato) : ""} · desde ${criada}</small>
         <small>Gerente ${e.gerente ? "cadastrado" : "não cadastrado"} · ${vendedores.length} vendedor(es)</small>
       </div>
@@ -4033,16 +4038,16 @@ function empresaRow(e){
         : `<div><b>Vendedores:</b> nenhum acesso criado ainda</div>`}
     </div>
     <div class="form-grid" style="margin-top:12px">
-      <div class="field"><label>Assistente IA desta empresa — opção do cliente</label>
+      <div class="field"><label>Analisar IA — opção do cliente</label>
         <select id="empresa-ia-${e.id}">
-          <option value="navegacao" ${!iaAtiva?"selected":""}>🧭 Navegação grátis — comandos no sistema, sem análises de IA</option>
-          <option value="200" ${iaAtiva&&iaLimite===200?"selected":""}>IA Essencial — 200 análises/mês · R$ 29/mês</option>
-          <option value="500" ${iaAtiva&&iaLimite===500?"selected":""}>IA Completa — 500 análises/mês · R$ 49/mês</option>
+          <option value="navegacao" ${!iaAtiva?"selected":""}>✨ Analisar IA — incluído no plano</option>
+          <option value="200" ${iaAtiva&&iaLimite===200?"selected":""}>Analisar IA PRO 200 — 200 análises/mês · R$ 29/mês</option>
+          <option value="500" ${iaAtiva&&iaLimite===500?"selected":""}>Analisar IA PRO 500 — 500 análises/mês · R$ 49/mês</option>
         </select>
-        <span class="hint">Comandos de navegação são grátis e não consomem análises. Uso de análises neste mês: ${iaUso} de ${iaAtiva?iaLimite:0}. Gerente e vendedores usam o mesmo limite da empresa.</span></div>
+        <span class="hint">Analisar IA incluído: comandos simples, navegação até as telas, lembrete simples e pop-up de pendências, sem consumir análises. Uso do PRO neste mês: ${iaUso} de ${iaAtiva?iaLimite:0}. Gerente e vendedores usam o mesmo limite da empresa.</span></div>
     </div>
     <div class="row-actions">
-      <button class="btn blue small" ${busy?"disabled":""} onclick="salvarEmpresaIa('${e.id}')">${busy?"Salvando…":"✨ Salvar IA"}</button>
+      <button class="btn blue small" ${busy?"disabled":""} onclick="salvarEmpresaIa('${e.id}')">${busy?"Salvando…":"✨ Salvar Analisar IA"}</button>
       ${bloqueada
         ? `<button class="btn green small" ${busy ? "disabled" : ""} onclick="confirmEmpresaStatus('${e.id}','ativa')">${busy ? "Reativando…" : "✓ Reativar acesso"}</button>`
         : `<button class="btn danger-ghost small" ${busy ? "disabled" : ""} onclick="confirmEmpresaStatus('${e.id}','bloqueada')">${busy ? "Bloqueando…" : "⛔ Bloquear acesso"}</button>`}
@@ -4070,9 +4075,9 @@ async function salvarEmpresaIa(id){
       }
     });
     saveDb();
-    toast(ativa ? `IA liberada: ${limite} análises/mês (navegação grátis incluída).` : "Análises de IA desligadas; navegação grátis continua.");
+    toast(ativa ? `Analisar IA PRO ${limite} liberado: ${limite} análises/mês (Analisar IA incluído continua junto).` : "Analisar IA PRO desligado; Analisar IA incluído continua.");
   }catch(err){
-    toast(err.message || "Não consegui salvar a IA agora. Republique a função painel-empresas atualizada.");
+    toast(err.message || "Não consegui salvar o Analisar IA agora. Republique a função painel-empresas atualizada.");
   }
   empresasState.busyId = "";
   renderAll(true);
@@ -5015,7 +5020,7 @@ function renderPopupIA(pendencias){
   const restantes = lista.length - mostrar.length;
   panel.innerHTML = `
     <div class="ia-popup-head">
-      <small class="ia-popup-marca">✨ Assistente IA · Tá Conferido<span class="tcp-pro">Pro</span><span class="tcp-check">✓</span></small>
+      <small class="ia-popup-marca">✨ Analisar IA · Tá Conferido<span class="tcp-pro">Pro</span><span class="tcp-check">✓</span></small>
       <h3 id="ia-popup-titulo">${saudacaoAgora()}, Francisco 👋</h3>
       <p>${lista.length === 1 ? "Você tem 1 pendência pedindo atenção:"
         : lista.length > 1 ? "Você tem " + lista.length + " pendências pedindo atenção:"
@@ -5029,12 +5034,12 @@ function renderPopupIA(pendencias){
           ${al.tipo === "lembrete" ? `<button class="ia-done" onclick="concluirLembretePopupIA('${al.id}')">Concluir</button>` : ""}
         </div>`).join("")
         : `<div class="ia-popup-vazio">✓ Tudo concluído por aqui. Bom trabalho!</div>`}
-      ${restantes > 0 ? `<p class="ia-popup-mais">+ ${restantes} ${restantes === 1 ? "outra pendência" : "outras pendências"} no Assistente IA.</p>` : ""}
+      ${restantes > 0 ? `<p class="ia-popup-mais">+ ${restantes} ${restantes === 1 ? "outra pendência" : "outras pendências"} no Analisar IA.</p>` : ""}
       <div class="ia-popup-acoes">
-        <button class="ia-popup-abrir" onclick="abrirAssistenteDoPopupIA()">✨ Abrir Assistente IA</button>
+        <button class="ia-popup-abrir" onclick="abrirAssistenteDoPopupIA()">✨ Abrir Analisar IA PRO</button>
         <button class="ia-popup-entendi" id="ia-popup-entendi" onclick="fecharPopupIA()">Entendi</button>
       </div>
-      <small class="ia-popup-nota">Este aviso aparece uma vez por dia, no primeiro acesso. Não consome análise de IA.</small>
+      <small class="ia-popup-nota">Este aviso do Analisar IA aparece uma vez por dia, no primeiro acesso, e não consome análises.</small>
     </div>`;
 }
 function talvezMostrarPopupIA(){
@@ -6234,7 +6239,7 @@ function renderIA(rolarPara){
     .sort((x,y)=>String(x.data).localeCompare(String(y.data))).slice(0, 8);
   panel.innerHTML = `
     <div class="ia-head">
-      <h3><span class="ia-spark">✨</span> Assistente IA</h3>
+      <h3><span class="ia-spark">✨</span> Analisar IA PRO</h3>
       <small>Ajuda no painel todo: vendas, liberações e financeiro · Tá Conferido<span class="tcp-pro">Pro</span><span class="tcp-check">✓</span></small>
       <button class="ia-close" onclick="fecharIA()">Fechar</button>
     </div>
@@ -6246,15 +6251,15 @@ function renderIA(rolarPara){
         <input class="ia-input" id="ia-pergunta" placeholder="Pergunta ou comando (opcional): abrir venda de Mario"
           value="${esc(iaPergunta)}" oninput="iaPergunta=this.value"
           onkeydown="if(event.key==='Enter')iaPerguntaEnter()">
-        <button class="ia-ir" onclick="iaComandoDireto()" title="Executar comando direto, sem consumir IA">Ir →</button>
+        <button class="ia-ir" onclick="iaComandoDireto()" title="Comando simples do Analisar IA incluído, sem consumir análises">Ir →</button>
       </div>
-      <small class="ia-comando-dica"><b>Comando direto no Ir, sem consumir IA:</b>
+      <small class="ia-comando-dica"><b>Analisar IA incluído — comando direto no Ir, sem consumir análises:</b>
         “abrir venda de Mario”, “liberação do Mario”, “cadastrar cliente”,
         “contas a pagar de hoje”, “financeiro”, “empresas”, “documentos”,
-        “tráfego”, “ajustes”. Pergunta de análise: toque em Analisar com IA.</small>
+        “tráfego”, “ajustes”. Análise e pergunta complexa: toque em Analisar IA PRO.</small>
       ${iaCardComando()}
       <button class="ia-analisar" onclick="analisarIA()" ${iaEstado.carregando?"disabled":""}>
-        <span class="ia-spark">✨</span> ${iaEstado.carregando ? "Analisando…" : "Analisar com IA"}</button>
+        <span class="ia-spark">✨</span> ${iaEstado.carregando ? "Analisando…" : "Analisar IA PRO"}</button>
       ${cloudMode ? "" : `<div class="ia-exemplo"><b>Modo local:</b> a análise abaixo é de exemplo, por regras.
         Entre com email na nuvem para a IA de verdade (a chave fica só nos Secrets do Supabase).</div>`}
       ${iaEstado.erro ? `<div class="ia-erro" id="ia-resultado">${esc(iaEstado.erro)}</div>` : ""}

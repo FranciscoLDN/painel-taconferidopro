@@ -187,6 +187,14 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
 .ia-card.alertas{border-left-color:var(--amber)}
 .ia-card.acoes{border-left-color:#1CC75C}
 .ia-card.lembretes{border-left-color:var(--blue)}
+.ia-card.acoes ul{margin-left:0;list-style:none;display:grid;gap:10px}
+.ia-acao{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.ia-acao .grow{flex:1;min-width:170px;overflow-wrap:anywhere}
+.ia-acao small{display:block;color:var(--muted);margin-top:3px;line-height:1.45}
+.ia-executar{background:#1CC75C;color:#052e16;font-weight:800;font-size:13px;padding:10px 13px;border-radius:10px;white-space:nowrap;min-height:40px}
+.ia-executar:disabled{opacity:.6}
+.ia-feito{background:var(--green-bg);color:var(--green-d);font-weight:800;font-size:13px;padding:10px 13px;border-radius:10px;white-space:nowrap}
+.ia-acoes-nota{display:block;color:var(--muted);font-size:12.5px;margin-top:10px;line-height:1.5}
 .ia-exemplo{background:var(--green-bg);border:1px solid #bbf7d0;color:#14532d;border-radius:12px;padding:10px 13px;font-size:13px;margin-top:11px}
 .ia-erro{background:var(--red-bg);border:1px solid #fecaca;color:#7f1d1d;border-radius:12px;padding:11px 13px;font-size:14px;margin-top:11px;line-height:1.5}
 .ia-uso{color:var(--muted);font-size:12.5px;margin-top:10px;text-align:center}
@@ -484,6 +492,32 @@ function normalizarLembreteAutomatico(pref){
     telefone:telefone.slice(0, 11), consentimento:base.consentimento === true,
     atualizadoEm:String(base.atualizadoEm || "") };
 }
+/* Ações da IA já executadas (v27) em settings.iaAcoesExecutadas: sincroniza
+   pela painel_config que já existe. É o que impede clique repetido (ou
+   reabrir/reanalisar no mesmo dia) de criar lembrete duplicado. */
+function normalizarIaAcoesExecutadas(lista){
+  const porChave = new Map();
+  (Array.isArray(lista) ? lista : [])
+    .filter(r => r && typeof r === "object")
+    .forEach(r => {
+      const chave = String(r.chave || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 80);
+      if(!chave) return;
+      const registro = { chave,
+        tipo:["copiar","cobrar","concluir"].includes(r.tipo) ? r.tipo : "lembrete",
+        texto:String(r.texto || "").slice(0, 200),
+        detalhe:String(r.detalhe || "").slice(0, 240),
+        feitoEm:String(r.feitoEm || ""),
+        lembreteId:String(r.lembreteId || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64) };
+      const anterior = porChave.get(chave);
+      if(!anterior || registro.feitoEm >= anterior.feitoEm) porChave.set(chave, registro);
+    });
+  return [...porChave.values()]
+    .sort((a,b)=>String(b.feitoEm).localeCompare(String(a.feitoEm))).slice(0, 200);
+}
+function unirIaAcoesExecutadas(a, b){
+  return normalizarIaAcoesExecutadas([]
+    .concat(Array.isArray(a) ? a : [], Array.isArray(b) ? b : []));
+}
 function normalizarFinanceiro(fin){
   const base = (fin && typeof fin === "object") ? fin : {};
   const bancos = (Array.isArray(base.bancos) ? base.bancos : [])
@@ -544,6 +578,7 @@ function normalizarDados(data){
   data.settings.documentos = normalizarDocumentos(data.settings.documentos);
   data.settings.lembretes = normalizarLembretes(data.settings.lembretes);
   data.settings.lembreteAutomatico = normalizarLembreteAutomatico(data.settings.lembreteAutomatico);
+  data.settings.iaAcoesExecutadas = normalizarIaAcoesExecutadas(data.settings.iaAcoesExecutadas);
   data.financeiro = normalizarFinanceiro(data.financeiro);
   data.sales.forEach(s => {
     s.id = idSeguro(s.id);
@@ -966,6 +1001,7 @@ function settingsPadrao(){
   return { umamiId:"edcd4a9d-54f7-4445-bad4-718b1d083bc0", umamiUrl:"", umamiShareUrl:"",
     toleranciaDias:5, documentos:[], lembretes:[],
     lembreteAutomatico:{ email:true, whatsapp:false, telefone:"", consentimento:false, atualizadoEm:"" },
+    iaAcoesExecutadas:[],
     excluidos:{ sales:{}, releases:{}, bancos:{}, contas:{}, extrato:{}, documentos:{}, lembretes:{} } };
 }
 // Ajustes do lado principal vencem nos campos comuns, mas o registro de
@@ -988,6 +1024,8 @@ function juntarSettings(principal, secundario){
   settings.lembreteAutomatico = tAutoS > tAutoP ? autoSecundario : autoPrincipal;
   if(!settings.lembreteAutomatico.telefone && autoSecundario.telefone && tAutoS >= tAutoP)
     settings.lembreteAutomatico = { ...settings.lembreteAutomatico, telefone:autoSecundario.telefone };
+  settings.iaAcoesExecutadas = unirIaAcoesExecutadas(
+    principal && principal.iaAcoesExecutadas, secundario && secundario.iaAcoesExecutadas);
   settings.documentos = mergeById(
     normalizarDocumentos(principal && principal.documentos),
     normalizarDocumentos(secundario && secundario.documentos),
@@ -1527,7 +1565,7 @@ function confirmModal(titulo, texto, botao, onConfirm){
   document.getElementById("modal-confirm").onclick = ()=>{ closeModal(); onConfirm(); };
 }
 async function copyText(texto, msg){
-  try{ await navigator.clipboard.writeText(texto); toast(msg || "Copiado."); return; }
+  try{ await navigator.clipboard.writeText(texto); toast(msg || "Copiado."); return true; }
   catch(e){ /* tenta o caminho antigo abaixo */ }
   try{
     const ta = document.createElement("textarea");
@@ -1536,7 +1574,8 @@ async function copyText(texto, msg){
     const ok = document.execCommand("copy");
     ta.remove();
     toast(ok ? (msg || "Copiado.") : "Não consegui copiar — selecione e copie manualmente.");
-  }catch(e){ toast("Não consegui copiar — selecione e copie manualmente."); }
+    return ok === true;
+  }catch(e){ toast("Não consegui copiar — selecione e copie manualmente."); return false; }
 }
 
 /* ================= navegação ================= */
@@ -4618,7 +4657,13 @@ function wipeAll(){
    servidor, nunca mandamos email de cliente) e WhatsApp só com telefone
    + consentimento explícito, aguardando a Meta Cloud API/template
    aprovado (status aguardando_configuracao: registrado, não enviado).
-   Nada de disparo irregular. Para a IA vai só retrato resumido: totais,
+   Nada de disparo irregular. (v28) Cada ação do card "O que fazer agora"
+   tem o botão Executar, que move a pendência: conclui o lembrete/tarefa
+   correspondente (vencido ou de hoje), na cobrança copia a mensagem e
+   abre o WhatsApp do telefone cadastrado na venda/liberação para o dono
+   conferir e enviar um a um, e registra o ✓ Feito. Nunca envia sozinho,
+   apaga, marca pago/recebido nem libera/bloqueia acesso: ação desse tipo
+   vira lembrete para fazer manualmente. Para a IA vai só retrato resumido: totais,
    valores, datas e primeiros nomes (sem telefone/email/senha). */
 let iaFoco = "resumo";
 let iaEstado = { carregando:false, analise:null, exemplo:false, erro:"", uso:null };
@@ -4626,6 +4671,7 @@ let iaPergunta = "";
 let iaPedidoLembrete = "";
 let iaDataLembrete = "", iaHoraLembrete = "", iaEmailLembrete = "";
 let iaCriandoLembrete = false;
+let iaAcoesExecutando = {};
 
 function iaLembretes(){ return normalizarLembretes(db.data.settings && db.data.settings.lembretes); }
 function iaSalvarLembretes(lista){
@@ -5085,6 +5131,286 @@ function excluirLembreteIA(id){
   renderIA();
 }
 
+/* Executar ação do card "O que fazer agora" (v28): o botão Executar
+   MOVE a pendência, não só anota:
+   - conclui o lembrete/tarefa correspondente já vencido ou de hoje
+     (sai dos alertas e das pendências; cancela o aviso automático);
+   - na cobrança, copia a mensagem sugerida e, se houver telefone no
+     cadastro da venda/liberação do cliente citado, abre o WhatsApp
+     pronto para o dono conferir e enviar um a um — nunca envia sozinho;
+   - registra o ✓ Feito em settings.iaAcoesExecutadas (sincroniza), então
+     clique repetido/reabrir/reanalisar no mesmo dia não repete a ação.
+   NUNCA marca pago/recebido, nunca libera/bloqueia acesso e nunca apaga:
+   ação desse tipo vira lembrete "Fazer manualmente: ..." e a venda/
+   liberação fica exatamente como estava até o dono fazer na tela certa.
+   Sem lembrete correspondente, o Executar cria o lembrete (como na v27)
+   para a pendência não se perder; lembrete correspondente futuro fica
+   agendado (não conclui antes da data, não duplica). */
+function iaTextoNormalizado(s){
+  return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+}
+function iaChaveAcao(texto, tipo){
+  const base = todayISO() + "|" + tipo + "|" + iaTextoNormalizado(texto).replace(/\s+/g, " ").trim();
+  let h = 0x811c9dc5;
+  for(let i = 0; i < base.length; i++){ h ^= base.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return "ia-" + h.toString(36);
+}
+/* Chave nova + chaves da v27 (copiar/lembrete): ação já feita hoje na v27
+   continua ✓ Feito na v28, sem executar de novo. */
+function iaChavesAcao(texto, classe){
+  return [...new Set([iaChaveAcao(texto, classe.tipo),
+    iaChaveAcao(texto, "copiar"), iaChaveAcao(texto, "lembrete")])];
+}
+function iaClassificarAcao(texto, cobranca){
+  const t = iaTextoNormalizado(texto);
+  const proibida =
+    /\b(apagar|excluir|remover|deletar)\b/.test(t) ||
+    /\b(confirmar|baixar|registrar|marcar|dar baixa)\b[^.]{0,40}\b(pagamento|recebimento|recebido|pago|baixa)\b/.test(t) ||
+    /\bmarcar como (pago|recebido)\b/.test(t) ||
+    /\b(liberar|desbloquear|bloquear|reativar|suspender)\b/.test(t) ||
+    /\brenovar\b[^.]{0,30}\b(validade|acesso|liberacao|assinatura)\b/.test(t) ||
+    /\bcancelar\b[^.]{0,40}\b(venda|assinatura|liberacao|acesso|empresa|cliente)\b/.test(t);
+  const cobrar = /\b(cobrar|cobrando|cobranca)\b/.test(t) ||
+    /\blembrete de vencimento\b/.test(t) ||
+    (/\b(enviar|mandar)\b/.test(t) && /\b(mensagem|whatsapp|e-?mail)\b/.test(t) &&
+     /\b(vencimento|pagamento|cobranca|cobrando)\b/.test(t));
+  const criarLembrete = /\b(criar|agendar|anotar)\b[^.]{0,20}\blembrete\b/.test(t);
+  if(!proibida && cobrar && String(cobranca || "").trim())
+    return { tipo:"cobrar", manual:false, criarLembrete:false, rotulo:"Executar" };
+  return { tipo:"lembrete", manual:proibida || cobrar, criarLembrete, rotulo:"Executar" };
+}
+function iaAcoesExecutadas(){
+  return normalizarIaAcoesExecutadas(db.data.settings && db.data.settings.iaAcoesExecutadas);
+}
+function iaAcaoExecutada(chave){
+  const registro = iaAcoesExecutadas().find(r => r.chave === chave);
+  if(!registro) return null;
+  // Só o lembrete CRIADO pelo Executar libera de novo se for excluído.
+  // Cobrança/conclusão já feitas continuam ✓ Feito mesmo sem o lembrete.
+  if(registro.tipo === "lembrete" && registro.lembreteId &&
+     !iaLembretes().some(l => l.id === registro.lembreteId)) return null;
+  return registro;
+}
+function iaAcaoFeita(texto, classe){
+  for(const chave of iaChavesAcao(texto, classe)){
+    const feita = iaAcaoExecutada(chave);
+    if(feita) return feita;
+  }
+  return null;
+}
+function iaRegistrarAcaoExecutada(registro){
+  if(!db.data.settings || typeof db.data.settings !== "object") db.data.settings = {};
+  db.data.settings.iaAcoesExecutadas =
+    normalizarIaAcoesExecutadas([registro, ...iaAcoesExecutadas()]);
+  saveDb();
+}
+/* Palavras que identificam a pendência (sem verbo genérico nem data). */
+const IA_TOKENS_IGNORAR = new Set(("criar agendar anotar lembrete lembrar fazer manualmente " +
+  "para com uma que hoje amanha depois dia dias agora primeiro favor voce seu sua dele dela " +
+  "isso esse essa este esta mais muito quando onde como pelo pela via whatsapp mensagem email " +
+  "acao executar tambem ainda ja nao sim").split(" "));
+function iaTokensAcao(texto){
+  const sinonimos = { cobranca:"cobrar", cobrando:"cobrar", ligacao:"ligar",
+    ligando:"ligar", vencida:"vencimento", vencido:"vencimento", vencendo:"vencimento" };
+  return new Set(iaTextoNormalizado(texto).split(/[^a-z0-9]+/)
+    .map(w => sinonimos[w] || w)
+    .filter(w => w.length >= 3 && !IA_TOKENS_IGNORAR.has(w) && !/^\d+$/.test(w)));
+}
+/* Lembrete aberto correspondente à ação: exige coincidência forte
+   (metade das palavras do lado menor, no mínimo 2, ou o cliente do
+   lembrete citado na ação) para nunca concluir a pendência errada. */
+function iaLembreteCorrespondente(texto){
+  const tokensAcao = iaTokensAcao(texto);
+  if(!tokensAcao.size) return null;
+  const t = iaTextoNormalizado(texto);
+  let melhor = null, melhorPontos = 0;
+  iaLembretes().filter(l => !l.concluido &&
+      !/^fazer manualmente:/i.test(String(l.texto || ""))).forEach(l => {
+    const tokensLembrete = iaTokensAcao(l.texto);
+    if(!tokensLembrete.size) return;
+    const comuns = [...tokensLembrete].filter(w => tokensAcao.has(w)).length;
+    const primeiroCliente = iaTextoNormalizado(iaPrimeiroNome(l.cliente));
+    const clienteCitado = primeiroCliente.length >= 3 &&
+      new RegExp("\\b" + primeiroCliente + "\\b").test(t);
+    const forte = comuns >= 2 &&
+      comuns >= Math.ceil(Math.min(tokensAcao.size, tokensLembrete.size) / 2);
+    if(!forte && !(clienteCitado && comuns >= 1)) return;
+    const pontos = comuns * 2 + (clienteCitado ? 3 : 0) +
+      (daysUntil(l.data) <= 0 ? 1 : 0);
+    if(pontos > melhorPontos){ melhor = l; melhorPontos = pontos; }
+  });
+  return melhor;
+}
+function iaConcluirLembrete(lembrete){
+  iaSalvarLembretes(iaLembretes().map(l => l.id === lembrete.id
+    ? tocar({ ...l, concluido:true }) : l));
+  cancelarLembreteAutomatico(lembrete.automaticoId);
+  atualizarBotaoIA();
+}
+/* Telefone da cobrança: cadastro da venda/liberação do cliente citado na
+   ação ou na mensagem. Sem nome citado, só usa se houver UMA venda
+   pendente vencida com telefone — nunca chuta o destinatário. */
+function iaDestinoCobranca(texto, cobranca){
+  const tAcao = iaTextoNormalizado(texto);
+  const tMensagem = iaTextoNormalizado(cobranca);
+  const citado = (t, nome) => {
+    const primeiro = iaTextoNormalizado(iaPrimeiroNome(nome));
+    return primeiro.length >= 3 && new RegExp("\\b" + primeiro + "\\b").test(t);
+  };
+  const candidatos = [];
+  db.data.sales.filter(s => s.status === "pendente" && waLink(s.contato, "x"))
+    .forEach(s => {
+      const dias = s.proximoVencimento ? daysUntil(s.proximoVencimento) : 9999;
+      candidatos.push({ nome:s.cliente || "", contato:s.contato, origem:"venda",
+        pontos:(citado(tAcao, s.cliente) ? 8 : 0) + (citado(tMensagem, s.cliente) ? 6 : 0) +
+          (dias < 0 ? 3 : dias <= 7 ? 2 : 0) });
+    });
+  db.data.releases.filter(r => waLink(r.contato, "x")).forEach(r => {
+    const dias = r.validade ? daysUntil(r.validade) : 9999;
+    candidatos.push({ nome:r.empresa || "", contato:r.contato, origem:"liberação",
+      pontos:(citado(tAcao, r.empresa) ? 8 : 0) + (citado(tMensagem, r.empresa) ? 6 : 0) +
+        (dias < 0 ? 3 : dias <= 7 ? 2 : 0) });
+  });
+  candidatos.sort((a,b) => b.pontos - a.pontos);
+  const comNome = candidatos.filter(c => c.pontos >= 6);
+  if(comNome.length) return comNome[0];
+  // Cliente citado sem telefone no cadastro: nunca abre o WhatsApp de outro.
+  const citadoSemTelefone =
+    db.data.sales.some(s => citado(tAcao, s.cliente) || citado(tMensagem, s.cliente)) ||
+    db.data.releases.some(r => citado(tAcao, r.empresa) || citado(tMensagem, r.empresa));
+  if(citadoSemTelefone) return null;
+  const vencidas = candidatos.filter(c => c.origem === "venda" && c.pontos >= 3);
+  return vencidas.length === 1 ? vencidas[0] : null;
+}
+async function executarAcaoIA(indice){
+  const a = iaEstado.analise;
+  const texto = String((a && a.acoes && a.acoes[indice]) || "").trim();
+  if(!texto) return;
+  const classe = iaClassificarAcao(texto, a.cobranca);
+  const chave = iaChavesAcao(texto, classe)[0];
+  if(iaAcoesExecutando[chave] || iaAcaoFeita(texto, classe)) return;
+  iaAcoesExecutando[chave] = true;
+  const panel = document.getElementById("ia-panel");
+  const rolagem = panel ? panel.scrollTop : 0;
+  try{
+    if(classe.tipo === "cobrar"){
+      const mensagem = String(a.cobranca);
+      const destino = iaDestinoCobranca(texto, mensagem);
+      const link = destino ? waLink(destino.contato, mensagem) : "";
+      // Abre antes de copiar: depois do await o navegador pode barrar a aba.
+      let abriu = false;
+      if(link){ try{ abriu = !!window.open(link, "_blank", "noopener"); }catch(e){ abriu = false; } }
+      const copiou = await copyText(mensagem, abriu
+        ? "Cobrança copiada e WhatsApp aberto. Confira e envie você — nada foi enviado."
+        : "Cobrança copiada. Nada foi enviado.");
+      if(!copiou && !abriu) return; // sem copiar nem abrir, sem Feito: dá para tentar de novo
+      const correspondente = iaLembreteCorrespondente(texto);
+      let lembreteId = "", parteLembrete = "";
+      if(correspondente && daysUntil(correspondente.data) <= 0){
+        iaConcluirLembrete(correspondente);
+        lembreteId = correspondente.id;
+        parteLembrete = " Lembrete correspondente concluído — saiu das pendências.";
+      }
+      const detalhe = (copiou ? "Cobrança copiada" : "Cobrança pronta no WhatsApp") +
+        (abriu ? " e WhatsApp aberto para " + (destino.nome || "o cliente") +
+          " (telefone do cadastro da " + destino.origem + ") — confira e envie você, um a um."
+          : destino ? ", mas o WhatsApp não abriu — cole a mensagem para " +
+            (destino.nome || "o cliente") + " e envie você, um a um."
+          : " — sem telefone no cadastro da venda/liberação, envie você onde preferir.") +
+        " Nada foi enviado sozinho e a venda continua pendente até você confirmar o pagamento manualmente." +
+        parteLembrete;
+      iaRegistrarAcaoExecutada({ chave, tipo:"cobrar", texto, detalhe,
+        feitoEm:new Date().toISOString(), lembreteId });
+      atualizarBotaoIA();
+      toast(abriu ? "✓ Feito: cobrança pronta no WhatsApp, é só conferir e enviar."
+                  : "✓ Feito: cobrança copiada.");
+      return;
+    }
+    if(!classe.manual && !classe.criarLembrete){
+      const correspondente = iaLembreteCorrespondente(texto);
+      if(correspondente && daysUntil(correspondente.data) <= 0){
+        iaConcluirLembrete(correspondente);
+        iaRegistrarAcaoExecutada({ chave, tipo:"concluir", texto,
+          detalhe:"Pendência concluída: o lembrete \"" + correspondente.texto +
+            "\" saiu das pendências.",
+          feitoEm:new Date().toISOString(), lembreteId:correspondente.id });
+        toast("✓ Feito: pendência concluída.");
+        return;
+      }
+      if(correspondente){
+        const quandoFuturo = fmtDate(correspondente.data) +
+          (correspondente.hora ? " às " + correspondente.hora : "");
+        iaRegistrarAcaoExecutada({ chave, tipo:"lembrete", texto,
+          detalhe:"Lembrete correspondente já agendado para " + quandoFuturo +
+            " — não dupliquei nem concluí antes da data.",
+          feitoEm:new Date().toISOString(), lembreteId:correspondente.id });
+        toast("✓ Feito: lembrete já agendado para " + quandoFuturo + ".");
+        return;
+      }
+    }
+    const parsed = iaParseLembrete(texto) ||
+      { texto, data:todayISO(), hora:"", cliente:"", contato:"" };
+    let textoLembrete = String(parsed.texto || texto)
+      .replace(/^criar\s+(um\s+)?lembrete\s*(para|de)?\s*:?\s*/i, "").trim() || texto;
+    textoLembrete = textoLembrete.charAt(0).toUpperCase() + textoLembrete.slice(1);
+    if(classe.manual) textoLembrete = "Fazer manualmente: " + textoLembrete;
+    textoLembrete = textoLembrete.slice(0, 200);
+    const quando = fmtDate(parsed.data) + (parsed.hora ? " às " + parsed.hora : "");
+    const jaExiste = iaLembretes().find(l =>
+      !l.concluido && l.texto === textoLembrete && l.data === parsed.data);
+    let lembreteId, detalhe;
+    if(jaExiste){
+      lembreteId = jaExiste.id;
+      detalhe = "Lembrete já existia para " + quando + " — não dupliquei.";
+    }else{
+      const lembrete = tocar({ id:uid(), texto:textoLembrete, data:parsed.data,
+        hora:parsed.hora, cliente:parsed.cliente, contato:parsed.contato,
+        concluido:false, criadoEm:new Date().toISOString(),
+        automaticoId:"", emailStatus:"", whatsappStatus:"" });
+      const lista = iaLembretes();
+      lista.push(lembrete);
+      iaSalvarLembretes(lista);
+      lembreteId = lembrete.id;
+      detalhe = "Lembrete criado para " + quando +
+        (parsed.cliente ? " · " + parsed.cliente : "") + "." +
+        (classe.manual
+          ? " A ação em si fica para você fazer manualmente — nada foi marcado pago, liberado, bloqueado, enviado ou apagado."
+          : "");
+    }
+    iaRegistrarAcaoExecutada({ chave, tipo:"lembrete", texto, detalhe,
+      feitoEm:new Date().toISOString(), lembreteId });
+    atualizarBotaoIA();
+    toast(jaExiste ? "✓ Feito: lembrete já existia, não dupliquei."
+                   : "✓ Feito: lembrete criado para " + quando + ".");
+  }finally{
+    delete iaAcoesExecutando[chave];
+    renderIA();
+    const painelDepois = document.getElementById("ia-panel");
+    if(painelDepois) painelDepois.scrollTop = rolagem;
+  }
+}
+function iaCardAcoes(acoes, cobranca){
+  if(!acoes || !acoes.length) return "";
+  const itens = acoes.map((item, i) => {
+    const texto = String(item || "").trim();
+    if(!texto) return "";
+    const classe = iaClassificarAcao(texto, cobranca);
+    const chave = iaChavesAcao(texto, classe)[0];
+    const feita = iaAcaoFeita(texto, classe);
+    const executando = iaAcoesExecutando[chave] === true;
+    return `<li class="ia-acao"><div class="grow"><span>${esc(texto)}</span>` +
+      (feita ? `<small>✓ Feito — ${esc(feita.detalhe)}</small>` : "") + `</div>` +
+      (feita ? `<span class="ia-feito">✓ Feito</span>`
+             : `<button class="ia-executar" onclick="executarAcaoIA(${i})"${executando ? " disabled" : ""}>${executando ? "Executando…" : "Executar"}</button>`) +
+      `</li>`;
+  }).join("");
+  if(!itens) return "";
+  return `<div class="ia-card acoes"><h4>O que fazer agora</h4><ul>${itens}</ul>` +
+    `<small class="ia-acoes-nota">Executar move a pendência: conclui o lembrete correspondente e, ` +
+    `na cobrança, copia a mensagem e abre o WhatsApp do telefone cadastrado na venda/liberação ` +
+    `para você conferir e enviar, um a um. Marcar pago, liberar ou bloquear nunca é automático: ` +
+    `vira lembrete para fazer manualmente.</small></div>`;
+}
 function iaCardLista(classe, titulo, itens){
   if(!itens || !itens.length) return "";
   return `<div class="ia-card ${classe}"><h4>${titulo}</h4><ul>` +
@@ -5128,7 +5454,7 @@ function renderIA(rolarPara){
         ${iaEstado.exemplo && cloudMode ? `<div class="ia-exemplo"><b>Resposta de exemplo</b> (modo teste ligado no servidor, sem custo).</div>` : ""}
         ${a.resumo ? `<div class="ia-card resumo"><h4>Resumo</h4>${esc(a.resumo)}</div>` : ""}
         ${iaCardLista("alertas","Alertas",a.alertas)}
-        ${iaCardLista("acoes","O que fazer agora",a.acoes)}
+        ${iaCardAcoes(a.acoes, a.cobranca)}
         ${iaCardLista("lembretes","Lembretes",a.lembretes)}
         ${a.cobranca ? `<div class="ia-card acoes"><h4>Cobrança sugerida</h4>
           <p>${esc(a.cobranca)}</p>

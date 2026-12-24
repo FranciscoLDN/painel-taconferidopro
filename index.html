@@ -5538,9 +5538,14 @@ function wipeAll(){
 let iaFoco = "resumo";
 let iaEstado = { carregando:false, analise:null, exemplo:false, erro:"", uso:null, naoConsumiu:false };
 let iaPergunta = "";
-/* Continuidade de conversa (v47): últimas trocas pergunta+resposta
-   neste aparelho, enviadas como contexto na pergunta seguinte —
-   não consome análise extra; foco por regra não entra. */
+/* Continuidade de conversa (v47) + conversa = 1 ponto (v48): últimas
+   trocas pergunta+resposta neste aparelho, enviadas como contexto na
+   pergunta seguinte. A 1ª pergunta livre consome 1 análise do mês e o
+   servidor devolve um passe assinado (conversaPasse) guardado aqui;
+   as continuações da mesma conversa mandam o passe e não consomem
+   (trava de 30 continuações por ponto no servidor). Limpar a conversa
+   apaga o passe: a próxima pergunta consome de novo. Foco por regra
+   não entra na conversa nem mexe no passe. */
 let iaConversa = (() => {
   try {
     const bruto = JSON.parse(localStorage.getItem("painel-ia-conversa") || "[]");
@@ -5550,9 +5555,20 @@ let iaConversa = (() => {
 function iaSalvarConversa(){
   try{ localStorage.setItem("painel-ia-conversa", JSON.stringify(iaConversa.slice(-6))); }catch(e){}
 }
+function iaPasseConversa(){
+  try{ return localStorage.getItem("painel-ia-conversa-passe") || ""; }catch(e){ return ""; }
+}
+function iaGuardarPasse(passe){
+  // Só troca o passe quando o servidor manda um novo: resposta sem
+  // passe (foco por regra, determinístico sem passe válido) mantém o
+  // que já estava guardado.
+  if(typeof passe !== "string" || !passe) return;
+  try{ localStorage.setItem("painel-ia-conversa-passe", passe); }catch(e){}
+}
 function iaLimparConversa(){
   iaConversa = [];
   try{ localStorage.removeItem("painel-ia-conversa"); }catch(e){}
+  try{ localStorage.removeItem("painel-ia-conversa-passe"); }catch(e){}
   iaEstado.analise = null; iaEstado.parcial = null;
   renderIA();
 }
@@ -6503,7 +6519,8 @@ async function analisarIA(forcarIA){
       iaRegistrarTroca(iaPergunta, iaEstado.analise);
     }else{
       const usoAnterior = iaEstado.uso;
-      const data = await iaFetch({ foco:iaFoco, pergunta:iaPergunta, conversa:iaPergunta ? iaConversa : [], retrato, stream:true },
+      const data = await iaFetch({ foco:iaFoco, pergunta:iaPergunta, conversa:iaPergunta ? iaConversa : [],
+          conversaPasse:iaPergunta ? (iaPasseConversa() || undefined) : undefined, retrato, stream:true },
         campos => { iaEstado.parcial = campos; renderIA(); });
       // v46: tempos por etapa só internos (console/sessionStorage),
       // nunca na tela. Foco por regra/determinístico não consome:
@@ -6514,6 +6531,9 @@ async function analisarIA(forcarIA){
       }
       iaEstado = { carregando:false, analise:data.analise, exemplo:data.exemplo === true,
         erro:"", uso:data.uso || usoAnterior || null, naoConsumiu:data.naoConsumiu === true };
+      // v48: passe novo vem na resposta final (inclusive streaming);
+      // uso null em continuação mantém o contador já exibido (acima).
+      iaGuardarPasse(data.conversaPasse);
       iaRegistrarTroca(iaPergunta, data.analise);
     }
   }catch(e){

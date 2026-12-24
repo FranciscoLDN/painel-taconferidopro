@@ -2568,35 +2568,6 @@ async function gerarLinkPagamentoTeste(){
       method:"POST", headers,
       body: JSON.stringify({ plano, empresa, email, contato, aceiteTermos })
     });
-    // v45 streaming: NDJSON parcial → final (função antiga responde
-  // JSON normal e continua funcionando, sem fingir que escreveu).
-  if(aoParcial && res.ok && res.body &&
-     String(res.headers.get("content-type") || "").includes("ndjson")){
-    const leitor = res.body.getReader();
-    const decodificador = new TextDecoder();
-    let resto = "", final = null, erroStream = "";
-    const processar = linha => {
-      const limpa = linha.trim();
-      if(!limpa) return;
-      let evento = null;
-      try{ evento = JSON.parse(limpa); }catch(e){ return; }
-      if(evento.tipo === "parcial" && evento.campos) aoParcial(evento.campos);
-      else if(evento.tipo === "final") final = evento.dados;
-      else if(evento.tipo === "erro") erroStream = evento.message || "A IA não respondeu agora.";
-    };
-    for(;;){
-      const parte = await leitor.read();
-      if(parte.done) break;
-      resto += decodificador.decode(parte.value, { stream:true });
-      const linhas = resto.split("\n");
-      resto = linhas.pop() || "";
-      linhas.forEach(processar);
-    }
-    resto += decodificador.decode();
-    if(resto.trim()) processar(resto);
-    if(final && final.ok === true) return final;
-    throw new Error(erroStream || "A IA não respondeu agora. Tente de novo.");
-  }
   const data = await res.json().catch(()=>null);
     if(!res.ok || !data || !data.urlPagamento){
       throw new Error((data && data.error) || (res.status === 404
@@ -2647,35 +2618,6 @@ async function verificarPagamentosMp(){
         "Authorization":"Bearer " + session.access_token },
       body: JSON.stringify({ acao:"verificar_pendentes" })
     });
-    // v45 streaming: NDJSON parcial → final (função antiga responde
-  // JSON normal e continua funcionando, sem fingir que escreveu).
-  if(aoParcial && res.ok && res.body &&
-     String(res.headers.get("content-type") || "").includes("ndjson")){
-    const leitor = res.body.getReader();
-    const decodificador = new TextDecoder();
-    let resto = "", final = null, erroStream = "";
-    const processar = linha => {
-      const limpa = linha.trim();
-      if(!limpa) return;
-      let evento = null;
-      try{ evento = JSON.parse(limpa); }catch(e){ return; }
-      if(evento.tipo === "parcial" && evento.campos) aoParcial(evento.campos);
-      else if(evento.tipo === "final") final = evento.dados;
-      else if(evento.tipo === "erro") erroStream = evento.message || "A IA não respondeu agora.";
-    };
-    for(;;){
-      const parte = await leitor.read();
-      if(parte.done) break;
-      resto += decodificador.decode(parte.value, { stream:true });
-      const linhas = resto.split("\n");
-      resto = linhas.pop() || "";
-      linhas.forEach(processar);
-    }
-    resto += decodificador.decode();
-    if(resto.trim()) processar(resto);
-    if(final && final.ok === true) return final;
-    throw new Error(erroStream || "A IA não respondeu agora. Tente de novo.");
-  }
   const data = await res.json().catch(()=>null);
     if(!res.ok || !data || !data.ok){
       throw new Error((data && data.error) || (res.status === 404
@@ -4457,35 +4399,6 @@ async function loadTraffic(force){
       err.code = "network_error";
       throw err;
     }
-    // v45 streaming: NDJSON parcial → final (função antiga responde
-  // JSON normal e continua funcionando, sem fingir que escreveu).
-  if(aoParcial && res.ok && res.body &&
-     String(res.headers.get("content-type") || "").includes("ndjson")){
-    const leitor = res.body.getReader();
-    const decodificador = new TextDecoder();
-    let resto = "", final = null, erroStream = "";
-    const processar = linha => {
-      const limpa = linha.trim();
-      if(!limpa) return;
-      let evento = null;
-      try{ evento = JSON.parse(limpa); }catch(e){ return; }
-      if(evento.tipo === "parcial" && evento.campos) aoParcial(evento.campos);
-      else if(evento.tipo === "final") final = evento.dados;
-      else if(evento.tipo === "erro") erroStream = evento.message || "A IA não respondeu agora.";
-    };
-    for(;;){
-      const parte = await leitor.read();
-      if(parte.done) break;
-      resto += decodificador.decode(parte.value, { stream:true });
-      const linhas = resto.split("\n");
-      resto = linhas.pop() || "";
-      linhas.forEach(processar);
-    }
-    resto += decodificador.decode();
-    if(resto.trim()) processar(resto);
-    if(final && final.ok === true) return final;
-    throw new Error(erroStream || "A IA não respondeu agora. Tente de novo.");
-  }
   const data = await res.json().catch(()=>null);
     if(!res.ok || !data || data.ok !== true){
       const err = new Error((data && data.message) || (res.status === 404
@@ -4669,35 +4582,6 @@ async function empresasFetch(corpo, tentarDeNovo){
       // o POST nem saiu do navegador, seguro tentar o outro nome.
       continue;
     }
-    // v45 streaming: NDJSON parcial → final (função antiga responde
-  // JSON normal e continua funcionando, sem fingir que escreveu).
-  if(aoParcial && res.ok && res.body &&
-     String(res.headers.get("content-type") || "").includes("ndjson")){
-    const leitor = res.body.getReader();
-    const decodificador = new TextDecoder();
-    let resto = "", final = null, erroStream = "";
-    const processar = linha => {
-      const limpa = linha.trim();
-      if(!limpa) return;
-      let evento = null;
-      try{ evento = JSON.parse(limpa); }catch(e){ return; }
-      if(evento.tipo === "parcial" && evento.campos) aoParcial(evento.campos);
-      else if(evento.tipo === "final") final = evento.dados;
-      else if(evento.tipo === "erro") erroStream = evento.message || "A IA não respondeu agora.";
-    };
-    for(;;){
-      const parte = await leitor.read();
-      if(parte.done) break;
-      resto += decodificador.decode(parte.value, { stream:true });
-      const linhas = resto.split("\n");
-      resto = linhas.pop() || "";
-      linhas.forEach(processar);
-    }
-    resto += decodificador.decode();
-    if(resto.trim()) processar(resto);
-    if(final && final.ok === true) return final;
-    throw new Error(erroStream || "A IA não respondeu agora. Tente de novo.");
-  }
   const data = await res.json().catch(()=>null);
     if(res.status === 404 && data && data.code === "NOT_FOUND"){
       continue; // gateway: não existe função com esse nome, nada executou
@@ -5694,35 +5578,6 @@ async function lembreteAutomaticoFetch(corpo){
     const err = new Error("Falha de conexão com a função lembretes-automaticos (rede ou CORS).");
     err.code = "SEM_CONEXAO"; throw err;
   }
-  // v45 streaming: NDJSON parcial → final (função antiga responde
-  // JSON normal e continua funcionando, sem fingir que escreveu).
-  if(aoParcial && res.ok && res.body &&
-     String(res.headers.get("content-type") || "").includes("ndjson")){
-    const leitor = res.body.getReader();
-    const decodificador = new TextDecoder();
-    let resto = "", final = null, erroStream = "";
-    const processar = linha => {
-      const limpa = linha.trim();
-      if(!limpa) return;
-      let evento = null;
-      try{ evento = JSON.parse(limpa); }catch(e){ return; }
-      if(evento.tipo === "parcial" && evento.campos) aoParcial(evento.campos);
-      else if(evento.tipo === "final") final = evento.dados;
-      else if(evento.tipo === "erro") erroStream = evento.message || "A IA não respondeu agora.";
-    };
-    for(;;){
-      const parte = await leitor.read();
-      if(parte.done) break;
-      resto += decodificador.decode(parte.value, { stream:true });
-      const linhas = resto.split("\n");
-      resto = linhas.pop() || "";
-      linhas.forEach(processar);
-    }
-    resto += decodificador.decode();
-    if(resto.trim()) processar(resto);
-    if(final && final.ok === true) return final;
-    throw new Error(erroStream || "A IA não respondeu agora. Tente de novo.");
-  }
   const data = await res.json().catch(()=>null);
   if(res.status === 404 && data && data.code === "NOT_FOUND"){
     const err = new Error("A função lembretes-automaticos ainda não foi publicada no Supabase.");
@@ -6600,15 +6455,23 @@ async function analisarIA(forcarIA){
   const retrato = iaRetrato();
   try{
     if(!cloudMode){
-      // Sem nuvem não há onde guardar a chave: exemplo por regras, rotulado.
-      await new Promise(r => setTimeout(r, 350));
+      // Sem nuvem não há onde guardar a chave: regra local instantânea,
+      // rotulada como modo local (v46: sem espera fingida).
       iaEstado = { carregando:false, analise:iaExemploLocal(retrato, iaPergunta), exemplo:true,
         erro:"", uso:null, naoConsumiu:false };
     }else{
+      const usoAnterior = iaEstado.uso;
       const data = await iaFetch({ foco:iaFoco, pergunta:iaPergunta, retrato, stream:true },
         campos => { iaEstado.parcial = campos; renderIA(); });
+      // v46: tempos por etapa só internos (console/sessionStorage),
+      // nunca na tela. Foco por regra/determinístico não consome:
+      // mantém o contador de uso que já estava na tela.
+      if(data.diagnostico){
+        try{ console.log("[painel-ia] ia-tempos", data.diagnostico);
+          sessionStorage.setItem("painel-tempos-ia", JSON.stringify(data.diagnostico)); }catch(e){}
+      }
       iaEstado = { carregando:false, analise:data.analise, exemplo:data.exemplo === true,
-        erro:"", uso:data.uso || null, naoConsumiu:data.naoConsumiu === true };
+        erro:"", uso:data.uso || usoAnterior || null, naoConsumiu:data.naoConsumiu === true };
     }
   }catch(e){
     iaEstado = { carregando:false, analise:null, exemplo:false,
@@ -7435,7 +7298,7 @@ function renderIA(rolarPara){
         ${iaEstado.exemplo && cloudMode ? `<div class="ia-exemplo"><b>Resposta de exemplo</b> (modo teste ligado no servidor, sem custo).</div>` : ""}
         ${iaCardResposta(a)}
         ${a.resumo ? `<div class="ia-card resumo"><h4>Resumo</h4>${esc(a.resumo)}</div>` : ""}
-        ${(a.acoes && a.acoes.length) ? iaCardLista("alertas","Alertas",a.alertas) : ""}
+        ${(a.alertas && a.alertas.length) ? iaCardLista("alertas","Alertas",a.alertas) : ""}
         ${iaCardAcoes(iaAcoesEfetivas(a), a.cobranca)}
         ${iaCardLista("lembretes","Lembretes",a.lembretes)}
         ${iaCardCobranca(a)}

@@ -1,4 +1,4 @@
-// Painel Tá ConferidoPro — Analisar IA PRO (v38: responde qualquer tema).
+// Painel Tá ConferidoPro — Analisar IA PRO (v46: foco por regra, tempos no log).
 //
 // Escopo (decisão do Francisco): o Analisar IA incluído no plano do cliente
 // é SÓ sistema — comandos/dados do sistema, sem curiosidade, pergunta
@@ -13,9 +13,12 @@
 // fato atual só com contexto externo buscado aqui no servidor (Banco
 // Central, rota Nominatim/OSRM, Google News RSS), citado com fonte/data —
 // sem fonte confirmada, a IA diz que não confirmou, sem inventar.
-// Data/hora pura é comando simples local (não consome análise); taxa e
-// rota completas têm resposta determinística do servidor (consomem 1
-// análise do PRO; falha externa não consome e não quebra a resposta).
+// v46 (mesma arquitetura da ContemplaPro v113): foco sem pergunta
+// (Resumo/Vendas/Financeiro/Cobrança) é regra no servidor, instantânea,
+// sem modelo e sem consumir análise; data/hora, taxa, clima e rota são
+// determinísticos e também não consomem. Modelo só para pergunta livre,
+// reasoning none + streaming. Tempos por etapa vão ao log da função
+// (ia-tempos) e em campo diagnostico interno — nunca na tela.
 //
 // Mesmo padrão do ContemplaPro: a chave da IA (IA_API_KEY) vive SÓ nos
 // Supabase Secrets e é lida aqui no servidor — nunca vai para o navegador.
@@ -803,6 +806,140 @@ function analiseDireta(resposta, links) {
   };
 }
 
+
+/* ---------- v46: tempos por etapa + foco por regra ----------
+   Tempos em ms desde o início da requisição, logados como
+   [painel-ia] ia-tempos {...} e devolvidos em campo diagnostico
+   interno (console/sessionStorage no aparelho, nunca na tela,
+   sem dado pessoal: só etapa + ms + tipo/foco). */
+function criarTempos() {
+  const inicio = Date.now();
+  const etapasMs = {};
+  return {
+    marcar(nome) { if (!(nome in etapasMs)) etapasMs[nome] = Date.now() - inicio; },
+    fechar(tipo, foco, pergunta, tokens) {
+      const diagnostico = {
+        tipo, foco: foco || "", pergunta: !!pergunta,
+        etapasMs, totalMs: Date.now() - inicio,
+        ...(tokens ? { tokens } : {}),
+      };
+      console.log("[painel-ia] ia-tempos " + JSON.stringify(diagnostico));
+      return diagnostico;
+    },
+  };
+}
+
+function fmtReais(v) {
+  const n = numero(v);
+  const sinal = n < 0 ? "-" : "";
+  const [inteiroParte, centavos] = Math.abs(n).toFixed(2).split(".");
+  return sinal + "R$ " + inteiroParte.replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "," + centavos;
+}
+function fmtDataCurta(iso) {
+  const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${m[3]}/${m[2]}` : "";
+}
+function textoDias(dias) {
+  if (dias < 0) return `vencido há ${-dias} dia${dias === -1 ? "" : "s"}`;
+  if (dias === 0) return "vence hoje";
+  return `vence em ${dias} dia${dias === 1 ? "" : "s"}`;
+}
+
+/* Foco sem pergunta = dado do sistema: regra no servidor, instantânea,
+   sem modelo e sem consumir análise. Mesmo conteúdo que o modelo relia
+   dos números prontos: resumo do foco, alertas vencidos primeiro, ações
+   executáveis (Executar intacto) e cobrança só no foco cobrança. */
+function assistenteRegra(retrato, foco) {
+  const v = retrato.vendas, f = retrato.financeiro, l = retrato.liberacoes;
+  const alertas = [], acoes = [];
+  const vendaLinha = (s) =>
+    `${s.cliente || "Cliente"} (${s.produto || "sistema"}): ${fmtReais(s.valor)}` +
+    `${s.vencimento ? ", vencimento " + fmtDataCurta(s.vencimento) : ""} — ${textoDias(s.dias)}.`;
+  const contaLinha = (c) =>
+    `${c.quem || "Conta"}${c.descricao ? " (" + c.descricao + ")" : ""}: ${fmtReais(c.valor)}` +
+    `${c.vencimento ? ", vencimento " + fmtDataCurta(c.vencimento) : ""} — ${textoDias(c.dias)}.`;
+
+  const querVendas = foco === "resumo" || foco === "vendas" || foco === "cobranca";
+  const querFinanceiro = foco === "resumo" || foco === "financeiro";
+  const querLiberacoes = foco === "resumo" || foco === "vendas";
+
+  if (querVendas) {
+    if (v.aReceberVencido > 0)
+      alertas.push(`Vendas vencidas a receber: ${fmtReais(v.aReceberVencido)} em ${v.vencidas.length} venda(s).`);
+    for (const s of v.vencidas.slice(0, 5)) alertas.push(vendaLinha(s));
+    if (v.aReceber7Dias > 0)
+      alertas.push(`Vencendo nos próximos 7 dias: ${fmtReais(v.aReceber7Dias)} em ${v.vencendo7Dias.length} venda(s).`);
+    for (const s of v.vencidas.slice(0, 3))
+      acoes.push(`Cobrar ${s.cliente || "o cliente"} — ${fmtReais(s.valor)} (${s.produto || "sistema"}), ${textoDias(s.dias)}.`);
+    if (!v.vencidas.length && v.vencendo7Dias.length)
+      acoes.push(`Cobrar ${v.vencendo7Dias[0].cliente || "o cliente"} — ${fmtReais(v.vencendo7Dias[0].valor)}, ${textoDias(v.vencendo7Dias[0].dias)}.`);
+  }
+  if (querLiberacoes) {
+    if (l.bloqueadas > 0) alertas.push(`${l.bloqueadas} liberação(ões) bloqueada(s).`);
+    for (const r of l.vencendo7Dias.slice(0, 5))
+      alertas.push(`Liberação de ${r.empresa || "empresa"} (${r.produto || "sistema"}) vence ${fmtDataCurta(r.validade)}.`);
+    if (l.vencendo7Dias.length)
+      acoes.push(`Renovar ou bloquear a liberação de ${l.vencendo7Dias[0].empresa || "empresa"}, que vence ${fmtDataCurta(l.vencendo7Dias[0].validade)}.`);
+  }
+  if (querFinanceiro) {
+    if (f.pagarVencido > 0) alertas.push(`Contas a pagar vencidas: ${fmtReais(f.pagarVencido)}.`);
+    if (f.receberVencido > 0) alertas.push(`Contas a receber vencidas: ${fmtReais(f.receberVencido)}.`);
+    for (const c of f.contasVencidas.slice(0, 5)) alertas.push(contaLinha(c));
+    if (f.pagar7Dias > 0) alertas.push(`A pagar nos próximos 7 dias: ${fmtReais(f.pagar7Dias)}.`);
+    if (f.receber7Dias > 0) alertas.push(`A receber nos próximos 7 dias: ${fmtReais(f.receber7Dias)}.`);
+    if (f.naoConciliados > 0) alertas.push(`${f.naoConciliados} lançamento(s) do extrato sem conciliar.`);
+    const pagarVencida = f.contasVencidas[0];
+    if (f.pagarVencido > 0)
+      acoes.push(pagarVencida
+        ? `Pagar a conta de ${pagarVencida.quem || "fornecedor"} — ${fmtReais(pagarVencida.valor)}, ${textoDias(pagarVencida.dias)}.`
+        : `Pagar as contas vencidas: ${fmtReais(f.pagarVencido)}.`);
+    if (f.naoConciliados > 0)
+      acoes.push(`Conciliar os ${f.naoConciliados} lançamento(s) pendentes do extrato.`);
+  }
+  if (foco === "resumo") {
+    if (retrato.lembretes.vencidos > 0)
+      alertas.push(`${retrato.lembretes.vencidos} lembrete(s) vencido(s).`);
+    if (retrato.lembretes.hoje > 0)
+      alertas.push(`${retrato.lembretes.hoje} lembrete(s) para hoje.`);
+  }
+  if (!alertas.length) alertas.push("Nada vencido pedindo atenção agora.");
+  if (!acoes.length) acoes.push("Conferir os vencimentos dos próximos 7 dias.");
+
+  const resumoPorFoco = {
+    resumo: `${v.pendentes} venda(s) pendente(s), ${fmtReais(v.recebidoMes)} recebido no mês, ` +
+      `saldo em bancos de ${fmtReais(f.saldoBancos)} e ${l.liberadas} liberação(ões) ativa(s).`,
+    vendas: `${v.total} venda(s) no total: ${v.pagas} paga(s), ${v.pendentes} pendente(s) e ` +
+      `${v.canceladas} cancelada(s). Recebido no mês: ${fmtReais(v.recebidoMes)}. ` +
+      `Liberações: ${l.liberadas} ativa(s), ${l.bloqueadas} bloqueada(s).`,
+    financeiro: `Saldo em bancos de ${fmtReais(f.saldoBancos)}. A pagar vencido: ${fmtReais(f.pagarVencido)}; ` +
+      `a receber vencido: ${fmtReais(f.receberVencido)}; ${f.naoConciliados} lançamento(s) sem conciliar.`,
+    cobranca: v.aReceberVencido > 0
+      ? `${fmtReais(v.aReceberVencido)} vencido a receber em ${v.vencidas.length} venda(s). ` +
+        `Comece por quem está vencido há mais tempo.`
+      : v.aReceber7Dias > 0
+        ? `Nada vencido. Vencendo nos próximos 7 dias: ${fmtReais(v.aReceber7Dias)} — cobre antes de vencer.`
+        : "Nada vencido nem vencendo nos próximos 7 dias para cobrar agora.",
+  };
+  const primeira = v.vencidas[0] || v.vencendo7Dias[0];
+  return {
+    resposta: "", links: [],
+    resumo: resumoPorFoco[foco] || resumoPorFoco.resumo,
+    alertas: alertas.slice(0, 6),
+    acoes: acoes.slice(0, 5),
+    lembretes: foco === "resumo"
+      ? [retrato.lembretes.hoje
+          ? `${retrato.lembretes.hoje} lembrete(s) para hoje.`
+          : "Nenhum lembrete para hoje."]
+      : [],
+    cobranca: foco === "cobranca" && primeira
+      ? `Olá, ${primeira.cliente || "tudo bem"}! Passando para lembrar do vencimento de ` +
+        `${fmtReais(primeira.valor)} (${primeira.produto || "sistema"})` +
+        `${primeira.vencimento ? ", em " + fmtDataCurta(primeira.vencimento) : ""}. ` +
+        "Qualquer dúvida me chama aqui. Obrigado!"
+      : "",
+  };
+}
+
 function promptSistema(agora) {
   return [
     "Você é o Analisar IA PRO do Painel Tá ConferidoPro, usado pelo dono da empresa (Francisco). Você ajuda no painel todo (vendas, liberações de acesso e financeiro dos sistemas que ele vende: ContemplaPro, Gestão Essencial, Gestão Pro, ImobPro Imobiliária) E responde pergunta livre de qualquer tema que ele escrever no campo opcional — curiosidade, conhecimento geral, estratégia, o que for. Nunca recuse pergunta por ser fora do painel.",
@@ -811,11 +948,11 @@ function promptSistema(agora) {
     "Dados do painel e das empresas (vendas, liberações, financeiro, lembretes): use SOMENTE os números do retrato enviado. Não invente cliente, valor nem resultado do painel. Se faltar dado do painel, diga que falta.",
     "Pergunta geral ou complexa fora do painel: responda com seu conhecimento geral, de forma completa e útil, no campo resposta.",
     "Fato atual (notícia, taxa, preço, cotação, clima, placar, o que aconteceu): use SOMENTE o contexto externo enviado pelo servidor, citando fonte e data. Se o contexto externo vier vazio ou não confirmar, diga claramente que não conseguiu confirmar agora — nunca invente valor, data nem acontecimento atual.",
-    "Se a pergunta for geral e sem relação com o painel, deixe alertas, acoes, lembretes e cobranca vazios e o resumo vazio ou curtíssimo: a resposta vai no campo resposta.",
+    "Com pergunta livre, responda SÓ no campo resposta (e acoes, no máximo 2, só se ele pedir uma ação): resumo, alertas e lembretes vazios, sem repetir o resumo do dia. cobranca só se ele pedir a mensagem de cobrança.",
     "Na análise do painel, priorize: dinheiro vencido a receber, vencimentos dos próximos 7 dias, liberações vencendo/bloqueadas, contas a pagar vencidas e lembretes vencidos.",
     "Nunca prometa resultado de venda nem garanta pagamento. Nada é enviado sozinho: a cobrança é texto para o dono conferir e enviar um a um. Não invente link nenhum.",
     "Responda SOMENTE com JSON válido, sem markdown, neste formato:",
-    '{"resposta":"resposta direta e completa à pergunta livre do dono, de qualquer tema; vazio se não houver pergunta","resumo":"2 a 4 frases da análise do painel, ou vazio","alertas":["..."],"acoes":["o que fazer agora, em ordem"],"lembretes":["..."],"cobranca":"mensagem curta e educada de cobrança pronta para copiar, ou vazio se não houver quem cobrar"}',
+    '{"resposta":"resposta direta e completa à pergunta livre do dono, de qualquer tema","acoes":["só se ele pedir ação, no máximo 2"],"cobranca":"só se ele pedir a mensagem de cobrança, senão vazio"}',
     "alertas, acoes e lembretes: no máximo 5 itens cada, frases curtas com valores e datas quando existirem.",
   ].join("\n");
 }
@@ -949,7 +1086,7 @@ function camposParciaisSeguros(campos) {
   return seguros;
 }
 
-async function chamarIA(retrato, foco, pergunta, contexto, aoParcial) {
+async function chamarIA(retrato, foco, pergunta, contexto, aoParcial, tempos) {
   const chave = env("IA_API_KEY");
   const modelo = env("IA_MODELO") || "gpt-6-luna";
   const url = env("IA_API_URL") || "https://api.openai.com/v1/chat/completions";
@@ -975,7 +1112,7 @@ async function chamarIA(retrato, foco, pergunta, contexto, aoParcial) {
       { role: "system", content: promptSistema(agora) },
       { role: "user", content: usuario },
     ],
-    max_completion_tokens: 1200,
+    max_completion_tokens: pergunta ? 700 : 1200,
     response_format: { type: "json_object" },
     ...(aoParcial ? { stream: true, stream_options: { include_usage: true } } : {}),
   };
@@ -988,6 +1125,7 @@ async function chamarIA(retrato, foco, pergunta, contexto, aoParcial) {
     body: JSON.stringify(corpo),
   });
   let resp = null;
+  if (tempos) tempos.marcar("provedorInicio");
   for (const corpoTentativa of [
     { ...corpoBase, reasoning_effort: "none", verbosity: "low" },
     { ...corpoBase, reasoning_effort: "minimal", verbosity: "low" },
@@ -1004,6 +1142,7 @@ async function chamarIA(retrato, foco, pergunta, contexto, aoParcial) {
     }
     if (!/reasoning_effort|verbosity|unknown|unsupported|unrecognized/i.test(detalhe)) break;
   }
+  if (tempos) tempos.marcar("provedorPrimeiroByte");
   if (aoParcial && resp && resp.ok && resp.body) {
     const leitor = resp.body.getReader();
     const decodificador = new TextDecoder();
@@ -1024,6 +1163,7 @@ async function chamarIA(retrato, foco, pergunta, contexto, aoParcial) {
       const assinatura = JSON.stringify(campos);
       if (Object.keys(campos).length && assinatura !== ultimo) {
         ultimo = assinatura;
+        if (tempos) tempos.marcar("provedorPrimeiroParcial");
         aoParcial(campos);
       }
     };
@@ -1040,6 +1180,7 @@ async function chamarIA(retrato, foco, pergunta, contexto, aoParcial) {
     let parsedStream = null;
     try { parsedStream = JSON.parse(completo); } catch (_) { parsedStream = null; }
     if (!parsedStream || typeof parsedStream !== "object") throw new Error("resposta_invalida");
+    if (tempos) tempos.marcar("provedorFim");
     return { analise: limparResposta(parsedStream), tokensEntrada: tokIn, tokensSaida: tokOut };
   }
   const data = await resp.json().catch(() => null);
@@ -1061,6 +1202,7 @@ async function chamarIA(retrato, foco, pergunta, contexto, aoParcial) {
     }
   }
   if (!parsed || typeof parsed !== "object") throw new Error("resposta_invalida");
+  if (tempos) tempos.marcar("provedorFim");
   return {
     analise: limparResposta(parsed),
     tokensEntrada: inteiro(data?.usage?.prompt_tokens),
@@ -1195,6 +1337,7 @@ async function consumirAnalise(req, limite) {
 }
 
 Deno.serve(async (req) => {
+  const tempos = criarTempos();
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders(req) });
   }
@@ -1202,6 +1345,15 @@ Deno.serve(async (req) => {
     return json(req, 405, { ok: false, code: "method", message: "Método não suportado." });
   }
 
+  // v46: auth e leitura do corpo em paralelo (eram 2 idas em série).
+  const corpoPromise = (async () => {
+    try {
+      const textoCorpo = await req.text();
+      return textoCorpo.trim() ? JSON.parse(textoCorpo) : {};
+    } catch (_) {
+      return null;
+    }
+  })();
   let dono;
   try {
     dono = await requireOwner(req);
@@ -1209,151 +1361,113 @@ Deno.serve(async (req) => {
     // Erro inesperado aqui NÃO pode derrubar a função sem CORS (o navegador
     // mostraria "falha de conexão/CORS"): responde JSON com os cabeçalhos.
     console.error("[painel-ia] requireOwner falhou", e && e.message);
+    tempos.fechar("erro-auth", "", false);
     return json(req, 500, {
       ok: false,
       code: "interno",
       message: "A IA do painel falhou ao conferir o acesso. Tente de novo em alguns instantes.",
     });
   }
-  if (dono.error) return dono.error;
+  tempos.marcar("auth");
+  if (dono.error) { tempos.fechar("erro-auth", "", false); return dono.error; }
 
-  let corpo = {};
-  try {
-    const textoCorpo = await req.text();
-    if (textoCorpo.trim()) corpo = JSON.parse(textoCorpo);
-  } catch (_) {
-    return json(req, 400, { ok: false, code: "invalid", message: "Dados inválidos." });
-  }
+  const corpo = await corpoPromise;
   if (!corpo || typeof corpo !== "object" || Array.isArray(corpo)) {
     return json(req, 400, { ok: false, code: "invalid", message: "Dados inválidos." });
   }
 
-  if (corpo.acao === "noticias") return acaoNoticias(req);
+  if (corpo.acao === "noticias") {
+    const respostaNoticias = await acaoNoticias(req);
+    tempos.marcar("contextoExterno");
+    tempos.fechar("noticias", "", false);
+    return respostaNoticias;
+  }
   const foco = FOCOS[corpo.foco] ? corpo.foco : "resumo";
   const pergunta = texto(corpo.pergunta, 400);
   const retrato = retratoLimpo(corpo.retrato);
   const limite = limiteMensal();
   const agora = agoraSaoPaulo();
   const mock = env("IA_MODO").toLowerCase() === "mock";
+  const direto = (tipo, analise) => json(req, 200, {
+    ok: true, exemplo: false, naoConsumiu: true, uso: null, analise,
+    diagnostico: tempos.fechar(tipo, foco, !!pergunta),
+  });
 
-  // Data/hora pura: comando simples do PRO, resposta direta do servidor,
-  // sem consumir análise (o cliente também resolve no aparelho).
-  if (pergunta && ehPerguntaDataHora(pergunta)) {
-    return json(req, 200, {
-      ok: true, exemplo: false, naoConsumiu: true, uso: null,
-      analise: analiseDireta(agora.texto),
-    });
+  // v46: foco sem pergunta é dado do sistema — regra instantânea no
+  // servidor, sem modelo, sem chave e sem consumir análise.
+  if (!pergunta) {
+    const analise = assistenteRegra(retrato, foco);
+    tempos.marcar("regra");
+    return direto("regra", analise);
   }
 
-  // Clima: resposta determinística Open-Meteo. Sem cidade citada usa
-  // Jundiaí/SP (base do Francisco) e diz isso; nunca outra cidade por
-  // chute do modelo. Consulta de verdade consome 1; ambiguidade,
-  // cidade não encontrada e falha da fonte não consomem.
-  if (pergunta && ehPerguntaClima(pergunta) &&
+  // Data/hora pura: determinístico, sem consumir.
+  if (ehPerguntaDataHora(pergunta)) {
+    return direto("deterministico", analiseDireta(agora.texto));
+  }
+
+  // Clima determinístico (Open-Meteo; sem cidade = Jundiaí/SP, dito na
+  // resposta). v46: não consome análise.
+  if (ehPerguntaClima(pergunta) &&
       !/\b(afeta|impacto|estrategia|compare|vale a pena|devo|explique|explica)\b/.test(normalizarTexto(pergunta))) {
     const clima = await responderClimaPainel(pergunta, agora);
-    if (!clima.consumiu || mock) {
-      return json(req, 200, {
-        ok: true, exemplo: false, naoConsumiu: true,
-        uso: mock ? { usadas: 0, limite, restantes: limite } : null,
-        analise: analiseDireta(clima.resposta),
-      });
-    }
-    const consumoClima = await consumirAnalise(req, limite);
-    if (consumoClima.erro) return consumoClima.erro;
-    return json(req, 200, {
-      ok: true, exemplo: false, uso: consumoClima.uso,
-      analise: analiseDireta(clima.resposta),
-    });
+    tempos.marcar("contextoExterno");
+    return direto("deterministico", analiseDireta(clima.resposta));
   }
 
-  // Rota: só destino pede a origem (não consome); completa tem resposta
-  // determinística do servidor e consome 1 análise do PRO. Falha da
-  // fonte externa responde honesto, com links, sem consumir.
-  const pedidoRota = pergunta ? analisarPedidoRota(pergunta) : null;
+  // Rota determinística (OSRM). v46: não consome análise.
+  const pedidoRota = analisarPedidoRota(pergunta);
   if (pedidoRota && !pedidoRota.origem) {
-    return json(req, 200, {
-      ok: true, exemplo: false, naoConsumiu: true, uso: null,
-      analise: analiseDireta(
-        `Para calcular distância e tempo até ${pedidoRota.destino}, me diga de onde você sai — ` +
-        `ex.: "rota de Jundiaí, SP para ${pedidoRota.destino}". ` +
-        "Por enquanto, você pode abrir o destino no mapa:",
-        linksRota("", pedidoRota.destino, null)),
-    });
+    return direto("deterministico", analiseDireta(
+      `Para calcular distância e tempo até ${pedidoRota.destino}, me diga de onde você sai — ` +
+      `ex.: "rota de Jundiaí, SP para ${pedidoRota.destino}". ` +
+      "Por enquanto, você pode abrir o destino no mapa:",
+      linksRota("", pedidoRota.destino, null)));
   }
   if (pedidoRota && pedidoRota.origem && pedidoRota.destino &&
       !/\b(afeta|impacto|estrategia|compare|vale a pena|devo)\b/.test(normalizarTexto(pergunta))) {
-    let rota;
     try {
-      rota = await buscarRota(pedidoRota);
+      const rota = await buscarRota(pedidoRota);
+      tempos.marcar("contextoExterno");
+      return direto("deterministico", analiseDireta(textoRota(pedidoRota, rota),
+        linksRota(pedidoRota.origem, pedidoRota.destino, rota.destino)));
     } catch (e) {
       console.error("[painel-ia] rota falhou", e && e.message);
-      return json(req, 200, {
-        ok: true, exemplo: false, naoConsumiu: true, uso: null,
-        analise: analiseDireta(
-          `Não consegui confirmar a rota de ${pedidoRota.origem} para ${pedidoRota.destino} agora ` +
-          "(o endereço pode estar incompleto ou a fonte de mapas indisponível). " +
-          "Confira os endereços ou abra direto no mapa:",
-          linksRota(pedidoRota.origem, pedidoRota.destino, null)),
-      });
+      tempos.marcar("contextoExterno");
+      return direto("deterministico", analiseDireta(
+        `Não consegui confirmar a rota de ${pedidoRota.origem} para ${pedidoRota.destino} agora ` +
+        "(o endereço pode estar incompleto ou a fonte de mapas indisponível). " +
+        "Confira os endereços ou abra direto no mapa:",
+        linksRota(pedidoRota.origem, pedidoRota.destino, null)));
     }
-    if (mock) {
-      return json(req, 200, {
-        ok: true, exemplo: false, naoConsumiu: true,
-        uso: { usadas: 0, limite, restantes: limite },
-        analise: analiseDireta(textoRota(pedidoRota, rota),
-          linksRota(pedidoRota.origem, pedidoRota.destino, rota.destino)),
-      });
-    }
-    const consumoRota = await consumirAnalise(req, limite);
-    if (consumoRota.erro) return consumoRota.erro;
-    return json(req, 200, {
-      ok: true, exemplo: false, uso: consumoRota.uso,
-      analise: analiseDireta(textoRota(pedidoRota, rota),
-        linksRota(pedidoRota.origem, pedidoRota.destino, rota.destino)),
-    });
   }
 
-  // Taxa direta (Selic/CDI/IPCA/juros): resposta determinística do Banco
-  // Central, consome 1 análise do PRO; falha externa não consome.
-  if (pergunta && ehPerguntaTaxaDireta(pergunta)) {
-    let itens;
+  // Taxa direta determinística (Banco Central). v46: não consome.
+  if (ehPerguntaTaxaDireta(pergunta)) {
     try {
-      itens = await buscarTaxasBcb(agora);
+      const itens = await buscarTaxasBcb(agora);
+      tempos.marcar("contextoExterno");
+      return direto("deterministico", analiseDireta(textoTaxasBcb(itens, agora)));
     } catch (e) {
       console.error("[painel-ia] bcb falhou", e && e.message);
-      return json(req, 200, {
-        ok: true, exemplo: false, naoConsumiu: true, uso: null,
-        analise: analiseDireta(
-          "Não consegui confirmar as taxas no Banco Central agora (fonte indisponível). " +
-          "Tente de novo em alguns instantes — não vou inventar valor."),
-      });
+      tempos.marcar("contextoExterno");
+      return direto("deterministico", analiseDireta(
+        "Não consegui confirmar as taxas no Banco Central agora (fonte indisponível). " +
+        "Tente de novo em alguns instantes — não vou inventar valor."));
     }
-    if (mock) {
-      return json(req, 200, {
-        ok: true, exemplo: false, naoConsumiu: true,
-        uso: { usadas: 0, limite, restantes: limite },
-        analise: analiseDireta(textoTaxasBcb(itens, agora)),
-      });
-    }
-    const consumoTaxa = await consumirAnalise(req, limite);
-    if (consumoTaxa.erro) return consumoTaxa.erro;
-    return json(req, 200, {
-      ok: true, exemplo: false, uso: consumoTaxa.uso,
-      analise: analiseDireta(textoTaxasBcb(itens, agora)),
-    });
   }
 
   // Modo exemplo: teste sem chave/custo, sempre rotulado na tela.
   if (mock) {
     return json(req, 200, {
-      ok: true,
-      exemplo: true,
+      ok: true, exemplo: true, naoConsumiu: true,
       analise: respostaExemplo(retrato, foco, pergunta),
       uso: { usadas: 0, limite, restantes: limite },
+      diagnostico: tempos.fechar("mock", foco, true),
     });
   }
   if (!env("IA_API_KEY")) {
+    tempos.fechar("erro-sem-chave", foco, true);
     return json(req, 503, {
       ok: false,
       code: "ia_sem_chave",
@@ -1361,20 +1475,27 @@ Deno.serve(async (req) => {
     });
   }
 
-  // v45: contexto externo começa JUNTO com o contador (antes era
-  // série: contador → fonte externa → modelo).
-  const contextoPromise = pergunta
-    ? contextoExterno(pergunta, agora)
-    : Promise.resolve({ externo: "", links: [] });
+  // Pergunta livre: contexto externo junto com o contador.
+  const contextoPromise = contextoExterno(pergunta, agora)
+    .then((contexto) => { tempos.marcar("contextoExterno"); return contexto; });
   const consumo = await consumirAnalise(req, limite);
-  if (consumo.erro) return consumo.erro;
+  tempos.marcar("contador");
+  if (consumo.erro) { tempos.fechar("erro-contador", foco, true); return consumo.erro; }
   const uso = consumo.uso;
 
   const executar = async (aoParcial) => {
     const contexto = await contextoPromise;
-    const resultado = await chamarIA(retrato, foco, pergunta, { agora, ...contexto }, aoParcial);
-    if (pergunta && !resultado.analise.resposta && resultado.analise.resumo) {
-      resultado.analise.resposta = resultado.analise.resumo;
+    const resultado = await chamarIA(retrato, foco, pergunta, { agora, ...contexto }, aoParcial, tempos);
+    // Pergunta avulsa = só resposta (+ ações pedidas): zera o resto
+    // mesmo se o modelo mandar resumo/alertas/lembretes junto.
+    resultado.analise.resumo = "";
+    resultado.analise.alertas = [];
+    resultado.analise.lembretes = [];
+    resultado.analise.acoes = (resultado.analise.acoes || []).slice(0, 2);
+    if (!/\b(cobranca|cobrar|mensagem)\b/.test(normalizarTexto(pergunta)))
+      resultado.analise.cobranca = "";
+    if (!resultado.analise.resposta) {
+      resultado.analise.resposta = "Não consegui montar a resposta agora. Tente de novo.";
     }
     resultado.analise.links = contexto.links || [];
     // Tokens fora do caminho da resposta (v45).
@@ -1384,7 +1505,11 @@ Deno.serve(async (req) => {
     }).catch((e) => console.error("[painel-ia] registrar tokens falhou", e.message));
     const runtime = globalThis.EdgeRuntime;
     if (runtime?.waitUntil) runtime.waitUntil(registrar); else await registrar;
-    return { ok: true, exemplo: false, analise: resultado.analise, uso };
+    return {
+      ok: true, exemplo: false, analise: resultado.analise, uso,
+      diagnostico: tempos.fechar("modelo", foco, true,
+        { entrada: resultado.tokensEntrada, saida: resultado.tokensSaida }),
+    };
   };
   try {
     if (corpo.stream === true) {
@@ -1401,6 +1526,7 @@ Deno.serve(async (req) => {
           } catch (e) {
             try { await rpc("painel_ia_devolver_analise", {}); } catch (_) { /* log abaixo */ }
             console.error("[painel-ia] streaming falhou", e && e.message);
+            tempos.fechar("erro-modelo", foco, true);
             enviarEvento({ tipo: "erro", message: "A IA não respondeu agora. Tente de novo em alguns instantes." });
           } finally {
             try { controlador.close(); } catch (_) { /* já fechado */ }
@@ -1422,6 +1548,7 @@ Deno.serve(async (req) => {
     } catch (erroDevolver) {
       console.error("[painel-ia] devolver uso falhou", erroDevolver.message);
     }
+    tempos.fechar("erro-modelo", foco, true);
     const status = e.status || 0;
     return json(req, 502, {
       ok: false,

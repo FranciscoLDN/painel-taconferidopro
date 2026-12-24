@@ -1,4 +1,4 @@
-const CACHE = "painel-taconferidopro-v42-ia-layout-celular";
+const CACHE = "painel-taconferidopro-v43-fase1-automacoes";
 const FILES = ["./", "index.html", "config.js", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

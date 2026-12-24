@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Painel Tá ConferidoPro — Vendas e financeiro</title>
 <meta name="theme-color" content="#0b1f3a">
+<meta name="painel-versao" content="v43-fase1-automacoes">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <script src="config.js"></script>
@@ -264,7 +265,7 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
 .ia-auto small{color:var(--muted);font-size:12.5px;line-height:1.5;display:block}
 .ia-auto .ia-auto-aviso{background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:10px;padding:9px 11px}
 .ia-auto .ia-input{margin-top:0}
-@media(max-width:760px){.ia-fab{bottom:calc(84px + env(safe-area-inset-bottom))}}
+@media(max-width:860px){.ia-fab{bottom:calc(88px + env(safe-area-inset-bottom));right:14px}}
 /* ---------- pop-up IA do primeiro acesso do dia (v31) ---------- */
 .ia-popup-bg{position:fixed;inset:0;background:rgba(11,31,58,.62);backdrop-filter:blur(3px);display:none;place-items:center;padding:16px;z-index:80}
 .ia-popup-bg.open{display:grid}
@@ -341,7 +342,7 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
 
 @media (max-width:860px){
   .sidebar{display:none}
-  .main{padding:18px 15px 110px}
+  .main{padding:18px 15px 182px}
   .grid.kpis{grid-template-columns:1fr 1fr}
   .grid.two{grid-template-columns:1fr}
   .form-grid{grid-template-columns:1fr}
@@ -384,6 +385,19 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
 .ia-campos{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
 .ia-campos label{display:grid;gap:4px;font-weight:700}
 .ia-campo-largo{grid-column:1/-1}
+
+/* ---------- fila "Precisa do seu ok" (Fase 1 automações) ---------- */
+.fila-card{border:1.5px solid #bbf7d0;border-left:6px solid var(--green);margin-bottom:16px}
+.fila-card .section-title{margin-top:0}
+.fila-item{background:#fff;border:1px solid var(--line);border-radius:14px;padding:13px 14px;margin-top:10px}
+.fila-item .who b{font-size:15.5px;display:block;overflow-wrap:anywhere}
+.fila-item .who small{color:var(--muted);font-size:13px;line-height:1.5;display:block;margin-top:2px}
+.fila-acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}
+.fila-acoes .btn{flex:1 1 96px;justify-content:center;min-height:44px}
+.fila-nota{color:var(--muted);font-size:12.5px;line-height:1.55;margin-top:11px}
+.fila-detalhes{width:100%;margin-top:12px;min-height:44px;justify-content:center}
+.memoria-decisoes{margin:10px 0 0 18px;color:var(--muted);font-size:13.5px;line-height:1.65}
+@media(max-width:860px){.toast{bottom:calc(152px + env(safe-area-inset-bottom))}}
 </style>
 </head>
 <body>
@@ -605,6 +619,65 @@ function unirIaAcoesExecutadas(a, b){
   return normalizarIaAcoesExecutadas([]
     .concat(Array.isArray(a) ? a : [], Array.isArray(b) ? b : []));
 }
+
+/* Automação Fase 1 (v43): settings.automacao sincroniza pela painel_config
+   que já existe (sem SQL novo). Guarda só o que o dono decidiu/registrou:
+   memória/preferências editável, decisões Aprovar/Editar/Ignorar e, por
+   venda, tentativas de cobrança + promessa. Ignorar/lembrar amanhã NÃO
+   mora aqui: fica no aparelho (localStorage), como pedido. */
+function normalizarAutomacao(auto){
+  const base = (auto && typeof auto === "object") ? auto : {};
+  const memoriaBase = (base.memoria && typeof base.memoria === "object") ? base.memoria : {};
+  const cobrancas = {};
+  const origem = (base.cobrancas && typeof base.cobrancas === "object") ? base.cobrancas : {};
+  Object.keys(origem).slice(0, 500).forEach(id => {
+    const c = origem[id];
+    if(!c || typeof c !== "object") return;
+    const tentativas = (Array.isArray(c.tentativas) ? c.tentativas : [])
+      .filter(t => t && typeof t === "object")
+      .map(t => ({ data:String(t.data || ""), canal:String(t.canal || "whatsapp").slice(0, 20) }))
+      .filter(t => /^\d{4}-\d{2}-\d{2}$/.test(t.data)).slice(-30);
+    const promessaData = /^\d{4}-\d{2}-\d{2}$/.test(String(c.promessaData || "")) ? String(c.promessaData) : "";
+    if(!tentativas.length && !promessaData) return;
+    cobrancas[idSeguro(id)] = { tentativas, promessaData,
+      promessaObs:String(c.promessaObs || "").slice(0, 200),
+      atualizadoEm:String(c.atualizadoEm || "") };
+  });
+  const decisoes = (Array.isArray(base.decisoes) ? base.decisoes : [])
+    .filter(d => d && typeof d === "object")
+    .map(d => ({ chave:String(d.chave || "").slice(0, 120),
+      tipo:String(d.tipo || "").slice(0, 30),
+      acao:["aprovou","editou","ignorou"].includes(d.acao) ? d.acao : "aprovou",
+      titulo:String(d.titulo || "").slice(0, 160),
+      data:String(d.data || "") }))
+    .filter(d => d.chave && /^\d{4}-\d{2}-\d{2}$/.test(d.data))
+    .sort((a,b)=>String(b.data).localeCompare(String(a.data))).slice(0, 100);
+  return { memoria:{ texto:String(memoriaBase.texto || "").slice(0, 2000),
+      atualizadoEm:String(memoriaBase.atualizadoEm || "") },
+    cobrancas, decisoes };
+}
+function unirAutomacao(a, b){
+  const x = normalizarAutomacao(a), y = normalizarAutomacao(b);
+  const memoria = (y.memoria.atualizadoEm > x.memoria.atualizadoEm) ? y.memoria : x.memoria;
+  const cobrancas = { ...y.cobrancas };
+  Object.entries(x.cobrancas).forEach(([id, c]) => {
+    const outro = cobrancas[id];
+    if(!outro || c.atualizadoEm >= outro.atualizadoEm){
+      // Tentativas dos dois aparelhos se somam (sem duplicar o mesmo dia/canal).
+      const vistas = new Set((outro ? outro.tentativas : []).map(t => t.data + "|" + t.canal));
+      const tentativas = (outro ? outro.tentativas.slice() : [])
+        .concat(c.tentativas.filter(t => !vistas.has(t.data + "|" + t.canal)))
+        .sort((p,q)=>String(p.data).localeCompare(String(q.data))).slice(-30);
+      cobrancas[id] = { ...c, tentativas };
+    }
+  });
+  const porChave = new Map();
+  y.decisoes.concat(x.decisoes).forEach(d => {
+    const k = d.chave + "|" + d.acao + "|" + d.data;
+    if(!porChave.has(k)) porChave.set(k, d);
+  });
+  return normalizarAutomacao({ memoria, cobrancas, decisoes:[...porChave.values()] });
+}
 function normalizarFinanceiro(fin){
   const base = (fin && typeof fin === "object") ? fin : {};
   const bancos = (Array.isArray(base.bancos) ? base.bancos : [])
@@ -667,6 +740,7 @@ function normalizarDados(data){
   data.settings.lembreteAutomatico = normalizarLembreteAutomatico(data.settings.lembreteAutomatico);
   data.settings.iaAcoesExecutadas = normalizarIaAcoesExecutadas(data.settings.iaAcoesExecutadas);
   data.settings.iaPopupVisto = normalizarIaPopupVisto(data.settings.iaPopupVisto);
+  data.settings.automacao = normalizarAutomacao(data.settings.automacao);
   data.financeiro = normalizarFinanceiro(data.financeiro);
   data.sales.forEach(s => {
     s.id = idSeguro(s.id);
@@ -1098,6 +1172,7 @@ function settingsPadrao(){
     toleranciaDias:5, documentos:[], lembretes:[],
     lembreteAutomatico:{ email:true, whatsapp:false, telefone:"", consentimento:false, atualizadoEm:"" },
     iaAcoesExecutadas:[], iaPopupVisto:{ data:"", vistoEm:"" },
+    automacao:{ memoria:{ texto:"", atualizadoEm:"" }, cobrancas:{}, decisoes:[] },
     excluidos:{ sales:{}, releases:{}, bancos:{}, contas:{}, extrato:{}, documentos:{}, lembretes:{} } };
 }
 // Ajustes do lado principal vencem nos campos comuns, mas o registro de
@@ -1124,6 +1199,8 @@ function juntarSettings(principal, secundario){
     principal && principal.iaAcoesExecutadas, secundario && secundario.iaAcoesExecutadas);
   settings.iaPopupVisto = unirIaPopupVisto(
     principal && principal.iaPopupVisto, secundario && secundario.iaPopupVisto);
+  settings.automacao = unirAutomacao(
+    principal && principal.automacao, secundario && secundario.automacao);
   settings.documentos = mergeById(
     normalizarDocumentos(principal && principal.documentos),
     normalizarDocumentos(secundario && secundario.documentos),
@@ -1891,13 +1968,403 @@ async function carregarDia(forcar){
 }
 
 /* ================= resumo ================= */
+
+/* ===== Fase 1: fila única "Precisa do seu ok" (Resumo) =====
+   Regra local, sem consumir análise de IA. Junta cobrança, liberação
+   pendente, conciliação, validade/bloqueio preparado e conta vencida,
+   sem duplicar o mesmo fato (cobrança da venda cobre a validade da
+   liberação dela). Aprovar só faz ação segura: abre o WhatsApp para
+   envio manual um a um, prepara liberação/bloqueio/reativação na tela
+   certa para a confirmação dele, ou abre a tela certa. NUNCA marca
+   pago/recebido, bloqueia/libera/exclui sozinho. Ignorar lembra amanhã
+   neste aparelho (localStorage). */
+const FILA_IGNORADOS_KEY = "painel-taconferidopro-fila-ignorados";
+let filaExpandida = false;
+let cobrancaFilaIds = [], cobrancaFilaPos = 0;
+function automacao(){ return normalizarAutomacao(db.data.settings && db.data.settings.automacao); }
+function salvarAutomacao(auto){
+  if(!db.data.settings || typeof db.data.settings !== "object") db.data.settings = {};
+  db.data.settings.automacao = normalizarAutomacao(auto);
+}
+function registrarDecisaoFila(item, acao){
+  const auto = automacao();
+  auto.decisoes = [{ chave:item.chave, tipo:item.tipo, acao,
+    titulo:item.titulo, data:todayISO() }].concat(auto.decisoes).slice(0, 100);
+  salvarAutomacao(auto);
+}
+function filaIgnorados(){
+  try{
+    const bruto = JSON.parse(localStorage.getItem(FILA_IGNORADOS_KEY) || "{}");
+    const hoje = todayISO(), limpo = {};
+    Object.entries(bruto && typeof bruto === "object" ? bruto : {}).forEach(([k, ate]) => {
+      if(/^\d{4}-\d{2}-\d{2}$/.test(String(ate)) && String(ate) > hoje) limpo[k] = String(ate);
+    });
+    return limpo;
+  }catch(e){ return {}; }
+}
+function filaIgnorarAteAmanha(chave){
+  const d = new Date(); d.setDate(d.getDate() + 1);
+  const amanha = d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") +
+    "-" + String(d.getDate()).padStart(2,"0");
+  const ignorados = filaIgnorados(); ignorados[chave] = amanha;
+  try{ localStorage.setItem(FILA_IGNORADOS_KEY, JSON.stringify(ignorados)); }catch(e){}
+}
+function textoCobranca(s){
+  const prod = PRODUTOS[s.produto] || { nome:s.produto };
+  const dias = s.proximoVencimento ? daysUntil(s.proximoVencimento) : 0;
+  const valor = fmtMoney(valorParcela(s));
+  const venc = s.proximoVencimento ? fmtDate(s.proximoVencimento) : "";
+  if(dias < -7) return "Olá, " + s.cliente + "! Tudo bem? O " + prod.nome + " de " + valor +
+    " venceu em " + venc + " e ainda está em aberto. Consegue regularizar hoje ou me passar uma data certa? " +
+    "Assim eu deixo seu acesso em dia. Obrigado!";
+  if(dias < 0) return "Olá, " + s.cliente + "! Tudo bem? Passando para lembrar que o " + prod.nome +
+    " de " + valor + " venceu em " + venc + ". Qualquer dúvida, é só chamar. Obrigado!";
+  return "Olá, " + s.cliente + "! Tudo bem? Passando para lembrar do vencimento do " + prod.nome +
+    " no valor de " + valor + (venc ? ", com vencimento em " + venc : "") +
+    ". Qualquer dúvida, é só chamar. Obrigado!";
+}
+function registrarTentativaCobranca(vendaId){
+  const auto = automacao();
+  const atual = auto.cobrancas[vendaId] || { tentativas:[], promessaData:"", promessaObs:"", atualizadoEm:"" };
+  atual.tentativas = atual.tentativas.concat([{ data:todayISO(), canal:"whatsapp" }]).slice(-30);
+  atual.atualizadoEm = new Date().toISOString();
+  auto.cobrancas[vendaId] = atual;
+  salvarAutomacao(auto); saveDb();
+}
+function filaItens(){
+  const itens = [], vistos = new Set(), ignorados = filaIgnorados();
+  const auto = automacao();
+  const tolerancia = db.data.settings.toleranciaDias ?? 5;
+  const add = item => {
+    if(vistos.has(item.chave) || ignorados[item.chave]) return;
+    vistos.add(item.chave); itens.push(item);
+  };
+  const vendasComCobranca = new Set();
+  // 1) Cobranças preparadas: vencidas/vencendo em 7 dias, promessa futura fora.
+  alertas().forEach(s => {
+    const reg = auto.cobrancas[s.id] || {};
+    if(reg.promessaData && daysUntil(reg.promessaData) > 0) return;
+    vendasComCobranca.add(s.id);
+    // Tentativa hoje (WhatsApp aberto): sai da fila hoje e volta amanhã
+    // se continuar em aberto — aprovar tem consequência, sem marcar pago.
+    if((reg.tentativas || []).some(t => t.data === todayISO())) return;
+    const dias = daysUntil(s.proximoVencimento);
+    const prod = PRODUTOS[s.produto] || { nome:s.produto };
+    const rel = db.data.releases.find(r => r.vendaId === s.id);
+    const bloqueioPronto = rel && rel.status === "liberado" && dias < -tolerancia;
+    const ultima = (reg.tentativas || []).slice(-1)[0];
+    add({ chave:"cobranca:" + s.id + ":" + s.proximoVencimento, tipo:"cobranca", id:s.id,
+      prioridade: dias < 0 ? 90 + Math.min(9, Math.abs(dias)) : dias === 0 ? 85 : 70 - dias,
+      tag: dias < 0 ? "Cobrança vencida" : "Cobrança vencendo", cls: dias < 0 ? "late" : "soon",
+      titulo:s.cliente + " — " + fmtMoney(valorParcela(s)),
+      detalhe:prod.nome + " · " + (dias < 0 ? "vencido há " + Math.abs(dias) + " dia(s)" :
+        dias === 0 ? "vence hoje" : "vence em " + dias + " dia(s)") + " (" + fmtDate(s.proximoVencimento) + ")" +
+        (reg.promessaData ? " · promessa de " + fmtDate(reg.promessaData) + " vencida" : "") +
+        (ultima ? " · última tentativa " + fmtDate(ultima.data) : "") +
+        (bloqueioPronto ? " · passou da tolerância de " + tolerancia + " dia(s): bloqueio pode ser preparado em Liberações" : ""),
+      aprovarRotulo: waLink(s.contato, "x") ? "Aprovar · abrir WhatsApp" : "Aprovar · abrir venda" });
+  });
+  // 2) Liberação pendente: venda paga ainda sem acesso.
+  db.data.sales.filter(s => s.status === "pago" &&
+      !db.data.releases.some(r => r.vendaId === s.id))
+    .sort((a,b)=>String(a.dataVenda||"").localeCompare(String(b.dataVenda||"")))
+    .forEach(s => {
+      const prod = PRODUTOS[s.produto] || { nome:s.produto };
+      add({ chave:"liberacao:" + s.id, tipo:"liberacao", id:s.id, prioridade:80,
+        tag:"Liberação pendente", cls:"info",
+        titulo:s.cliente + " — " + prod.nome,
+        detalhe:"Pagamento confirmado e acesso ainda não liberado. Aprovar prepara em Liberações; gerar é a sua confirmação lá.",
+        aprovarRotulo:"Aprovar · preparar liberação" });
+    });
+  // 3) Validade vencendo/vencida e bloqueio/reativação preparados
+  //    (fora quando a cobrança da mesma venda já está na fila).
+  db.data.releases.forEach(r => {
+    if(r.vendaId && vendasComCobranca.has(r.vendaId)) return;
+    const prod = PRODUTOS[r.produto] || { nome:r.produto };
+    const venda = db.data.sales.find(s => s.id === r.vendaId);
+    if(r.status === "bloqueado" && venda && venda.status === "pago"){
+      add({ chave:"reativar:" + r.id, tipo:"reativar", id:r.id, prioridade:78,
+        tag:"Reativação preparada", cls:"info",
+        titulo:r.empresa + " — " + prod.nome,
+        detalhe:"Acesso bloqueado com pagamento confirmado. Aprovar abre Liberações; reativar é o seu toque lá.",
+        aprovarRotulo:"Aprovar · abrir Liberações" });
+      return;
+    }
+    if(r.status !== "liberado" || !r.validade) return;
+    const dias = daysUntil(r.validade);
+    if(dias > 7) return;
+    if(dias < -tolerancia){
+      add({ chave:"bloqueio:" + r.id + ":" + r.validade, tipo:"bloqueio", id:r.id, prioridade:75,
+        tag:"Bloqueio preparado", cls:"late",
+        titulo:r.empresa + " — " + prod.nome,
+        detalhe:"Validade vencida há " + Math.abs(dias) + " dia(s), além da tolerância de " + tolerancia +
+          " dia(s). Aprovar prepara o bloqueio com motivo; registrar é a sua confirmação.",
+        aprovarRotulo:"Aprovar · preparar bloqueio" });
+    } else {
+      // Aviso já aprovado hoje não repete na fila; volta amanhã se seguir vencendo.
+      if(auto.decisoes.some(d => d.acao === "aprovou" && d.data === todayISO() &&
+        d.chave === "validade:" + r.id + ":" + r.validade)) return;
+      add({ chave:"validade:" + r.id + ":" + r.validade, tipo:"validade", id:r.id,
+        prioridade: dias < 0 ? 72 : 60 - dias,
+        tag:"Validade vencendo", cls:"soon",
+        titulo:r.empresa + " — " + prod.nome,
+        detalhe:(dias < 0 ? "Validade vencida há " + Math.abs(dias) + " dia(s)" :
+          dias === 0 ? "Validade vence hoje" : "Validade em " + dias + " dia(s)") +
+          " (" + fmtDate(r.validade) + "). Aprovar abre o WhatsApp com o aviso pronto; enviar é manual.",
+        aprovarRotulo: waLink(r.contato, "x") ? "Aprovar · abrir WhatsApp" : "Aprovar · abrir Liberações" });
+    }
+  });
+  // 4) Contas do Financeiro vencidas/vencendo hoje (abrir, nunca baixar).
+  fin().contas.filter(c => !c.pagoEm && c.vencimento && daysUntil(c.vencimento) <= 0)
+    .sort((a,b)=>String(a.vencimento).localeCompare(String(b.vencimento)))
+    .forEach(c => {
+      const dias = daysUntil(c.vencimento);
+      add({ chave:"conta:" + c.id + ":" + c.vencimento, tipo:"conta", id:c.id,
+        prioridade: dias < 0 ? 65 + Math.min(9, Math.abs(dias)) : 62,
+        tag:c.tipo === "pagar" ? "Conta a pagar" : "Conta a receber", cls:dias < 0 ? "late" : "soon",
+        titulo:(c.quem || "Sem nome") + " — " + fmtMoney(c.valor),
+        detalhe:(c.descricao ? c.descricao + " · " : "") +
+          (dias < 0 ? "vencida há " + Math.abs(dias) + " dia(s)" : "vence hoje") +
+          " (" + fmtDate(c.vencimento) + "). Aprovar abre o Financeiro; a baixa continua manual.",
+        aprovarRotulo:"Aprovar · abrir Financeiro" });
+    });
+  // 5) Conciliação: par exato e único vira item; o resto, um resumo só.
+  try{
+    const sistema = finLancamentosSistema();
+    const usados = new Set(finExtratoEfetivo()
+      .filter(e => e.conferidoEfetivo && e.sistemaRef).map(e => e.sistemaRef));
+    const pendentes = finExtratoEfetivo().filter(e => !e.conferidoEfetivo);
+    let semPar = 0;
+    pendentes.forEach(e => {
+      const cents = Math.round(Math.abs(e.valor) * 100);
+      const cands = sistema.filter(i =>
+        Math.round(Math.abs(i.valor) * 100) === cents &&
+        (e.valor >= 0) === (i.valor >= 0) && !usados.has(i.ref) &&
+        (!e.bancoId || !i.bancoId || e.bancoId === i.bancoId));
+      if(cands.length === 1){
+        usados.add(cands[0].ref);
+        add({ chave:"conciliacao:" + e.id, tipo:"conciliacao", id:e.id, prioridade:50,
+          tag:"Conciliação pronta", cls:"info",
+          titulo:(e.descricao || "Item do extrato") + " — " + fmtMoney(Math.abs(e.valor)),
+          detalhe:"Par exato e único com “" + cands[0].titulo + "” (" + fmtDate(e.data) +
+            "). Aprovar abre o Financeiro; conferir é o seu toque lá.",
+          aprovarRotulo:"Aprovar · abrir Financeiro" });
+      } else semPar++;
+    });
+    if(semPar){
+      add({ chave:"conciliacao-resumo:" + todayISO(), tipo:"conciliacao-resumo", id:"", prioridade:45,
+        tag:"Conciliação", cls:"soon",
+        titulo:semPar + " item(ns) do extrato sem conferir",
+        detalhe:"Sem par exato e único — conferir um a um no Financeiro. Aprovar abre a tela certa.",
+        aprovarRotulo:"Aprovar · abrir Financeiro" });
+    }
+  }catch(e){ /* conciliação é enfeite da fila: falha não quebra o Resumo */ }
+  return itens.sort((a,b)=>b.prioridade - a.prioridade);
+}
+function filaHtml(){
+  const itens = filaItens();
+  const cobrancas = itens.filter(i => i.tipo === "cobranca");
+  if(!itens.length) return `
+    <div class="card fila-card">
+      <div class="section-title">✅ Precisa do seu ok</div>
+      <p style="color:var(--muted);font-size:14.5px;line-height:1.55">Nada esperando sua decisão agora:
+      sem cobrança vencida/vencendo, liberação pendente, validade vencendo ou conciliação pronta.</p>
+    </div>`;
+  const visiveis = filaExpandida ? itens : itens.slice(0, 4);
+  return `
+  <div class="card fila-card" id="fila-ok">
+    <div class="section-title">✅ Precisa do seu ok
+      <span class="tag info">${itens.length} item(ns)</span><span class="spacer"></span>
+      ${cobrancas.length > 1 ? `<button class="btn wa small" onclick="abrirFilaCobrancas()">Cobranças um a um (${cobrancas.length})</button>` : ""}
+      <button class="btn ghost small" onclick="go('ajustes');setTimeout(()=>document.getElementById('ajustes-memoria')?.scrollIntoView({behavior:'smooth',block:'start'}),80)">Memória</button>
+    </div>
+    <p style="color:var(--muted);font-size:13.5px;line-height:1.55">O sistema preparou; você só aprova, edita ou ignora.
+    Aprovar nunca marca pago/recebido nem bloqueia/libera sozinho — WhatsApp abre para você enviar, um a um.</p>
+    ${visiveis.map(item => `
+    <div class="fila-item" data-fila-chave="${esc(item.chave)}">
+      <div class="who"><b><span class="tag ${item.cls}">${esc(item.tag)}</span> ${esc(item.titulo)}</b>
+      <small>${esc(item.detalhe)}</small></div>
+      <div class="fila-acoes">
+        <button class="btn green small" onclick="filaAprovar('${esc(item.chave)}')">${esc(item.aprovarRotulo)}</button>
+        <button class="btn ghost small" onclick="filaEditar('${esc(item.chave)}')">Editar</button>
+        <button class="btn ghost small" onclick="filaIgnorar('${esc(item.chave)}')">Ignorar · amanhã</button>
+      </div>
+    </div>`).join("")}
+    ${itens.length > 4 ? `<button class="btn ghost fila-detalhes" onclick="filaExpandida=!filaExpandida;renderAll()">
+      ${filaExpandida ? "Mostrar só os essenciais" : "Ver detalhes · mais " + (itens.length - 4) + " item(ns)"}</button>` : ""}
+  </div>`;
+}
+function filaItemPorChave(chave){ return filaItens().find(i => i.chave === chave) || null; }
+function filaAprovar(chave){
+  const item = filaItemPorChave(chave); if(!item) { renderAll(); return; }
+  registrarDecisaoFila(item, "aprovou"); saveDb();
+  if(item.tipo === "cobranca"){
+    const s = db.data.sales.find(x => x.id === item.id); if(!s) return;
+    const wa = waLink(s.contato, textoCobranca(s));
+    if(wa){ registrarTentativaCobranca(s.id); window.open(wa, "_blank", "noopener");
+      toast("WhatsApp aberto com a cobrança pronta — enviar é manual. Tentativa registrada."); renderAll(); }
+    else verVenda(s.id);
+    return;
+  }
+  if(item.tipo === "liberacao"){ releaseAccess(item.id); return; }
+  if(item.tipo === "validade"){
+    const r = db.data.releases.find(x => x.id === item.id); if(!r) return;
+    const prod = PRODUTOS[r.produto] || { nome:r.produto };
+    const wa = waLink(r.contato, "Olá, " + r.empresa + "! Tudo bem? Seu acesso ao " + prod.nome +
+      " tem validade até " + fmtDate(r.validade) + ". Quer renovar para não parar? Qualquer dúvida, é só chamar. Obrigado!");
+    if(wa){ window.open(wa, "_blank", "noopener"); toast("WhatsApp aberto com o aviso pronto — enviar é manual."); renderAll(); }
+    else verLiberacao(r.id);
+    return;
+  }
+  if(item.tipo === "bloqueio"){
+    verLiberacao(item.id);
+    setTimeout(() => { blockRelease(item.id);
+      const motivo = document.getElementById("block-motivo");
+      if(motivo) motivo.value = "Validade vencida além da tolerância — conferir aviso ao cliente antes de registrar";
+    }, 150);
+    return;
+  }
+  if(item.tipo === "reativar"){ verLiberacao(item.id); return; }
+  if(item.tipo === "conta" || item.tipo === "conciliacao" || item.tipo === "conciliacao-resumo"){
+    go("financeiro"); return;
+  }
+}
+function filaEditar(chave){
+  const item = filaItemPorChave(chave); if(!item) { renderAll(); return; }
+  registrarDecisaoFila(item, "editou"); saveDb();
+  if(item.tipo === "cobranca"){ abrirCobrancaModal([item.id], 0); return; }
+  if(item.tipo === "liberacao"){ editSale(item.id); return; }
+  if(item.tipo === "validade" || item.tipo === "bloqueio" || item.tipo === "reativar"){ editRelease(item.id); return; }
+  if(item.tipo === "conta"){ finEditarConta(item.id); return; }
+  if(item.tipo === "conciliacao"){ finEditarExtrato(item.id); return; }
+  go("financeiro");
+}
+function filaIgnorar(chave){
+  const item = filaItemPorChave(chave); if(!item) { renderAll(); return; }
+  registrarDecisaoFila(item, "ignorou"); saveDb();
+  filaIgnorarAteAmanha(chave);
+  renderAll(); toast("Ignorado por hoje — lembro amanhã neste aparelho.");
+}
+/* Cobranças preparadas, uma por vez: texto editável, promessa registrada,
+   Aprovar abre o WhatsApp (envio manual) e avança para a próxima. */
+function abrirFilaCobrancas(){
+  const ids = filaItens().filter(i => i.tipo === "cobranca").map(i => i.id);
+  if(!ids.length){ toast("Nenhuma cobrança preparada agora."); return; }
+  abrirCobrancaModal(ids, 0);
+}
+function abrirCobrancaModal(ids, pos){
+  cobrancaFilaIds = ids.slice(); cobrancaFilaPos = pos;
+  const s = db.data.sales.find(x => x.id === cobrancaFilaIds[pos]);
+  if(!s){ closeModal(); renderAll(); return; }
+  const reg = automacao().cobrancas[s.id] || { tentativas:[], promessaData:"", promessaObs:"" };
+  const prod = PRODUTOS[s.produto] || { nome:s.produto };
+  const ultima = (reg.tentativas || []).slice(-1)[0];
+  openModal(`
+    <h3>Cobrança ${pos + 1} de ${ids.length} — ${esc(s.cliente)}</h3>
+    <p>${esc(prod.nome)} · <b>${fmtMoney(valorParcela(s))}</b> · vencimento ${fmtDate(s.proximoVencimento)}
+    ${ultima ? " · última tentativa " + fmtDate(ultima.data) : ""}
+    ${reg.promessaData ? " · promessa registrada: " + fmtDate(reg.promessaData) : ""}</p>
+    <div class="form-grid" style="grid-template-columns:1fr;margin-top:14px">
+      <div class="field"><label>Texto da cobrança (editável)</label>
+        <textarea id="cobranca-texto" rows="5">${esc(textoCobranca(s))}</textarea>
+        <span class="hint">Aprovar abre o WhatsApp com este texto — enviar é manual, um a um. Nada é marcado como pago.</span></div>
+      <div class="field"><label>Promessa de pagamento (se o cliente combinou)</label>
+        <input id="cobranca-promessa" type="date" value="${esc(reg.promessaData || "")}">
+        <span class="hint">Com promessa futura registrada, a cobrança sai da fila até a data combinada.</span></div>
+    </div>
+    <div class="form-actions">
+      <button class="btn wa" onclick="cobrancaAprovarModal()">Aprovar · abrir WhatsApp</button>
+      <button class="btn blue" onclick="cobrancaPromessaModal()">Registrar promessa</button>
+      <button class="btn ghost" onclick="cobrancaIgnorarModal()">Ignorar · amanhã</button>
+      <button class="btn ghost" onclick="closeModal();renderAll()">Fechar</button>
+    </div>`);
+}
+function cobrancaAvancar(){
+  if(cobrancaFilaPos + 1 < cobrancaFilaIds.length) abrirCobrancaModal(cobrancaFilaIds, cobrancaFilaPos + 1);
+  else { closeModal(); renderAll(); toast("Fila de cobranças concluída por agora. ✓"); }
+}
+function cobrancaAprovarModal(){
+  const s = db.data.sales.find(x => x.id === cobrancaFilaIds[cobrancaFilaPos]);
+  if(!s){ cobrancaAvancar(); return; }
+  const texto = (document.getElementById("cobranca-texto")?.value || "").trim() || textoCobranca(s);
+  registrarDecisaoFila({ chave:"cobranca:" + s.id + ":" + s.proximoVencimento,
+    tipo:"cobranca", titulo:s.cliente + " — " + fmtMoney(valorParcela(s)) }, "aprovou");
+  saveDb();
+  const wa = waLink(s.contato, texto);
+  if(wa){ registrarTentativaCobranca(s.id); window.open(wa, "_blank", "noopener"); }
+  else toast("Sem WhatsApp válido nesta venda — confira o contato em Vendas.");
+  cobrancaAvancar();
+}
+function cobrancaPromessaModal(){
+  const s = db.data.sales.find(x => x.id === cobrancaFilaIds[cobrancaFilaPos]);
+  if(!s){ cobrancaAvancar(); return; }
+  const data = document.getElementById("cobranca-promessa")?.value || "";
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(data)){ toast("Informe a data da promessa."); return; }
+  const auto = automacao();
+  const atual = auto.cobrancas[s.id] || { tentativas:[], promessaData:"", promessaObs:"", atualizadoEm:"" };
+  atual.promessaData = data; atual.atualizadoEm = new Date().toISOString();
+  auto.cobrancas[s.id] = atual; salvarAutomacao(auto); saveDb();
+  toast("Promessa registrada para " + fmtDate(data) + " — sai da fila até lá.");
+  cobrancaAvancar();
+}
+function cobrancaIgnorarModal(){
+  const s = db.data.sales.find(x => x.id === cobrancaFilaIds[cobrancaFilaPos]);
+  if(s){
+    registrarDecisaoFila({ chave:"cobranca:" + s.id + ":" + s.proximoVencimento,
+      tipo:"cobranca", titulo:s.cliente + " — " + fmtMoney(valorParcela(s)) }, "ignorou");
+    saveDb(); filaIgnorarAteAmanha("cobranca:" + s.id + ":" + s.proximoVencimento);
+  }
+  cobrancaAvancar();
+}
+/* Memória/preferências do dono (Ajustes): texto dele + decisões recentes,
+   tudo visível e editável/apagável por ele. */
+function salvarMemoriaPainel(){
+  const texto = (document.getElementById("memoria-texto")?.value || "").slice(0, 2000);
+  const auto = automacao();
+  auto.memoria = { texto, atualizadoEm:new Date().toISOString() };
+  salvarAutomacao(auto); saveDb(); renderAll();
+  toast("Memória salva. Só você vê, aqui em Ajustes.");
+}
+function limparDecisoesFila(){
+  confirmModal("Apagar decisões registradas?",
+    "Apaga o histórico de Aprovar/Editar/Ignorar guardado na memória do painel. Vendas, liberações e cobranças não mudam.",
+    "Apagar decisões", () => {
+      const auto = automacao(); auto.decisoes = [];
+      salvarAutomacao(auto); saveDb(); renderAll(); toast("Decisões apagadas.");
+    });
+}
+function memoriaCardHtml(){
+  const auto = automacao();
+  const rotulo = { aprovou:"aprovou", editou:"editou", ignorou:"ignorou" };
+  return `
+    <div class="card" style="margin-top:16px" id="ajustes-memoria">
+      <div class="section-title" style="margin-top:0">Memória do Painel (só você vê)</div>
+      <p style="color:var(--muted);font-size:14px;line-height:1.6">
+        Suas preferências, do seu jeito — ex.: “cobrar só depois de 3 dias”, “cliente X paga dia 15”.
+        Fica guardada nos ajustes do painel, sincroniza com a nuvem e a Analisar IA PRO lê este texto.
+        Nada aqui é aprendido escondido: o que o sistema registra das suas decisões aparece abaixo e você apaga quando quiser.</p>
+      <div class="form-grid" style="grid-template-columns:1fr;margin-top:12px">
+        <div class="field"><label>Preferências</label>
+          <textarea id="memoria-texto" rows="4" maxlength="2000"
+            placeholder="Escreva aqui o que o painel deve lembrar…">${esc(auto.memoria.texto)}</textarea></div>
+      </div>
+      <div class="form-actions">
+        <button class="btn green" onclick="salvarMemoriaPainel()">Salvar memória</button>
+        ${auto.decisoes.length ? `<button class="btn ghost" onclick="limparDecisoesFila()">Apagar decisões registradas</button>` : ""}
+      </div>
+      ${auto.decisoes.length ? `<p style="margin-top:14px"><b>Suas decisões recentes na fila</b></p>
+      <ul class="memoria-decisoes">${auto.decisoes.slice(0, 10).map(d =>
+        `<li>${fmtDate(d.data)} — você ${rotulo[d.acao] || d.acao}: ${esc(d.titulo)}</li>`).join("")}</ul>`
+      : `<p style="color:var(--muted);font-size:13.5px;margin-top:12px">Nenhuma decisão registrada ainda — aprovar, editar ou ignorar na fila do Resumo aparece aqui.</p>`}
+    </div>`;
+}
+
 function viewResumo(){
   const t = todayISO();
   const inicioMes = t.slice(0,8)+"01";
   const recebidoMes = recebidoNoPeriodo(inicioMes, t);
   const aReceber = db.data.sales.reduce((a,s)=>a+aReceberDaVenda(s),0);
   const vencidas = alertas().filter(s=>daysUntil(s.proximoVencimento)<0);
-  const aVencer = alertas().filter(s=>daysUntil(s.proximoVencimento)>=0);
   const ultimas = [...db.data.sales].sort((a,b)=>String(b.dataVenda||"").localeCompare(String(a.dataVenda||""))).slice(0,5);
   return `
     ${topbar("Resumo", "Suas vendas Tá ConferidoPro✓ de relance — "+fmtDate(t))}
@@ -1910,20 +2377,7 @@ function viewResumo(){
       <div class="card kpi g"><small>Clientes ativos</small><div class="val">${clientesAtivos()}</div><div class="hint">com acesso liberado</div></div>
     </div>
 
-    ${vencidas.length ? `
-      <div class="section-title">⚠️ Cobranças vencidas</div>
-      <div class="rows">${vencidas.map(s=>saleRow(s,{compact:true})).join("")}</div>` : ""}
-    ${aVencer.length ? `
-      <div class="section-title">🗓️ Vence nos próximos 7 dias</div>
-      <div class="rows">${aVencer.map(s=>saleRow(s,{compact:true})).join("")}</div>` : ""}
-    ${!vencidas.length && !aVencer.length ? `
-      <div class="notice green" style="margin-top:20px"><b>Nada vencido nem vencendo nesta semana.</b>
-      Cadastre uma venda em Vendas quando fechar com um cliente.</div>` : ""}
-    ${finContasVencidas().length ? `
-      <div class="notice amber" style="margin-top:16px"><b>Financeiro:</b>
-      ${finContasVencidas().length} conta(s) vencida(s) —
-      a pagar ${fmtMoney(finContasVencidas().filter(c=>c.tipo==="pagar").reduce((a,c)=>a+c.valor,0))}.
-      <button style="font-weight:800;text-decoration:underline;color:inherit" onclick="go('financeiro')">Abrir o Financeiro</button></div>` : ""}
+    ${filaHtml()}
 
     <div class="section-title">Últimas vendas <span class="spacer"></span>
       <button class="btn green small" onclick="go('vendas');setTimeout(()=>document.getElementById('sale-cliente')?.focus(),80)">+ Nova venda</button></div>
@@ -1956,7 +2410,7 @@ function saleRow(s, opts={}){
       ${s.status==="pendente" ? `<button class="btn green small" onclick="confirmPayment('${s.id}')">✓ Confirmar recebimento</button>` : ""}
       ${s.status!=="cancelado" && !release ? `<button class="btn blue small" onclick="releaseAccess('${s.id}')">🔑 Liberar acesso em Liberações</button>` : ""}
       ${release ? `<button class="btn ghost small" onclick="verLiberacao('${release.id}')">Ver liberação</button>` : ""}
-      ${s.status==="pendente" && wa ? `<a class="btn wa small" href="${wa}" target="_blank" rel="noopener">Cobrar no WhatsApp</a>` : ""}
+      ${s.status==="pendente" && wa ? `<a class="btn wa small" href="${wa}" target="_blank" rel="noopener" onclick="registrarTentativaCobranca('${s.id}')">Cobrar no WhatsApp</a>` : ""}
       <button class="btn ghost small" onclick="toggleDetail('${s.id}')">${detailOpen?"Fechar detalhes":"Ver detalhes"}</button>
       <button class="btn ghost small" onclick="editSale('${s.id}')">Editar</button>
       <button class="btn danger-ghost small" onclick="deleteSale('${s.id}')">Excluir</button>
@@ -4847,6 +5301,8 @@ function viewAjustes(){
       <div class="form-actions"><button class="btn green" onclick="saveSettings()">Salvar regras</button></div>
     </div>
 
+    ${memoriaCardHtml()}
+
     ${cloudMode ? `
     <div class="card" style="margin-top:16px">
       <div class="section-title" style="margin-top:0">Senha da nuvem</div>
@@ -5377,6 +5833,7 @@ function iaRetrato(){
       contas7Dias: contas.filter(c => c.vencimento && daysUntil(c.vencimento) >= 0 && daysUntil(c.vencimento) <= 7)
         .sort((a,b)=>String(a.vencimento).localeCompare(String(b.vencimento))).slice(0,15).map(itemConta)
     },
+    preferenciasDoDono: automacao().memoria.texto.slice(0, 1000),
     lembretes: {
       vencidos: lembretes.filter(l => daysUntil(l.data) < 0).length,
       hoje: lembretes.filter(l => daysUntil(l.data) === 0).length,

@@ -173,17 +173,17 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
 .toast.show{opacity:1;transform:translateX(-50%)}
 
 /* ---------- assistente IA (v22) ---------- */
-.ia-fab{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;gap:8px;background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;font-weight:800;font-size:15px;padding:13px 18px;border-radius:999px;border:2px solid #1CC75C;box-shadow:0 10px 26px rgba(11,31,58,.35)}
-.ia-fab:hover{transform:translateY(-1px)}
-.ia-fab .ia-spark{color:#1CC75C;font-size:17px}
-.ia-fab .ia-badge{background:var(--red);color:#fff;font-size:11px;font-weight:800;min-width:20px;height:20px;border-radius:10px;display:grid;place-items:center;padding:0 6px}
+.ia-fab{white-space:nowrap;position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;gap:8px;background:linear-gradient(135deg,#16345f 0%,#0b1f3a 62%,#071528 100%);color:#fff;font-weight:800;font-size:15px;letter-spacing:.02em;padding:13px 20px;border-radius:999px;border:1px solid rgba(28,199,92,.65);box-shadow:0 12px 30px rgba(7,21,40,.42),0 0 0 4px rgba(28,199,92,.14);transition:transform .16s ease,box-shadow .16s ease;cursor:pointer}
+.ia-fab:hover{transform:translateY(-2px);box-shadow:0 16px 34px rgba(7,21,40,.46),0 0 0 5px rgba(28,199,92,.2)}
+.ia-fab:focus-visible{outline:3px solid rgba(28,199,92,.55);outline-offset:2px}
+.ia-spark{display:inline-flex;color:#1CC75C;flex:none}.ia-spark-inline{vertical-align:-3px;margin-right:2px}.ia-spark-inline .ia-spark-svg{width:15px;height:15px}.ia-spark-svg{width:20px;height:20px;display:block}.ia-head .ia-spark-svg{width:22px;height:22px}
+.ia-fab .ia-badge{background:#1CC75C;color:#062b16;font-size:12px;font-weight:900;min-width:22px;height:22px;border-radius:999px;display:grid;place-items:center;padding:0 6px}
 .ia-bg{position:fixed;inset:0;background:rgba(11,31,58,.6);backdrop-filter:blur(3px);display:none;place-items:end center;padding:0;z-index:70}
 .ia-bg.open{display:grid}
 .ia-panel{background:linear-gradient(180deg,#eff6ff,#fff 30%);width:100%;max-width:620px;max-height:92dvh;overflow:auto;border-radius:22px 22px 0 0;box-shadow:0 -12px 44px rgba(11,31,58,.4);animation:fade .18s ease}
 @media(min-width:700px){.ia-bg{place-items:center;padding:18px}.ia-panel{border-radius:22px}}
-.ia-head{background:linear-gradient(135deg,var(--navy),var(--navy2) 70%,#14532d);color:#fff;padding:18px 20px 14px;border-bottom:3px solid #1CC75C;position:sticky;top:0;z-index:2}
+.ia-head{background:radial-gradient(340px 150px at 88% -45%,rgba(28,199,92,.38),transparent 65%),linear-gradient(120deg,#173a6b 0%,#0b1f3a 58%,#071528 100%);color:#fff;padding:18px 20px 14px;border-bottom:3px solid #1CC75C;position:sticky;top:0;z-index:2}
 .ia-head h3{font-size:19px;display:flex;align-items:center;gap:9px}
-.ia-head .ia-spark{color:#1CC75C}
 .ia-head small{display:block;color:#c6d6ee;margin-top:3px;font-size:12.5px}
 .ia-head .tcp-pro,.ia-head .tcp-check{color:#1CC75C}
 .ia-close{position:absolute;right:14px;top:14px;background:rgba(255,255,255,.14);color:#fff;font-weight:700;padding:8px 13px;border-radius:10px}
@@ -213,9 +213,8 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
 .fin-ia-aviso b{color:var(--navy)}
 .fin-ia-aviso small{display:block;color:var(--muted);margin-top:3px;line-height:1.5}
 @keyframes iaDestino{0%,100%{outline-color:#1CC75C}50%{outline-color:rgba(28,199,92,.25)}}
-.ia-analisar{width:100%;margin-top:11px;background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;font-weight:800;font-size:16px;padding:15px;border-radius:14px;border-bottom:3px solid #1CC75C}
+.ia-analisar{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:11px;background:linear-gradient(120deg,#173a6b 0%,#0b1f3a 62%,#071528 100%);color:#fff;font-weight:800;font-size:16px;padding:15px;border:0;border-radius:16px;box-shadow:inset 0 -3px 0 #1CC75C,0 12px 26px rgba(11,31,58,.3);cursor:pointer}
 .ia-analisar:disabled{opacity:.6}
-.ia-analisar .ia-spark{color:#1CC75C}
 .ia-card{background:#fff;border:1px solid var(--line);border-left:5px solid var(--blue);border-radius:14px;padding:13px 15px;margin-top:11px;font-size:14.5px;line-height:1.55}
 .ia-card h4{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
 .ia-card ul{margin-left:18px}
@@ -270,7 +269,7 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
 .ia-popup-bg{position:fixed;inset:0;background:rgba(11,31,58,.62);backdrop-filter:blur(3px);display:none;place-items:center;padding:16px;z-index:80}
 .ia-popup-bg.open{display:grid}
 .ia-popup{background:linear-gradient(180deg,#eff6ff,#fff 34%);width:100%;max-width:480px;max-height:92dvh;overflow:auto;border-radius:22px;box-shadow:0 18px 54px rgba(11,31,58,.45);animation:fade .18s ease}
-.ia-popup-head{position:relative;background:linear-gradient(135deg,var(--navy),var(--navy2) 70%,#14532d);color:#fff;padding:18px 20px 15px;border-bottom:3px solid #1CC75C}
+.ia-popup-head{position:relative;background:radial-gradient(340px 150px at 88% -45%,rgba(28,199,92,.38),transparent 65%),linear-gradient(120deg,#173a6b 0%,#0b1f3a 58%,#071528 100%);color:#fff;padding:18px 20px 15px;border-bottom:3px solid #1CC75C}
 .ia-popup-marca{display:block;color:#c6d6ee;font-size:11.5px;font-weight:700;margin-right:70px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ia-popup-head .tcp-pro,.ia-popup-head .tcp-check{color:#1CC75C !important}
 .ia-popup-head h3{font-size:21px;letter-spacing:-.02em;margin-top:5px}
@@ -280,7 +279,7 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
 .ia-popup-mais{color:var(--muted);font-size:13.5px;font-weight:650;margin-top:11px;text-align:center}
 .ia-popup-vazio{background:var(--green-bg);border:1px solid #bbf7d0;color:#14532d;border-radius:13px;padding:14px;margin-top:11px;font-weight:700;font-size:14.5px;text-align:center}
 .ia-popup-acoes{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
-.ia-popup-abrir{flex:1 1 200px;background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;font-weight:800;font-size:15.5px;padding:14px 16px;border-radius:14px;border-bottom:3px solid #1CC75C;min-height:50px}
+.ia-popup-abrir{display:flex;align-items:center;justify-content:center;gap:8px;flex:1 1 200px;background:linear-gradient(120deg,#173a6b 0%,#0b1f3a 62%,#071528 100%);color:#fff;font-weight:800;font-size:15.5px;padding:14px 16px;border:0;border-radius:14px;box-shadow:inset 0 -3px 0 #1CC75C,0 12px 26px rgba(11,31,58,.3);min-height:50px;cursor:pointer}
 .ia-popup-entendi{flex:0 1 auto;background:#fff;color:var(--navy);border:1.5px solid var(--line);font-weight:800;font-size:15.5px;padding:14px 20px;border-radius:14px;min-height:50px}
 .ia-popup-nota{display:block;color:var(--muted);font-size:12.5px;line-height:1.5;margin-top:12px;text-align:center}
 .modal-bg{position:fixed;inset:0;background:rgba(11,31,58,.55);display:none;place-items:center;padding:18px;z-index:50}
@@ -442,7 +441,7 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
   <nav class="bottom-nav" id="bottom-nav"></nav>
 </div>
 
-<button class="ia-fab hidden" id="ia-fab" onclick="abrirIA()" aria-label="Abrir Analisar IA PRO"><span class="ia-spark">✨</span> Analisar IA PRO <span class="ia-badge hidden" id="ia-badge"></span></button>
+<button class="ia-fab hidden" id="ia-fab" onclick="abrirIA()" aria-label="Abrir Analisar IA PRO"><span class="ia-spark"><svg class="ia-spark-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2zM19 15l.9 3.1L23 19l-3.1.9L19 23l-.9-3.1L15 19l3.1-.9L19 15zM5 15l.7 2.3L8 18l-2.3.7L5 21l-.7-2.3L2 18l2.3-.7L5 15z"/></svg></span> Analisar IA PRO <span class="ia-badge hidden" id="ia-badge"></span></button>
 <div class="ia-bg" id="ia-bg"><div class="ia-panel" id="ia-panel"></div></div>
 <div class="ia-popup-bg" id="ia-popup-bg" role="dialog" aria-modal="true" aria-labelledby="ia-popup-titulo"><div class="ia-popup" id="ia-popup"></div></div>
 
@@ -2569,7 +2568,36 @@ async function gerarLinkPagamentoTeste(){
       method:"POST", headers,
       body: JSON.stringify({ plano, empresa, email, contato, aceiteTermos })
     });
-    const data = await res.json().catch(()=>null);
+    // v45 streaming: NDJSON parcial → final (função antiga responde
+  // JSON normal e continua funcionando, sem fingir que escreveu).
+  if(aoParcial && res.ok && res.body &&
+     String(res.headers.get("content-type") || "").includes("ndjson")){
+    const leitor = res.body.getReader();
+    const decodificador = new TextDecoder();
+    let resto = "", final = null, erroStream = "";
+    const processar = linha => {
+      const limpa = linha.trim();
+      if(!limpa) return;
+      let evento = null;
+      try{ evento = JSON.parse(limpa); }catch(e){ return; }
+      if(evento.tipo === "parcial" && evento.campos) aoParcial(evento.campos);
+      else if(evento.tipo === "final") final = evento.dados;
+      else if(evento.tipo === "erro") erroStream = evento.message || "A IA não respondeu agora.";
+    };
+    for(;;){
+      const parte = await leitor.read();
+      if(parte.done) break;
+      resto += decodificador.decode(parte.value, { stream:true });
+      const linhas = resto.split("\n");
+      resto = linhas.pop() || "";
+      linhas.forEach(processar);
+    }
+    resto += decodificador.decode();
+    if(resto.trim()) processar(resto);
+    if(final && final.ok === true) return final;
+    throw new Error(erroStream || "A IA não respondeu agora. Tente de novo.");
+  }
+  const data = await res.json().catch(()=>null);
     if(!res.ok || !data || !data.urlPagamento){
       throw new Error((data && data.error) || (res.status === 404
         ? "A Edge Function criar-pagamento ainda não foi publicada no Supabase."
@@ -2619,7 +2647,36 @@ async function verificarPagamentosMp(){
         "Authorization":"Bearer " + session.access_token },
       body: JSON.stringify({ acao:"verificar_pendentes" })
     });
-    const data = await res.json().catch(()=>null);
+    // v45 streaming: NDJSON parcial → final (função antiga responde
+  // JSON normal e continua funcionando, sem fingir que escreveu).
+  if(aoParcial && res.ok && res.body &&
+     String(res.headers.get("content-type") || "").includes("ndjson")){
+    const leitor = res.body.getReader();
+    const decodificador = new TextDecoder();
+    let resto = "", final = null, erroStream = "";
+    const processar = linha => {
+      const limpa = linha.trim();
+      if(!limpa) return;
+      let evento = null;
+      try{ evento = JSON.parse(limpa); }catch(e){ return; }
+      if(evento.tipo === "parcial" && evento.campos) aoParcial(evento.campos);
+      else if(evento.tipo === "final") final = evento.dados;
+      else if(evento.tipo === "erro") erroStream = evento.message || "A IA não respondeu agora.";
+    };
+    for(;;){
+      const parte = await leitor.read();
+      if(parte.done) break;
+      resto += decodificador.decode(parte.value, { stream:true });
+      const linhas = resto.split("\n");
+      resto = linhas.pop() || "";
+      linhas.forEach(processar);
+    }
+    resto += decodificador.decode();
+    if(resto.trim()) processar(resto);
+    if(final && final.ok === true) return final;
+    throw new Error(erroStream || "A IA não respondeu agora. Tente de novo.");
+  }
+  const data = await res.json().catch(()=>null);
     if(!res.ok || !data || !data.ok){
       throw new Error((data && data.error) || (res.status === 404
         ? "A função mercadopago-webhook ainda não foi atualizada no Supabase."
@@ -2884,7 +2941,7 @@ function iaTag(r){
   const vencida = validade && daysUntil(validade) < 0;
   const st = vencida ? "vencida " + fmtDate(validade)
     : r.iaStatus === "ativa" ? "ativa" : "ativação pendente";
-  return `<span class="tag ${vencida ? "soon" : r.iaStatus==="ativa" ? "ok" : "soon"}">✨ Analisar IA PRO · 600/mês${validade ? " · IA até " + fmtDate(validade) : ""} · ${st}</span>`;
+  return `<span class="tag ${vencida ? "soon" : r.iaStatus==="ativa" ? "ok" : "soon"}"><span class="ia-spark ia-spark-inline"><svg class="ia-spark-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2zM19 15l.9 3.1L23 19l-3.1.9L19 23l-.9-3.1L15 19l3.1-.9L19 15zM5 15l.7 2.3L8 18l-2.3.7L5 21l-.7-2.3L2 18l2.3-.7L5 15z"/></svg></span> Analisar IA PRO · 600/mês${validade ? " · IA até " + fmtDate(validade) : ""} · ${st}</span>`;
 }
 async function aplicarIaLiberacao(r){
   // Só o ContemplaPro tem empresa no Supabase para aplicar agora;
@@ -4046,7 +4103,7 @@ function viewFinanceiro(){
             : ""
       ].filter(Boolean).join(" ");
       return `<div class="fin-ia-aviso fin-no-print" id="fin-ia-aviso" role="status">
-        <b>✨ ${frase}</b><br>${linhaConta}
+        <b><span class="ia-spark ia-spark-inline"><svg class="ia-spark-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2zM19 15l.9 3.1L23 19l-3.1.9L19 23l-.9-3.1L15 19l3.1-.9L19 15zM5 15l.7 2.3L8 18l-2.3.7L5 21l-.7-2.3L2 18l2.3-.7L5 15z"/></svg></span> ${frase}</b><br>${linhaConta}
         Total a ${tipo} em aberto: <b>${fmtMoney(totalAberto)}</b> (${abertasTipo.length} conta(s)${tipo === "receber" ? ", só contas — venda pendente fica em Vendas" : ""}).
         <small>Dar baixa continua manual: confira e toque em <b>✓ Dar baixa</b> na conta, se decidir.
         A pendência continua aberta até lá.</small>
@@ -4400,7 +4457,36 @@ async function loadTraffic(force){
       err.code = "network_error";
       throw err;
     }
-    const data = await res.json().catch(()=>null);
+    // v45 streaming: NDJSON parcial → final (função antiga responde
+  // JSON normal e continua funcionando, sem fingir que escreveu).
+  if(aoParcial && res.ok && res.body &&
+     String(res.headers.get("content-type") || "").includes("ndjson")){
+    const leitor = res.body.getReader();
+    const decodificador = new TextDecoder();
+    let resto = "", final = null, erroStream = "";
+    const processar = linha => {
+      const limpa = linha.trim();
+      if(!limpa) return;
+      let evento = null;
+      try{ evento = JSON.parse(limpa); }catch(e){ return; }
+      if(evento.tipo === "parcial" && evento.campos) aoParcial(evento.campos);
+      else if(evento.tipo === "final") final = evento.dados;
+      else if(evento.tipo === "erro") erroStream = evento.message || "A IA não respondeu agora.";
+    };
+    for(;;){
+      const parte = await leitor.read();
+      if(parte.done) break;
+      resto += decodificador.decode(parte.value, { stream:true });
+      const linhas = resto.split("\n");
+      resto = linhas.pop() || "";
+      linhas.forEach(processar);
+    }
+    resto += decodificador.decode();
+    if(resto.trim()) processar(resto);
+    if(final && final.ok === true) return final;
+    throw new Error(erroStream || "A IA não respondeu agora. Tente de novo.");
+  }
+  const data = await res.json().catch(()=>null);
     if(!res.ok || !data || data.ok !== true){
       const err = new Error((data && data.message) || (res.status === 404
         ? "A Edge Function painel-umami ainda não foi publicada no Supabase."
@@ -4583,7 +4669,36 @@ async function empresasFetch(corpo, tentarDeNovo){
       // o POST nem saiu do navegador, seguro tentar o outro nome.
       continue;
     }
-    const data = await res.json().catch(()=>null);
+    // v45 streaming: NDJSON parcial → final (função antiga responde
+  // JSON normal e continua funcionando, sem fingir que escreveu).
+  if(aoParcial && res.ok && res.body &&
+     String(res.headers.get("content-type") || "").includes("ndjson")){
+    const leitor = res.body.getReader();
+    const decodificador = new TextDecoder();
+    let resto = "", final = null, erroStream = "";
+    const processar = linha => {
+      const limpa = linha.trim();
+      if(!limpa) return;
+      let evento = null;
+      try{ evento = JSON.parse(limpa); }catch(e){ return; }
+      if(evento.tipo === "parcial" && evento.campos) aoParcial(evento.campos);
+      else if(evento.tipo === "final") final = evento.dados;
+      else if(evento.tipo === "erro") erroStream = evento.message || "A IA não respondeu agora.";
+    };
+    for(;;){
+      const parte = await leitor.read();
+      if(parte.done) break;
+      resto += decodificador.decode(parte.value, { stream:true });
+      const linhas = resto.split("\n");
+      resto = linhas.pop() || "";
+      linhas.forEach(processar);
+    }
+    resto += decodificador.decode();
+    if(resto.trim()) processar(resto);
+    if(final && final.ok === true) return final;
+    throw new Error(erroStream || "A IA não respondeu agora. Tente de novo.");
+  }
+  const data = await res.json().catch(()=>null);
     if(res.status === 404 && data && data.code === "NOT_FOUND"){
       continue; // gateway: não existe função com esse nome, nada executou
     }
@@ -4665,7 +4780,7 @@ function empresaRow(e){
       <div class="who">
         <b>${esc(e.nome || "Empresa sem nome")}
           <span class="tag ${bloqueada ? "late" : "ok"}">${bloqueada ? "Bloqueada" : "Ativa"}</span>
-          <span class="tag ${iaVigente ? "ok" : "soon"}">✨ Analisar IA PRO · uso ${iaUso}/${iaLimite}${iaValidaAte ? " · IA até " + fmtDate(iaValidaAte) : " · IA acompanha o plano"}${iaVencida ? " · vencida" : iaAtiva ? "" : " · desligada"}</span></b>
+          <span class="tag ${iaVigente ? "ok" : "soon"}"><span class="ia-spark ia-spark-inline"><svg class="ia-spark-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2zM19 15l.9 3.1L23 19l-3.1.9L19 23l-.9-3.1L15 19l3.1-.9L19 15zM5 15l.7 2.3L8 18l-2.3.7L5 21l-.7-2.3L2 18l2.3-.7L5 15z"/></svg></span> Analisar IA PRO · uso ${iaUso}/${iaLimite}${iaValidaAte ? " · IA até " + fmtDate(iaValidaAte) : " · IA acompanha o plano"}${iaVencida ? " · vencida" : iaAtiva ? "" : " · desligada"}</span></b>
         <small>${esc(e.contato || "Sem contato")}${e.emailContato ? " · " + esc(e.emailContato) : ""} · desde ${criada}</small>
         <small>Gerente ${e.gerente ? "cadastrado" : "não cadastrado"} · ${vendedores.length} vendedor(es)</small>
       </div>
@@ -4692,7 +4807,7 @@ function empresaRow(e){
         <span class="hint">No sistema da empresa aparece só o Analisar IA PRO enquanto a IA estiver vigente.</span></div>
     </div>
     <div class="row-actions">
-      <button class="btn blue small" ${busy?"disabled":""} onclick="salvarEmpresaIa('${e.id}')">${busy?"Salvando…":"✨ Salvar IA"}</button>
+      <button class="btn blue small" ${busy?"disabled":""} onclick="salvarEmpresaIa('${e.id}')">${busy?"Salvando…":"✦ Salvar IA"}</button>
       <button class="btn ghost small" ${busy?"disabled":""} onclick="empresaIaPacoteExtra('${e.id}')">+600 análises (pacote extra R$ 49)</button>
       <button class="btn ghost small" ${busy?"disabled":""} onclick="empresaIaRenovar('${e.id}')">Renovar IA +1 mês (R$ 29/mês)</button>
       ${bloqueada
@@ -5579,6 +5694,35 @@ async function lembreteAutomaticoFetch(corpo){
     const err = new Error("Falha de conexão com a função lembretes-automaticos (rede ou CORS).");
     err.code = "SEM_CONEXAO"; throw err;
   }
+  // v45 streaming: NDJSON parcial → final (função antiga responde
+  // JSON normal e continua funcionando, sem fingir que escreveu).
+  if(aoParcial && res.ok && res.body &&
+     String(res.headers.get("content-type") || "").includes("ndjson")){
+    const leitor = res.body.getReader();
+    const decodificador = new TextDecoder();
+    let resto = "", final = null, erroStream = "";
+    const processar = linha => {
+      const limpa = linha.trim();
+      if(!limpa) return;
+      let evento = null;
+      try{ evento = JSON.parse(limpa); }catch(e){ return; }
+      if(evento.tipo === "parcial" && evento.campos) aoParcial(evento.campos);
+      else if(evento.tipo === "final") final = evento.dados;
+      else if(evento.tipo === "erro") erroStream = evento.message || "A IA não respondeu agora.";
+    };
+    for(;;){
+      const parte = await leitor.read();
+      if(parte.done) break;
+      resto += decodificador.decode(parte.value, { stream:true });
+      const linhas = resto.split("\n");
+      resto = linhas.pop() || "";
+      linhas.forEach(processar);
+    }
+    resto += decodificador.decode();
+    if(resto.trim()) processar(resto);
+    if(final && final.ok === true) return final;
+    throw new Error(erroStream || "A IA não respondeu agora. Tente de novo.");
+  }
   const data = await res.json().catch(()=>null);
   if(res.status === 404 && data && data.code === "NOT_FOUND"){
     const err = new Error("A função lembretes-automaticos ainda não foi publicada no Supabase.");
@@ -5711,7 +5855,7 @@ function renderPopupIA(pendencias){
   const restantes = lista.length - mostrar.length;
   panel.innerHTML = `
     <div class="ia-popup-head">
-      <small class="ia-popup-marca">✨ Analisar IA PRO · Tá Conferido<span class="tcp-pro">Pro</span><span class="tcp-check">✓</span></small>
+      <small class="ia-popup-marca"><span class="ia-spark ia-spark-inline"><svg class="ia-spark-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2zM19 15l.9 3.1L23 19l-3.1.9L19 23l-.9-3.1L15 19l3.1-.9L19 15zM5 15l.7 2.3L8 18l-2.3.7L5 21l-.7-2.3L2 18l2.3-.7L5 15z"/></svg></span> Analisar IA PRO · Tá Conferido<span class="tcp-pro">Pro</span><span class="tcp-check">✓</span></small>
       <h3 id="ia-popup-titulo">${saudacaoAgora()}, Francisco 👋</h3>
       <p>${lista.length === 1 ? "Você tem 1 pendência pedindo atenção:"
         : lista.length > 1 ? "Você tem " + lista.length + " pendências pedindo atenção:"
@@ -5728,7 +5872,7 @@ function renderPopupIA(pendencias){
         : `<div class="ia-popup-vazio">✓ Tudo concluído por aqui. Bom trabalho!</div>`}
       ${restantes > 0 ? `<p class="ia-popup-mais">+ ${restantes} ${restantes === 1 ? "outra pendência" : "outras pendências"} no Analisar IA PRO.</p>` : ""}
       <div class="ia-popup-acoes">
-        <button class="ia-popup-abrir" onclick="abrirAssistenteDoPopupIA()">✨ Abrir Analisar IA PRO</button>
+        <button class="ia-popup-abrir" onclick="abrirAssistenteDoPopupIA()"><span class="ia-spark"><svg class="ia-spark-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2zM19 15l.9 3.1L23 19l-3.1.9L19 23l-.9-3.1L15 19l3.1-.9L19 15zM5 15l.7 2.3L8 18l-2.3.7L5 21l-.7-2.3L2 18l2.3-.7L5 15z"/></svg></span> Abrir Analisar IA PRO</button>
         <button class="ia-popup-entendi" id="ia-popup-entendi" onclick="fecharPopupIA()">Entendi</button>
       </div>
       <small class="ia-popup-nota">Este aviso do Analisar IA PRO aparece uma vez por dia, no primeiro acesso.</small>
@@ -5870,7 +6014,7 @@ function iaExemploLocal(retrato, pergunta){
   };
 }
 
-async function iaFetch(corpo){
+async function iaFetch(corpo, aoParcial){
   try{ await refreshCloudSessionIfNeeded(); }
   catch(e){
     if(e.status === 400 || e.status === 401)
@@ -5891,6 +6035,35 @@ async function iaFetch(corpo){
     throw new Error("Falha de conexão com a função painel-ia (rede ou CORS). " +
       "Confira a internet; se repetir, no Supabase → Edge Functions confira se a função " +
       "painel-ia existe publicada (sem hífen no fim), com Verify JWT ligado.");
+  }
+  // v45 streaming: NDJSON parcial → final (função antiga responde
+  // JSON normal e continua funcionando, sem fingir que escreveu).
+  if(aoParcial && res.ok && res.body &&
+     String(res.headers.get("content-type") || "").includes("ndjson")){
+    const leitor = res.body.getReader();
+    const decodificador = new TextDecoder();
+    let resto = "", final = null, erroStream = "";
+    const processar = linha => {
+      const limpa = linha.trim();
+      if(!limpa) return;
+      let evento = null;
+      try{ evento = JSON.parse(limpa); }catch(e){ return; }
+      if(evento.tipo === "parcial" && evento.campos) aoParcial(evento.campos);
+      else if(evento.tipo === "final") final = evento.dados;
+      else if(evento.tipo === "erro") erroStream = evento.message || "A IA não respondeu agora.";
+    };
+    for(;;){
+      const parte = await leitor.read();
+      if(parte.done) break;
+      resto += decodificador.decode(parte.value, { stream:true });
+      const linhas = resto.split("\n");
+      resto = linhas.pop() || "";
+      linhas.forEach(processar);
+    }
+    resto += decodificador.decode();
+    if(resto.trim()) processar(resto);
+    if(final && final.ok === true) return final;
+    throw new Error(erroStream || "A IA não respondeu agora. Tente de novo.");
   }
   const data = await res.json().catch(()=>null);
   if(res.status === 404 && data && data.code === "NOT_FOUND")
@@ -6381,7 +6554,7 @@ function iaComandoDireto(){
       "“abrir venda de Mario”, “contas a pagar de hoje”, “que dia é hoje?”, “financeiro”. " +
       "Pergunta de qualquer tema (curiosidade, taxa, rota, atual, análise) é com o " +
       "Analisar IA PRO completo — toque abaixo.",
-    opcoes:[{ acao:"analisar", rotulo:"✨ Analisar IA PRO" }] };
+    opcoes:[{ acao:"analisar", rotulo:"✦ Analisar IA PRO" }] };
   iaExecutarComando(iaComandoResultado);
 }
 function iaExecutarOpcaoComando(indice){
@@ -6422,7 +6595,7 @@ async function analisarIA(forcarIA){
     if(comando){ iaExecutarComando(comando); return; }
   }
   iaComandoResultado = null;
-  iaEstado = { carregando:true, analise:null, exemplo:false, erro:"", uso:iaEstado.uso, naoConsumiu:false };
+  iaEstado = { carregando:true, analise:null, parcial:null, exemplo:false, erro:"", uso:iaEstado.uso, naoConsumiu:false };
   renderIA();
   const retrato = iaRetrato();
   try{
@@ -6432,7 +6605,8 @@ async function analisarIA(forcarIA){
       iaEstado = { carregando:false, analise:iaExemploLocal(retrato, iaPergunta), exemplo:true,
         erro:"", uso:null, naoConsumiu:false };
     }else{
-      const data = await iaFetch({ foco:iaFoco, pergunta:iaPergunta, retrato });
+      const data = await iaFetch({ foco:iaFoco, pergunta:iaPergunta, retrato, stream:true },
+        campos => { iaEstado.parcial = campos; renderIA(); });
       iaEstado = { carregando:false, analise:data.analise, exemplo:data.exemplo === true,
         erro:"", uso:data.uso || null, naoConsumiu:data.naoConsumiu === true };
     }
@@ -7227,7 +7401,7 @@ function renderIA(rolarPara){
     .sort((x,y)=>String(x.data).localeCompare(String(y.data))).slice(0, 8);
   panel.innerHTML = `
     <div class="ia-head">
-      <h3><span class="ia-spark">✨</span> Analisar IA PRO</h3>
+      <h3><span class="ia-spark"><svg class="ia-spark-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2zM19 15l.9 3.1L23 19l-3.1.9L19 23l-.9-3.1L15 19l3.1-.9L19 15zM5 15l.7 2.3L8 18l-2.3.7L5 21l-.7-2.3L2 18l2.3-.7L5 15z"/></svg></span> Analisar IA PRO</h3>
       <small>Ajuda no painel todo e responde pergunta de qualquer tema · Tá Conferido<span class="tcp-pro">Pro</span><span class="tcp-check">✓</span></small>
       <button class="ia-close" onclick="fecharIA()">Fechar</button>
     </div>
@@ -7247,12 +7421,16 @@ function renderIA(rolarPara){
       <div class="ia-botoes">
         <button class="ia-analisar" onclick="analisarIA()" ${iaEstado.carregando?"disabled":""}
           title="Analisar IA PRO completo: pergunte qualquer coisa ou escreva um comando do sistema">
-          <span class="ia-spark">✨</span> ${iaEstado.carregando ? "Analisando…" : "Analisar IA PRO"}</button>
+          <span class="ia-spark"><svg class="ia-spark-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2zM19 15l.9 3.1L23 19l-3.1.9L19 23l-.9-3.1L15 19l3.1-.9L19 15zM5 15l.7 2.3L8 18l-2.3.7L5 21l-.7-2.3L2 18l2.3-.7L5 15z"/></svg></span> ${iaEstado.carregando ? "Analisando…" : "Analisar IA PRO"}</button>
       </div>
       ${iaCardComando()}
       ${cloudMode ? "" : `<div class="ia-exemplo"><b>Modo local:</b> a análise abaixo é de exemplo, por regras.
         Entre com email na nuvem para a IA de verdade (a chave fica só nos Secrets do Supabase).</div>`}
       ${iaEstado.erro ? `<div class="ia-erro" id="ia-resultado">${esc(iaEstado.erro)}</div>` : ""}
+      ${iaEstado.carregando && iaEstado.parcial ? `<div id="ia-resultado">
+        ${(iaEstado.parcial.resposta || iaEstado.parcial.resumo) ? `<div class="ia-card resposta"><h4>Resposta</h4>${esc(iaEstado.parcial.resposta || iaEstado.parcial.resumo)}</div>` : ""}
+        ${iaEstado.parcial.resposta && iaEstado.parcial.resumo ? `<div class="ia-card resumo"><h4>Resumo</h4>${esc(iaEstado.parcial.resumo)}</div>` : ""}
+      </div>` : ""}
       ${a ? `<div id="ia-resultado">
         ${iaEstado.exemplo && cloudMode ? `<div class="ia-exemplo"><b>Resposta de exemplo</b> (modo teste ligado no servidor, sem custo).</div>` : ""}
         ${iaCardResposta(a)}

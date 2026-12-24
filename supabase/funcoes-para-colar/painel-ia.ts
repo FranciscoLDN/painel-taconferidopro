@@ -949,6 +949,7 @@ function promptSistema(agora) {
     "Pergunta geral ou complexa fora do painel: responda com seu conhecimento geral, de forma completa e útil, no campo resposta.",
     "Fato atual (notícia, taxa, preço, cotação, clima, placar, o que aconteceu): use SOMENTE o contexto externo enviado pelo servidor, citando fonte e data. Se o contexto externo vier vazio ou não confirmar, diga claramente que não conseguiu confirmar agora — nunca invente valor, data nem acontecimento atual.",
     "Com pergunta livre, responda SÓ no campo resposta (e acoes, no máximo 2, só se ele pedir uma ação): resumo, alertas e lembretes vazios, sem repetir o resumo do dia. cobranca só se ele pedir a mensagem de cobrança.",
+    "Continuidade: se vier conversa anterior, use para entender referências (\"isso\", \"ele\", \"e depois?\") sem repetir tudo que já foi dito.",
     "Na análise do painel, priorize: dinheiro vencido a receber, vencimentos dos próximos 7 dias, liberações vencendo/bloqueadas, contas a pagar vencidas e lembretes vencidos.",
     "Nunca prometa resultado de venda nem garanta pagamento. Nada é enviado sozinho: a cobrança é texto para o dono conferir e enviar um a um. Não invente link nenhum.",
     "Responda SOMENTE com JSON válido, sem markdown, neste formato:",
@@ -1094,6 +1095,10 @@ async function chamarIA(retrato, foco, pergunta, contexto, aoParcial, tempos) {
   const usuario = [
     `Data/hora do servidor: ${agora.dataExtenso}, ${agora.hora} (America/Sao_Paulo).`,
     `Foco: ${FOCOS[foco] || FOCOS.resumo}.`,
+    ...(contexto.conversa && contexto.conversa.length
+      ? ["Conversa anterior (mesma pessoa):\n" + contexto.conversa
+          .map((t) => `Você: ${t.pergunta}\nIA: ${t.resposta}`).join("\n")]
+      : []),
     pergunta ? `Pergunta do dono (responda no campo resposta): ${pergunta}`
       : "Sem pergunta livre: faça a análise do foco.",
     contexto.externo
@@ -1384,6 +1389,20 @@ Deno.serve(async (req) => {
   }
   const foco = FOCOS[corpo.foco] ? corpo.foco : "resumo";
   const pergunta = texto(corpo.pergunta, 400);
+  // Continuidade (v47): últimas 6 trocas / 6000 caracteres, só com
+  // pergunta — foco por regra não entra como conversa paga e o
+  // servidor não guarda nada (vem do aparelho do dono).
+  let conversa = pergunta && Array.isArray(corpo.conversa)
+    ? corpo.conversa.slice(-6)
+        .filter((t) => t && typeof t === "object")
+        .map((t) => ({ pergunta: texto(t.pergunta, 500), resposta: textoLongo(t.resposta, 1200) }))
+        .filter((t) => t.pergunta && t.resposta)
+    : [];
+  let totalConversa = conversa.reduce((soma, t) => soma + t.pergunta.length + t.resposta.length, 0);
+  while (conversa.length > 1 && totalConversa > 6000) {
+    const removida = conversa.shift();
+    totalConversa -= removida.pergunta.length + removida.resposta.length;
+  }
   const retrato = retratoLimpo(corpo.retrato);
   const limite = limiteMensal();
   const agora = agoraSaoPaulo();
@@ -1485,7 +1504,7 @@ Deno.serve(async (req) => {
 
   const executar = async (aoParcial) => {
     const contexto = await contextoPromise;
-    const resultado = await chamarIA(retrato, foco, pergunta, { agora, ...contexto }, aoParcial, tempos);
+    const resultado = await chamarIA(retrato, foco, pergunta, { agora, ...contexto, conversa }, aoParcial, tempos);
     // Pergunta avulsa = só resposta (+ ações pedidas): zera o resto
     // mesmo se o modelo mandar resumo/alertas/lembretes junto.
     resultado.analise.resumo = "";

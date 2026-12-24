@@ -196,6 +196,11 @@ code.snippet{display:block;background:var(--navy);color:#bbf7d0;border-radius:12
 /* Comando direto na pergunta opcional (v33): campo + botão Ir, resultado
    local (sem consumir IA) e destaque do destino na tela aberta. */
 .ia-pergunta-row{display:flex;gap:9px;align-items:stretch}
+.ia-conversa{display:grid;gap:8px;margin:10px 0}
+.ia-conversa-topo{display:flex;justify-content:space-between;align-items:center}
+.ia-limpar-conversa{background:none;border:1px solid rgba(28,199,92,.65);color:inherit;border-radius:999px;padding:4px 12px;cursor:pointer;font:inherit;font-size:13px}
+.ia-troca{border:1px solid rgba(127,150,190,.35);border-radius:12px;padding:9px 12px}
+.ia-troca p{margin:2px 0;line-height:1.45}
 .ia-pergunta-row .ia-input{flex:1;min-width:0}
 /* IA exclusiva por empresa (v37): no sistema do cliente aparece só um —
    Analisar IA PRO incluída (só ela aparece; Essencial sem IA). No
@@ -5533,6 +5538,42 @@ function wipeAll(){
 let iaFoco = "resumo";
 let iaEstado = { carregando:false, analise:null, exemplo:false, erro:"", uso:null, naoConsumiu:false };
 let iaPergunta = "";
+/* Continuidade de conversa (v47): últimas trocas pergunta+resposta
+   neste aparelho, enviadas como contexto na pergunta seguinte —
+   não consome análise extra; foco por regra não entra. */
+let iaConversa = (() => {
+  try {
+    const bruto = JSON.parse(localStorage.getItem("painel-ia-conversa") || "[]");
+    return Array.isArray(bruto) ? bruto.filter(t => t && t.pergunta && t.resposta).slice(-6) : [];
+  } catch(e){ return []; }
+})();
+function iaSalvarConversa(){
+  try{ localStorage.setItem("painel-ia-conversa", JSON.stringify(iaConversa.slice(-6))); }catch(e){}
+}
+function iaLimparConversa(){
+  iaConversa = [];
+  try{ localStorage.removeItem("painel-ia-conversa"); }catch(e){}
+  iaEstado.analise = null; iaEstado.parcial = null;
+  renderIA();
+}
+function iaRegistrarTroca(perguntaTexto, analise){
+  const respostaTexto = analise && String(analise.resposta || "").trim();
+  if(!perguntaTexto || !respostaTexto) return;
+  iaConversa = [...iaConversa, { pergunta:perguntaTexto, resposta:respostaTexto.slice(0,1200) }].slice(-6);
+  iaSalvarConversa();
+  iaPergunta = "";
+}
+function iaCardConversa(){
+  if(!iaConversa.length) return "";
+  const anteriores = iaEstado.analise ? iaConversa.slice(0,-1) : iaConversa;
+  return `<div class="ia-conversa" aria-label="Conversa com a IA">
+    <div class="ia-conversa-topo"><b>Conversa</b>
+      <button class="ia-limpar-conversa" onclick="iaLimparConversa()">Limpar conversa</button></div>
+    ${anteriores.map(t => `<div class="ia-troca">
+      <p><b>Você:</b> ${esc(t.pergunta)}</p>
+      <p><b>IA:</b> ${esc(t.resposta)}</p></div>`).join("")}
+  </div>`;
+}
 let iaComandoResultado = null; // resposta de comando direto (v33), sem IA
 let iaPedidoLembrete = "";
 let iaDataLembrete = "", iaHoraLembrete = "", iaEmailLembrete = "";
@@ -6459,9 +6500,10 @@ async function analisarIA(forcarIA){
       // rotulada como modo local (v46: sem espera fingida).
       iaEstado = { carregando:false, analise:iaExemploLocal(retrato, iaPergunta), exemplo:true,
         erro:"", uso:null, naoConsumiu:false };
+      iaRegistrarTroca(iaPergunta, iaEstado.analise);
     }else{
       const usoAnterior = iaEstado.uso;
-      const data = await iaFetch({ foco:iaFoco, pergunta:iaPergunta, retrato, stream:true },
+      const data = await iaFetch({ foco:iaFoco, pergunta:iaPergunta, conversa:iaPergunta ? iaConversa : [], retrato, stream:true },
         campos => { iaEstado.parcial = campos; renderIA(); });
       // v46: tempos por etapa só internos (console/sessionStorage),
       // nunca na tela. Foco por regra/determinístico não consome:
@@ -6472,6 +6514,7 @@ async function analisarIA(forcarIA){
       }
       iaEstado = { carregando:false, analise:data.analise, exemplo:data.exemplo === true,
         erro:"", uso:data.uso || usoAnterior || null, naoConsumiu:data.naoConsumiu === true };
+      iaRegistrarTroca(iaPergunta, data.analise);
     }
   }catch(e){
     iaEstado = { carregando:false, analise:null, exemplo:false,
@@ -7272,6 +7315,7 @@ function renderIA(rolarPara){
       <div class="ia-focos">
         ${focos.map(([id,label])=>`<button class="ia-foco ${iaFoco===id?"active":""}" onclick="iaFoco='${id}';renderIA()">${label}</button>`).join("")}
       </div>
+      ${iaCardConversa()}
       <div class="ia-pergunta-row">
         <input class="ia-input" id="ia-pergunta" placeholder="Pergunte qualquer coisa ou comando: que dia é hoje? rota de… para…"
           value="${esc(iaPergunta)}" oninput="iaPergunta=this.value"
